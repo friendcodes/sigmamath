@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Level Maths Practice</title>
+<meta name="description" content="Quickfire A-Level Maths practice across Pure, Statistics and Mechanics. Every question has a full worked solution, LaTeX notation and graphs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%233346c4'/%3E%3Ctext x='32' y='45' font-size='40' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
+<script>
+  (function () {
+    try {
+      var t = JSON.parse(localStorage.getItem('alevel_maths_v1') || '{}').theme;
+      if (t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
+    } catch (e) {}
+  })();
+</script>
+<link rel="stylesheet" href="assets/katex.css">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#view">Skip to questions</a>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar" aria-label="Topics">
+    <div class="side-top">
+      <a class="brand" href="#" id="brandLink" aria-label="A-Level Maths Practice home">
+        <span class="brand-mark" aria-hidden="true">∑</span>
+        <span class="brand-text"><strong>A-Level Maths</strong><span>Practice</span></span>
+      </a>
+      <button class="side-close" id="sidebarClose" type="button" aria-label="Close topics menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <nav class="side-nav" id="sideNav" aria-label="Choose a topic"></nav>
+    <div class="side-foot">
+      <span class="side-foot-dot"></span>
+      <span>Quickfire questions · full working · graphs</span>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main class="main" id="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open topics menu" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="topbar-title">
+          <div class="crumb" id="crumb">Quickfire practice</div>
+          <h1 id="pageTitle">Mixed practice</h1>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="stats" id="stats" aria-live="polite"></div>
+        <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="Switch between light and dark theme" title="Switch theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.5 8.5 0 1 0 10.8 10.8z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="view" id="view" tabindex="-1">
+      <div id="practice">
+        <section class="topic-strip" id="topicHead" aria-label="About this practice set"></section>
+        <div id="questionHost"></div>
+      </div>
+      <div id="revisit" hidden></div>
+    </div>
+
+    <footer class="foot">
+      <span>A-Level Maths Practice</span>
+      <span class="foot-sep">·</span>
+      <span>Made by Mayukhjit Chakraborty</span>
+    </footer>
+  </main>
+</div>
+
+<noscript><p style="padding:24px;font-family:sans-serif">This practice app needs JavaScript to generate questions.</p></noscript>
+
+<script src="assets/katex.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/graph.js"></script>
+<script src="assets/topics-algebra.js"></script>
+<script src="assets/topics-calculus.js"></script>
+<script src="assets/topics-stats.js"></script>
+<script src="assets/topics-mechanics.js"></script>
+<script src="assets/legacy.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
