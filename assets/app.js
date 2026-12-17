@@ -10,7 +10,7 @@ const AREA_BY_ID = Object.fromEntries(AREAS.map(a => [a.id, a]));
 const TOPIC_BY_ID = Object.fromEntries(TOPICS.map(t => [t.id, t]));
 const ROUTE_NAME = { quotient: 'Quotient rule', product: 'Product rule', default: 'Method' };
 const MIXED = { 'mixed-all': 1, 'mixed-pure': 1, 'mixed-stats': 1, 'mixed-mechanics': 1 };
-const EXTRA_VIEWS = { revisit: 1, test: 1, progress: 1, custom: 1, problem: 1 };
+const EXTRA_VIEWS = { revisit: 1, test: 1, progress: 1, custom: 1 };
 const DIFF_NAME = { 1: 'Warm up', 2: 'Standard', 3: 'Challenge' };
 const SORT_OPTIONS = [
   ['syllabus', 'Syllabus order'],
@@ -43,9 +43,9 @@ function svgIcon(name) {
     review: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.6 5.9M4 12V7m0 5h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    bulb: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2v.1h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.8" width="14" height="18.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="8" y="6" width="8" height="3.4" rx="1" fill="currentColor"/><circle cx="9" cy="13" r="1.1" fill="currentColor"/><circle cx="12" cy="13" r="1.1" fill="currentColor"/><circle cx="15" cy="13" r="1.1" fill="currentColor"/><circle cx="9" cy="16.8" r="1.1" fill="currentColor"/><circle cx="12" cy="16.8" r="1.1" fill="currentColor"/><circle cx="15" cy="16.8" r="1.1" fill="currentColor"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="8" y="6.5" width="8" height="3.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="13.5" r="1" fill="currentColor"/><circle cx="12" cy="13.5" r="1" fill="currentColor"/><circle cx="15" cy="13.5" r="1" fill="currentColor"/><circle cx="9" cy="17.2" r="1" fill="currentColor"/><circle cx="12" cy="17.2" r="1" fill="currentColor"/><circle cx="15" cy="17.2" r="1" fill="currentColor"/></svg>',
-    puzzle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   };
   return icons[name] || '';
 }
@@ -69,157 +69,6 @@ function ragFor(topicId) {
   if (pct < 0.5) return 'red';
   return 'amber';
 }
-
-// ---------- calculator hints and tool ----------
-function calcNeeded(topicId) { return MC.needsCalculator ? MC.needsCalculator(topicId) : true; }
-function calcChipHtml(needed) {
-  return '<span class="qstat-chip calc-chip ' + (needed ? 'calc' : 'nocalc') + '" title="' + (needed ? 'Calculator question: a calculator may help here.' : 'Non-calculator question: work this one out without a calculator.') + '">' + (needed ? 'Calculator' : 'No calculator') + '</span>';
-}
-function problemNeedsCalc(p) { return (p.topics || []).some(t => calcNeeded(t.id)); }
-function calcOpenBtn() { return '<button type="button" class="btn ghost calc-btn" data-act="calc">' + svgIcon('calc') + 'Open calculator</button>'; }
-let calcLoaded = false;
-function openCalculator() {
-  const host = $('#calcHost');
-  if (!host) return;
-  if (!calcLoaded) {
-    calcLoaded = true;
-    host.innerHTML = '';
-    const load = document.createElement('div');
-    load.className = 'calc-loading';
-    load.id = 'calcLoading';
-    load.textContent = 'Loading the NumWorks calculator...';
-    const frame = document.createElement('iframe');
-    frame.src = 'https://www.numworks.com/simulator/embed/';
-    frame.setAttribute('width', '368px');
-    frame.setAttribute('height', '720px');
-    frame.setAttribute('title', 'NumWorks calculator');
-    const script = document.createElement('script');
-    script.src = 'https://www.numworks.com/simulator/embed.js';
-    script.onload = function () { const l = $('#calcLoading'); if (l) l.remove(); };
-    script.onerror = function () {
-      calcLoaded = false;
-      const l = $('#calcLoading');
-      if (l) l.textContent = 'The NumWorks calculator could not load. Check your internet connection and try again.';
-      try { frame.remove(); } catch (e) {}
-    };
-    host.appendChild(load);
-    host.appendChild(frame);
-    host.appendChild(script);
-    return;
-  }
-  const restore = host.querySelector('.nws-restore');
-  if (restore) { restore.click(); return; }
-  const placeholder = document.querySelector('.nws-placeholder btn, .nws-placeholder button');
-  if (placeholder) { placeholder.click(); return; }
-  const wb = host.querySelector('.winbox');
-  if (wb) { wb.style.display = 'initial'; wb.style.opacity = '100%'; }
-}
-
-// ---------- maths notation preview for typed answers ----------
-const MATH_WORDS = {
-  or: '\\text{ or }', and: '\\text{ and }', where: '\\text{ where }', only: '\\text{ only }',
-  min: '\\text{min}', max: '\\text{max}', minimum: '\\text{minimum}', maximum: '\\text{maximum}',
-  true: '\\text{true}', false: '\\text{false}', yes: '\\text{yes}', no: '\\text{no}',
-  cm: '\\text{ cm}', mm: '\\text{ mm}', km: '\\text{ km}', rad: '\\text{ rad}',
-  sin: '\\sin', cos: '\\cos', tan: '\\tan', sec: '\\sec', cosec: '\\operatorname{cosec}', cot: '\\cot',
-  arcsin: '\\arcsin', arccos: '\\arccos', arctan: '\\arctan', sinh: '\\sinh', cosh: '\\cosh', tanh: '\\tanh',
-  ln: '\\ln', log: '\\log', exp: '\\exp', lim: '\\lim',
-  pi: '\\pi', theta: '\\theta', alpha: '\\alpha', beta: '\\beta', gamma: '\\gamma', delta: '\\delta',
-  lambda: '\\lambda', mu: '\\mu', sigma: '\\sigma', omega: '\\omega', phi: '\\phi', infty: '\\infty',
-};
-const MATH_TEXT_WORDS = /^(or|and|where|only|minimum|maximum|true|false|yes|no|cm|mm|km|rad)$/;
-const UNI_MATH = {
-  'π': '\\pi ', '×': '\\times ', '÷': '\\div ', '−': '-', '≤': '\\le ', '≥': '\\ge ', '≠': '\\ne ',
-  '≈': '\\approx ', '±': '\\pm ', '²': '^{2}', '³': '^{3}', '°': '^\\circ ', 'θ': '\\theta ', 'α': '\\alpha ',
-  'β': '\\beta ', '∞': '\\infty ', '∈': '\\in ', '∑': '\\sum ',
-};
-function toLatexBody(text) {
-  const s = String(text);
-  let out = '', i = 0;
-  function readGroup() {
-    let depth = 1, start = i;
-    while (i < s.length) {
-      const ch = s[i];
-      if (ch === '(') depth++;
-      else if (ch === ')') { depth--; if (depth === 0) { const inner = s.slice(start, i); i++; return inner; } }
-      i++;
-    }
-    return s.slice(start);
-  }
-  while (i < s.length) {
-    const ch = s[i];
-    if (/[0-9.]/.test(ch)) {
-      let j = i; while (j < s.length && /[0-9.]/.test(s[j])) j++;
-      out += s.slice(i, j); i = j; continue;
-    }
-    if (/[A-Za-z]/.test(ch)) {
-      let j = i; while (j < s.length && /[A-Za-z]/.test(s[j])) j++;
-      const word = s.slice(i, j), low = word.toLowerCase();
-      if (low === 'sqrt') {
-        i = j;
-        while (i < s.length && s[i] === ' ') i++;
-        if (s[i] === '(') { i++; out += '\\sqrt{' + toLatexBody(readGroup()) + '}'; }
-        else {
-          let k = i;
-          if (/[0-9]/.test(s[k] || '')) { while (k < s.length && /[0-9.]/.test(s[k])) k++; }
-          else if (/[A-Za-z]/.test(s[k] || '')) k++;
-          if (k > i) { out += '\\sqrt{' + toLatexBody(s.slice(i, k)) + '}'; i = k; }
-          else out += '\\sqrt{}';
-        }
-        continue;
-      }
-      if (Object.prototype.hasOwnProperty.call(MATH_WORDS, low)) out += MATH_WORDS[low] + (MATH_TEXT_WORDS.test(low) ? '' : ' ');
-      else if (word.length === 1) out += word;
-      else out += word.split('').join(' ');
-      i = j; continue;
-    }
-    if (ch === '*') { out += '\\times '; i++; continue; }
-    if (ch === '/') { out += '\\div '; i++; continue; }
-    if (ch === '^' || ch === '_') {
-      out += ch; i++;
-      while (i < s.length && s[i] === ' ') i++;
-      if (s[i] === '{') {
-        let depth = 1, start = i + 1; i++;
-        while (i < s.length && depth > 0) { if (s[i] === '{') depth++; else if (s[i] === '}') depth--; if (depth > 0) i++; }
-        const inner = s.slice(start, i);
-        if (s[i] === '}') i++;
-        out += '{' + (ch === '^' ? toLatexBody(inner) : inner) + '}';
-      } else if (s[i] === '(') {
-        i++; out += '{' + toLatexBody(readGroup()) + '}';
-      } else if (/[0-9]/.test(s[i] || '')) {
-        let k = i; while (k < s.length && /[0-9.]/.test(s[k])) k++;
-        out += '{' + s.slice(i, k) + '}'; i = k;
-      } else if (/[A-Za-z]/.test(s[i] || '')) {
-        out += '{' + s[i] + '}'; i++;
-      } else {
-        out += '{}';
-      }
-      continue;
-    }
-    if (ch === '<' && s[i + 1] === '=') { out += '\\le '; i += 2; continue; }
-    if (ch === '>' && s[i + 1] === '=') { out += '\\ge '; i += 2; continue; }
-    if (ch === '!' && s[i + 1] === '=') { out += '\\ne '; i += 2; continue; }
-    if (UNI_MATH[ch]) { out += UNI_MATH[ch]; i++; continue; }
-    out += ch; i++;
-  }
-  return out;
-}
-function mathToLatex(raw) {
-  const text = String(raw === undefined || raw === null ? '' : raw).trim();
-  if (!text) return '';
-  if (/\\[a-zA-Z]+|[{}]/.test(text)) {
-    return text.replace(/\*/g, '\\times ').replace(/×/g, '\\times ').replace(/÷/g, '\\div ').replace(/−/g, '-')
-      .replace(/≤/g, '\\le ').replace(/≥/g, '\\ge ').replace(/≠/g, '\\ne ')
-      .replace(/π/g, '\\pi ').replace(/²/g, '^{2}').replace(/³/g, '^{3}').replace(/°/g, '^\\circ ');
-  }
-  return toLatexBody(text.replace(/√/g, 'sqrt'));
-}
-function answerPreviewHtml(text) {
-  const raw = String(text === undefined || text === null ? '' : text).trim();
-  if (!raw) return '<span class="preview-hint">Your answer will show here in maths notation.</span>';
-  return '<span class="preview-math">' + K(mathToLatex(raw), true) + '</span>';
-}
-function updatePreview(el, text) { if (el) el.innerHTML = answerPreviewHtml(text); }
 
 // ---------- marks and time ----------
 function estimateMarks(q) {
@@ -361,8 +210,6 @@ const state = {
   testSel: null,
   testCount: 10,
   builderMsg: '',
-  problemFormat: 'all',
-  problem: null,
 };
 if (state.view === 'custom') state.customEditing = !state.customTopics.length;
 function save() {
@@ -374,15 +221,17 @@ function save() {
   } catch (e) { /* storage may be blocked */ }
 }
 
-// pre-sample each topic for difficulty levels and average difficulty
+// pre-sample each topic at every difficulty level: which levels work and average difficulty
 TOPICS.forEach(t => {
   let sum = 0, n = 0; const levels = {};
-  for (let i = 1; i <= 10; i++) {
-    try {
-      const q = MC.generate(t.id, (i * 2654435761) >>> 0);
-      const d = Math.max(1, Math.min(3, Number(q.difficulty) || 2));
-      sum += d; n++; levels[d] = true;
-    } catch (err) { /* skip bad seed */ }
+  for (let lvl = 1; lvl <= 3; lvl++) {
+    for (let i = 1; i <= 4; i++) {
+      try {
+        const q = MC.generate(t.id, ((i * 2654435761) + lvl * 7919) >>> 0, lvl);
+        const d = Math.max(1, Math.min(3, Number(q.difficulty) || lvl));
+        sum += d; n++; levels[lvl] = true;
+      } catch (err) { /* skip bad seed */ }
+    }
   }
   t.avgDifficulty = n ? sum / n : 2;
   t.diffLevels = levels;
@@ -417,35 +266,41 @@ function generateFromPool(pool, avoidSig) {
   const allowed = sortedAllowedDiffs();
   const adaptive = state.filters.adaptive;
   const target = targetDifficulty();
-  let candidates = pool.slice();
-  // prefer topics that can produce the wanted level
+  // Order the levels to try: the wanted level first, then the other allowed levels.
+  let order;
+  if (adaptive && target) order = [target].concat(allowed.filter(d => d !== target));
+  else if (allowed.length) order = allowed.slice();
+  else order = [1, 2, 3];
   const canProduce = (id, lvl) => { const t = TOPIC_BY_ID[id]; return t && t.diffLevels && t.diffLevels[lvl]; };
-  if (adaptive && target) {
-    const primary = candidates.filter(id => canProduce(id, target));
-    if (primary.length) candidates = primary;
-  } else if (allowed.length) {
-    const primary = candidates.filter(id => allowed.some(d => canProduce(id, d)));
-    if (primary.length) candidates = primary;
-  }
   let fallback = null, lastErr = null;
-  for (let i = 0; i < 26; i++) {
-    const tid = candidates.length === 1 ? candidates[0] : candidates[Math.floor(Math.random() * candidates.length)];
-    let q;
-    try { q = MC.generate(tid, randomSeed()); } catch (e) { lastErr = e; continue; }
-    if (avoidSig && signature(q) === avoidSig) continue;
-    if (allowed.length && !allowed.includes(q.difficulty)) continue;
-    if (!adaptive || !target) return q;
-    if (q.difficulty === target) return q;
-    if (!fallback || Math.abs(q.difficulty - target) < Math.abs(fallback.difficulty - target)) fallback = q;
+  for (let pass = 0; pass < order.length; pass++) {
+    const lvl = order[pass];
+    let candidates = pool.filter(id => canProduce(id, lvl));
+    if (!candidates.length) continue;
+    for (let i = 0; i < 12; i++) {
+      const tid = candidates.length === 1 ? candidates[0] : candidates[Math.floor(Math.random() * candidates.length)];
+      let q;
+      try { q = MC.generate(tid, randomSeed(), lvl); } catch (e) { lastErr = e; continue; }
+      if (avoidSig && signature(q) === avoidSig) continue;
+      if (!allowed.length || allowed.includes(q.difficulty)) return q;
+      if (!fallback) fallback = q;
+    }
   }
-  if (lastErr) console.error('Question generation failed', lastErr);
+  // Last resort: any allowed question from the pool, even if a topic skipped pre-sampling.
+  for (let i = 0; i < 12 && !fallback; i++) {
+    const tid = pool[Math.floor(Math.random() * pool.length)];
+    const lvl = order[Math.min(order.length - 1, Math.floor(Math.random() * order.length))];
+    try { const q = MC.generate(tid, randomSeed(), lvl); if (!allowed.length || allowed.includes(q.difficulty)) fallback = q; }
+    catch (e) { lastErr = e; }
+  }
+  if (!fallback && lastErr) console.error('Question generation failed', lastErr);
   return fallback;
 }
 function nextQuestion(scroll) {
   if (state.view === 'test') return;
   const prev = state.current && state.current.q && !state.current.fromRevisit ? signature(state.current.q) : null;
   const q = generateFromPool(poolFor(state.view), prev);
-  state.current = q ? { q, revealed: false, marked: null, route: 0, fromRevisit: false, typed: '', marks: estimateMarks(q) } : null;
+  state.current = q ? { q, revealed: false, hinted: false, marked: null, route: 0, fromRevisit: false, typed: '', marks: estimateMarks(q) } : null;
   renderQuestion();
   if (scroll) scrollToCard();
 }
@@ -468,7 +323,6 @@ function viewInfo() {
     return state.test.finished ? { crumb: 'Test maker', title: 'Test results' } : { crumb: 'Test maker', title: 'Test in progress' };
   }
   if (v === 'progress') return { crumb: 'Your work', title: 'Progress' };
-  if (v === 'problem') return { crumb: 'Problem solving', title: 'Problem solving' };
   if (v === 'custom') return { crumb: 'Pick your own', title: (state.customEditing || !state.customTopics.length) ? 'Topic mix' : 'Your topic mix' };
   if (v === 'mixed-all') return { crumb: 'Quickfire practice', title: 'Mixed practice' };
   if (MIXED[v]) { const a = AREA_BY_ID[v.slice(6)]; return { crumb: 'Quickfire practice', title: a.name + ' mixed' }; }
@@ -481,7 +335,7 @@ function updateHeader() {
   $('#crumb').textContent = info.crumb;
   const titleEl = $('#pageTitle');
   titleEl.textContent = info.title;
-  document.title = info.title + ' / A-Level Maths Practice';
+  document.title = info.title + ' / SigmaMaths';
   const t = TOPIC_BY_ID[state.view];
   if (t && !state.customEditing) {
     titleEl.dataset.rag = ragFor(t.id);
@@ -523,7 +377,6 @@ function renderSidebar() {
   let h = '<div class="side-block">';
   h += sideMain('mixed-all', 'shuffle', 'Mixed practice', '<span class="side-tag">' + TOPICS.length + '</span>');
   h += sideMain('custom', 'grid', 'Topic mix', state.customTopics.length ? '<span class="side-tag">' + state.customTopics.length + '</span>' : '');
-  h += sideMain('problem', 'puzzle', 'Problem solving', '');
   h += sideMain('test', 'pen', 'Test maker', '');
   h += sideMain('revisit', 'review', 'Review list', state.revisit.length ? '<span class="side-badge">' + state.revisit.length + '</span>' : '');
   h += sideMain('progress', 'chart', 'Progress', '');
@@ -577,8 +430,9 @@ function renderStrip() {
   let glyph = areaGlyph(tone), title = '', blurb = '', tags = '', badges = '', titleRag = '';
   if (v === 'mixed-all') {
     title = 'Mixed practice';
-    blurb = 'One question at a time from every Pure, Statistics and Mechanics topic. Work it out, check your answer, then reveal the full working.';
-    tags = '<span class="strip-tag"><b>' + TOPICS.length + '</b> topics</span>' + AREAS.map(a => '<span class="strip-tag"><i class="area-dot area-' + a.id + '"></i>' + esc(a.name) + ' <b>' + TOPICS.filter(t => t.area === a.id).length + '</b></span>').join('');
+    blurb = 'One question at a time from every Pure, Statistics and Mechanics topic. Work it out, check your answer, then reveal the full working. Warm up, standard and challenge questions across the whole course.';
+    tags = '<span class="strip-tag strip-tag-free"><b>100% free</b></span><span class="strip-tag">No paywalls</span><span class="strip-tag">No ads</span><span class="strip-tag">Open source</span>' +
+      '<span class="strip-tag"><b>' + TOPICS.length + '</b> topics</span>' + AREAS.map(a => '<span class="strip-tag"><i class="area-dot area-' + a.id + '"></i>' + esc(a.name) + ' <b>' + TOPICS.filter(t => t.area === a.id).length + '</b></span>').join('');
   } else if (MIXED[v]) {
     const area = v.slice(6), a = AREA_BY_ID[area], ts = TOPICS.filter(t => t.area === area);
     title = a.name + ' mixed';
@@ -656,7 +510,7 @@ function toggleYear(y) {
 }
 function afterFilterChange() {
   if (state.view === 'test') { renderTest(); return; }
-  if (state.view === 'revisit' || state.view === 'progress' || state.view === 'problem') return;
+  if (state.view === 'revisit' || state.view === 'progress') return;
   if (state.view === 'custom' && (state.customEditing || !state.customTopics.length)) { renderPicker('custom'); return; }
   renderControls(); renderSidebar(); updateHeader();
   // refresh question if the current one no longer fits the filters
@@ -670,13 +524,10 @@ function afterFilterChange() {
 function lockedAreas() { return (state.view === 'revisit' || state.view === 'test' || state.view === 'progress'); }
 function renderView() {
   updateHeader(); renderSidebar(); renderStats();
-  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost'), problemHost = $('#problemHost');
-  [practice, revisit, testHost, pickHost, progressHost, problemHost].forEach(el => { if (el) el.hidden = true; });
+  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost');
+  [practice, revisit, testHost, pickHost, progressHost].forEach(el => { if (el) el.hidden = true; });
   if (state.view === 'revisit') {
     revisit.hidden = false; renderRevisit(); return;
-  }
-  if (state.view === 'problem') {
-    problemHost.hidden = false; renderProblem(); return;
   }
   if (state.view === 'test') {
     testHost.hidden = false; renderTest(); return;
@@ -820,25 +671,30 @@ function questionCardHtml(c, opts) {
     pillYear(year) + pillArea(area) +
     '<span class="qstat-chip marks-chip" title="Estimated marks for this question">' + marks + (marks === 1 ? ' mark' : ' marks') + '</span>' +
     '<span class="qstat-chip time-chip" title="Estimated time: 1 minute per mark">' + estimateTime(marks) + '</span>' +
-    calcChipHtml(calcNeeded(q.topicId)) +
+    (q.needsCalc ? '' : '<span class="qstat-chip nocalc-chip" title="Non-calculator question">No calculator</span>') +
     diffDots(q.difficulty) + '<span class="qcode" title="Question code">' + esc(q.code) + '</span>' +
-    '</div><span class="quickfire-tag">' + svgIcon('bolt') + (isTest ? 'Test' : 'Quickfire') + '</span></div>';
+    '</div><div class="qhead-tools"><span class="quickfire-tag">' + svgIcon('bolt') + (isTest ? 'Test' : 'Quickfire') + '</span>' +
+    (q.needsCalc ? '<button type="button" class="calc-open-btn" data-act="calc" aria-label="Open the NumWorks calculator" title="Open calculator">' + svgIcon('calc') + '<span>Calculator</span></button>' : '') +
+    '</div></div>';
   const noMath = !q.tex && !q.questionGraph;
   h += '<p class="qprompt' + (noMath ? ' solo' : '') + '">' + inline(q.prompt) + '</p>';
   if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
   if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
+  if (!c.revealed && c.hinted && q.hint) {
+    h += '<div class="hint-box" role="note"><div class="hint-head"><span class="hint-tag">Hint</span><span class="hint-cost">Streak &minus;1</span></div><p class="hint-text">' + inline(q.hint) + '</p></div>';
+  }
   if (!c.revealed) {
     if (checkable(q)) {
       h += '<div class="answer-box"><label class="answer-label" for="answerInput">Type your answer</label>' +
-        '<div class="answer-row"><input id="answerInput" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: x^2 + 3x - 2" value="' + esc(c.typed || '') + '" aria-describedby="answerHelp">' +
+        '<div class="answer-row"><input id="answerInput" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: 2x + 3" value="' + esc(c.typed || '') + '" aria-describedby="answerHelp">' +
         '<button type="button" class="btn check" data-act="check">' + svgIcon('check') + 'Check answer</button></div>' +
-        '<div class="answer-preview" id="answerPreview" aria-live="polite">' + answerPreviewHtml(c.typed) + '</div>' +
-        '<p class="answer-note" id="answerHelp">Maths notation turns on as you type: * shows as ×, / shows as ÷, ^ makes a power and sqrt makes a square root. The check runs on this device and compares what you type with the expected form. You can always override the mark.</p></div>';
+        '<p class="answer-note" id="answerHelp">The check runs on this device and compares what you type with the expected form. You can always override the mark.</p></div>';
     } else {
       h += '<p class="judge-note">' + svgIcon('review') + 'This one is best marked by you. Reveal the answer, read the working, then choose a mark.</p>';
     }
-    h += '<div class="qactions"><button type="button" class="btn primary lg" data-act="reveal">Reveal answer ' + svgIcon('arrow') + '<kbd>Space</kbd></button>';
-    if (calcNeeded(q.topicId)) h += calcOpenBtn();
+    h += '<div class="qactions">';
+    if (q.hint && !c.hinted) h += '<button type="button" class="btn ghost hint-btn" data-act="hint" title="Short hint for this topic. Costs 1 from your streak.">' + svgIcon('bulb') + 'Hint</button>';
+    h += '<button type="button" class="btn primary lg" data-act="reveal">Reveal answer ' + svgIcon('arrow') + '<kbd>Space</kbd></button>';
     if (isTest) {
       if (idx > 0) h += '<button type="button" class="btn ghost" data-act="testprev">Previous</button>';
       h += last ? '<button type="button" class="btn ghost" data-act="endtest">Finish test</button>' : '<button type="button" class="btn ghost" data-act="testnext">Skip question</button>';
@@ -846,7 +702,7 @@ function questionCardHtml(c, opts) {
       h += '<button type="button" class="btn ghost" data-act="skip">Skip</button>';
     }
     h += '</div>';
-    if (!isTest) h += '<div class="kbd-hints" aria-hidden="true"><span><kbd>Space</kbd> reveal</span><span><kbd>1</kbd> got it right</span><span><kbd>2</kbd> needs practice</span><span><kbd>N</kbd> next</span></div>';
+    if (!isTest) h += '<div class="kbd-hints" aria-hidden="true"><span><kbd>H</kbd> hint</span><span><kbd>Space</kbd> reveal</span><span><kbd>1</kbd> got it right</span><span><kbd>2</kbd> needs practice</span><span><kbd>N</kbd> next</span></div>';
   } else {
     h += solutionHtml(c);
     h += markHtml(c, isTest);
@@ -871,6 +727,40 @@ function renderQuestion() {
     return;
   }
   host.innerHTML = questionCardHtml(c);
+}
+
+// ---------- hint and calculator ----------
+function showHint() {
+  const c = state.current;
+  if (!c || !c.q || c.revealed || c.hinted) return;
+  c.hinted = true;
+  // Small streak penalty for using a hint: lose 1 from the current streak (never below 0).
+  if (state.stats.streak > 0) state.stats.streak = Math.max(0, state.stats.streak - 1);
+  save(); renderStats(); renderCurrentQuestion();
+  focusFirst(state.view === 'test' ? '#testQuestionHost [data-act="reveal"]' : '#qcard [data-act="reveal"]');
+}
+let calcLoaded = false;
+function openCalc() {
+  const modal = $('#calcModal');
+  if (!modal) return;
+  const wrap = $('#calcFrameWrap');
+  if (!calcLoaded && wrap) {
+    wrap.innerHTML = '<div class="calc-loading">Loading the NumWorks calculator...</div>' +
+      '<iframe class="calc-frame" title="NumWorks graphing calculator" src="https://www.numworks.com/simulator/embed/" allow="fullscreen; clipboard-write" loading="lazy"></iframe>';
+    calcLoaded = true;
+  }
+  modal.hidden = false;
+  document.body.classList.add('calc-open');
+  const btn = $('#calcClose');
+  if (btn) btn.focus({ preventScroll: true });
+}
+function closeCalc() {
+  const modal = $('#calcModal');
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.classList.remove('calc-open');
+  const back = document.querySelector('#qcard [data-act="calc"]') || document.querySelector('#testQuestionHost [data-act="calc"]');
+  if (back) back.focus({ preventScroll: true });
 }
 
 // ---------- answer actions ----------
@@ -915,7 +805,7 @@ function applyMark(q, result) {
   const idx = state.revisit.findIndex(r => (r.topicId + ':' + r.seed) === id);
   if (result === 'wrong') {
     if (idx >= 0) state.revisit[idx].attempts = (state.revisit[idx].attempts || 1) + 1;
-    else state.revisit.unshift({ topicId: q.topicId, seed: q.seed, attempts: 1, added: Date.now() });
+    else state.revisit.unshift({ topicId: q.topicId, seed: q.seed, level: q.difficulty, attempts: 1, added: Date.now() });
   } else if (idx >= 0) state.revisit.splice(idx, 1);
 }
 function unapplyMark(q, result) {
@@ -985,7 +875,7 @@ function renderRevisit() {
   let h = '<div class="review-head"><p>You have <b>' + state.revisit.length + '</b> saved question' + (state.revisit.length === 1 ? '' : 's') + '. Open one again and mark it right to remove it.</p><button type="button" class="btn ghost small danger" data-act="clear">Clear list</button></div><div class="review-list">';
   state.revisit.forEach(r => {
     let q = null;
-    try { q = MC.generate(r.topicId, r.seed); } catch (e) { q = null; }
+    try { q = MC.generate(r.topicId, r.seed, r.level || 2); } catch (e) { q = null; }
     if (!q) return;
     const id = r.topicId + ':' + r.seed;
     const t = TOPIC_BY_ID[r.topicId];
@@ -995,7 +885,6 @@ function renderRevisit() {
       '<span class="pill pill-topic"><i class="rag-dot rag-' + rag + '"></i>' + esc(q.topicName) + '</span>' +
       (t ? pillYear(t.year) : '') + pillArea(q.area) +
       '<span class="qstat-chip">' + marks + (marks === 1 ? ' mark' : ' marks') + '</span>' +
-      calcChipHtml(calcNeeded(q.topicId)) +
       '<span class="review-attempts">Needs practice' + (r.attempts > 1 ? ' after ' + r.attempts + ' attempts' : '') + '</span></div>' +
       '<div class="item-q">' + inline(q.prompt) + (q.tex ? '<span class="item-math">' + K(q.tex, false) + '</span>' : '') + '</div></div>' +
       '<div class="review-actions"><button type="button" class="btn primary small" data-act="retry" data-id="' + id + '">Try again</button><button type="button" class="icon-btn subtle" data-act="remove" data-id="' + id + '" aria-label="Remove from review list" title="Remove">' + svgIcon('close') + '</button></div></article>';
@@ -1007,9 +896,9 @@ function retryReview(id) {
   const rec = state.revisit.find(r => (r.topicId + ':' + r.seed) === id);
   if (!rec) return;
   let q = null;
-  try { q = MC.generate(rec.topicId, rec.seed); } catch (e) { q = null; }
+  try { q = MC.generate(rec.topicId, rec.seed, rec.level || 2); } catch (e) { q = null; }
   if (!q) { alert('This question could not be loaded.'); return; }
-  state.current = { q, revealed: false, marked: null, route: 0, fromRevisit: true, typed: '', marks: estimateMarks(q) };
+  state.current = { q, revealed: false, hinted: false, marked: null, route: 0, fromRevisit: true, typed: '', marks: estimateMarks(q) };
   renderRevisit();
   scrollTop();
 }
@@ -1098,7 +987,7 @@ function genForTestLevel(pool, lvl, sigs) {
   for (let i = 0; i < 26; i++) {
     const tid = candidates.length === 1 ? candidates[0] : candidates[Math.floor(Math.random() * candidates.length)];
     let q;
-    try { q = MC.generate(tid, randomSeed()); } catch (e) { continue; }
+    try { q = MC.generate(tid, randomSeed(), lvl); } catch (e) { continue; }
     const sig = signature(q);
     if (sigs.has(sig)) continue;
     if (!fallback) fallback = { q, sig };
@@ -1120,7 +1009,7 @@ function buildTest() {
     if (!got) continue;
     sigs.add(got.sig);
     const q = got.q;
-    items.push({ q, revealed: false, marked: null, route: 0, typed: '', marks: estimateMarks(q), auto: false, fromTest: true });
+    items.push({ q, revealed: false, hinted: false, marked: null, route: 0, typed: '', marks: estimateMarks(q), auto: false, fromTest: true });
   }
   if (!items.length) { state.builderMsg = 'Could not build questions from that choice. Pick more topics and try again.'; renderTest(); return; }
   items.sort((a, b) => (a.q.difficulty - b.q.difficulty));
@@ -1256,253 +1145,6 @@ function resetProgress() {
   save(); renderView();
 }
 
-// ---------- problem solving ----------
-function problemTopicsOf(p) {
-  const seen = new Set(), out = [];
-  (p.topics || []).forEach(t => { if (t && t.id && !seen.has(t.id)) { seen.add(t.id); out.push(t.id); } });
-  return out;
-}
-function newProblem() { state.problem = null; renderProblem(); }
-function renderProblem() {
-  const host = $('#problemHost');
-  if (!host) return;
-  updateHeader();
-  let s = state.problem;
-  if (!s) {
-    const fmt = state.problemFormat === 'all' ? null : state.problemFormat;
-    const p = MC.problem.generate(fmt, { accept: q => checkable(q) });
-    s = state.problem = p ? { p, revealed: false, checked: false, marked: null, auto: false, autoNote: '', typed: [], choice: null, results: null, hint: '' } : null;
-  }
-  const curFmt = MC.problem.FORMATS.find(f => f.id === state.problemFormat);
-  const fmtChips = '<div class="problem-formats"><div class="chip-row">' +
-    MC.problem.FORMATS.map(f => '<button type="button" class="chip prob-fmt-chip' + (state.problemFormat === f.id ? ' on' : '') + '" data-probformat="' + f.id + '" aria-pressed="' + (state.problemFormat === f.id) + '">' + esc(f.name) + '</button>').join('') +
-    '</div><button type="button" class="btn primary small" data-act="probnext">New problem ' + svgIcon('shuffle') + '</button></div>';
-  let body;
-  if (!s) {
-    body = '<article class="qcard"><div class="empty-card inline"><div class="empty-ico">?</div><h2>Could not make a problem</h2><p>Something went wrong while building this problem. Press New problem to try again.</p><button type="button" class="btn primary" data-act="probnext">New problem</button></div></article>';
-  } else if (s.p.format === 'multipart') body = problemMultipartHtml(s);
-  else if (s.p.format === 'spot') body = problemSpotHtml(s);
-  else body = problemOddHtml(s);
-  host.innerHTML = '<div class="problem-page"><div class="problem-intro"><h2>Problem solving</h2>' +
-    '<p>Mixed problems that pull different topics together, plus new formats that make you check the reasoning. Each problem has a worked solution and a mark you can override.</p>' +
-    (curFmt && curFmt.id !== 'all' ? '<p class="problem-format-note">' + esc(curFmt.blurb) + '</p>' : '') +
-    fmtChips + '</div>' + body + '</div>';
-}
-function problemMarkPanel(s) {
-  if (s.marked === null) {
-    return '<div class="mark-panel"><div class="mark-copy"><strong>How did you do?</strong><span>Compare your working with the solution, then choose a mark. You can override it later.</span></div>' +
-      '<div class="mark-actions"><button type="button" class="btn good" data-act="probmark" data-result="right">Got it right</button><button type="button" class="btn practice" data-act="probmark" data-result="wrong">Needs practice</button></div></div>';
-  }
-  const right = s.marked === 'right';
-  let title, text;
-  if (right) {
-    if (s.auto) { title = 'Checked on this device: your answer matches.'; text = s.autoNote || 'Your answer matches the expected answer. Use the override below if the check got it wrong.'; }
-    else { title = 'Nice work.'; text = 'Marked as correct. Your streak is now ' + state.stats.streak + '.'; }
-  } else {
-    if (s.auto) { title = 'Checked on this device: not a match.'; text = s.autoNote || 'Your answer does not match the expected answer. Compare it with the solution above. If your form is equivalent, override the mark.'; }
-    else { title = 'Marked as needs practice.'; text = 'Compare your working with the full solution. Press New problem when you are ready for another.'; }
-  }
-  const overrideTxt = right ? 'Actually, I need practice on this' : 'Actually, I got this right';
-  const overrideRes = right ? 'wrong' : 'right';
-  return '<div class="mark-panel marked' + (s.auto ? ' auto' : '') + '"><div class="status ' + (right ? 'ok' : 'practice') + '"><span class="status-ico" aria-hidden="true">' + (right ? '✓' : '↻') + '</span><div class="status-copy"><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div></div>' +
-    '<div class="next-row"><button type="button" class="btn primary" data-act="probnext">New problem ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost small override-btn" data-act="proboverride" data-result="' + overrideRes + '">' + overrideTxt + '</button></div></div>';
-}
-function problemApply(result) {
-  applyStats(result);
-  const s = state.problem;
-  if (!s) return;
-  problemTopicsOf(s.p).forEach(id => {
-    const m = state.mastery[id] || { r: 0, w: 0 };
-    if (result === 'right') m.r++; else m.w++;
-    state.mastery[id] = m;
-  });
-  save();
-}
-function problemUnapply(result) {
-  unapplyStats(result);
-  const s = state.problem;
-  if (!s) return;
-  problemTopicsOf(s.p).forEach(id => {
-    const m = state.mastery[id];
-    if (!m) return;
-    if (result === 'right') m.r = Math.max(0, m.r - 1); else m.w = Math.max(0, m.w - 1);
-    if (m.r + m.w === 0) delete state.mastery[id];
-  });
-  save();
-}
-function problemMark(result, opts) {
-  const s = state.problem;
-  if (!s || s.marked !== null) return;
-  s.revealed = true; s.checked = true; s.marked = result; s.auto = !!(opts && opts.auto);
-  s.autoNote = (opts && opts.note) || '';
-  problemApply(result);
-  renderStats(); renderSidebar(); renderProblem();
-}
-function problemOverride(result) {
-  const s = state.problem;
-  if (!s || s.marked === null || s.marked === result) return;
-  problemUnapply(s.marked);
-  s.marked = result; s.auto = false; s.autoNote = '';
-  problemApply(result);
-  renderStats(); renderSidebar(); renderProblem();
-}
-function problemReveal() {
-  const s = state.problem;
-  if (!s || s.revealed) return;
-  s.revealed = true; s.checked = true; s.hint = '';
-  renderProblem();
-  focusFirst('#probCard [data-act="probmark"]');
-}
-function problemPick(idx) {
-  const s = state.problem;
-  if (!s || s.revealed) return;
-  s.choice = idx; s.hint = '';
-  renderProblem();
-}
-function problemOddPick(idx) {
-  const s = state.problem;
-  if (!s || s.revealed) return;
-  s.choice = idx;
-  const ok = idx === s.p.wrongIndex;
-  problemMark(ok ? 'right' : 'wrong', { auto: true, note: ok ? 'You picked the wrong answer.' : 'That option is correct. Option ' + 'ABCD'[s.p.wrongIndex] + ' was the wrong answer.' });
-}
-function problemCheck() {
-  const s = state.problem;
-  if (!s || s.revealed || s.marked !== null) return;
-  const p = s.p;
-  if (p.format === 'multipart') {
-    s.typed = s.typed || [];
-    let firstEmpty = -1;
-    for (let i = 0; i < p.parts.length; i++) {
-      const el = $('#probAnswer' + i);
-      const val = el ? el.value : (s.typed[i] || '');
-      s.typed[i] = val;
-      if (!String(val).trim() && firstEmpty < 0) firstEmpty = i;
-    }
-    if (firstEmpty >= 0) { const el = $('#probAnswer' + firstEmpty); if (el) el.focus(); return; }
-    if (!p.parts.every(q => checkable(q))) { problemReveal(); return; }
-    const results = p.parts.map((q, i) => gradeAnswer(q, s.typed[i] || ''));
-    s.results = results;
-    const allRight = results.every(r => r === 'right');
-    const note = p.parts.map((q, i) => 'Part (' + (i === 0 ? 'a' : 'b') + '): ' + (results[i] === 'right' ? 'your answer matches' : 'not a match')).join('. ') + '.';
-    problemMark(allRight ? 'right' : 'wrong', { auto: true, note });
-  } else if (p.format === 'spot') {
-    if (s.choice === null || s.choice === undefined) { s.hint = 'Pick the line you think is wrong first.'; renderProblem(); return; }
-    const ok = s.choice === p.wrongIndex;
-    problemMark(ok ? 'right' : 'wrong', { auto: true, note: ok ? 'You found the wrong line.' : 'Line ' + (p.wrongIndex + 1) + ' was the wrong line.' });
-  }
-}
-function problemMultipartHtml(s) {
-  const p = s.p;
-  const area = p.topics[0] ? p.topics[0].area : 'pure';
-  const marks = p.parts.reduce((sum, q) => sum + estimateMarks(q), 0);
-  let h = '<article class="qcard prob-card area-' + area + '" id="probCard" data-glyph="∞">';
-  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Two-topic problem</span>' +
-    p.topics.map(t => '<span class="pill pill-topic" title="A topic in this problem"><i class="rag-dot rag-' + ragFor(t.id) + '"></i>' + esc(t.name) + '</span>' + pillYear(t.year) + pillArea(t.area)).join('') +
-    '<span class="qstat-chip marks-chip">' + marks + ' marks</span><span class="qstat-chip time-chip">' + estimateTime(marks) + '</span>' + calcChipHtml(problemNeedsCalc(p)) + '</div></div>';
-  h += '<p class="prob-lead">This problem combines two topics. Answer both parts. The calculator button below opens the NumWorks calculator if you need it.</p>';
-  p.parts.forEach((q, i) => {
-    const letter = i === 0 ? 'a' : 'b';
-    h += '<section class="prob-part"><div class="prob-part-head"><span class="prob-part-tag">Part (' + letter + ')</span>' +
-      '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + pillArea(q.area) + calcChipHtml(calcNeeded(q.topicId));
-    if (s.revealed && s.results && s.results[i]) h += '<span class="qstat-chip ' + (s.results[i] === 'right' ? 'part-ok' : 'part-miss') + '">' + (s.results[i] === 'right' ? 'Answer matched' : 'Not a match') + '</span>';
-    h += '</div>';
-    h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
-    if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
-    if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
-    if (!s.revealed && checkable(q)) {
-      const typed = (s.typed && s.typed[i]) || '';
-      h += '<div class="answer-box"><label class="answer-label" for="probAnswer' + i + '">Your answer for part (' + letter + ')</label>' +
-        '<div class="answer-row"><input id="probAnswer' + i + '" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: 3x - 4" value="' + esc(typed) + '"></div>' +
-        '<div class="answer-preview" id="probPreview' + i + '" aria-live="polite">' + answerPreviewHtml(typed) + '</div></div>';
-    }
-    h += '</section>';
-  });
-  if (!s.revealed) {
-    h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probcheck">Check answers ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probreveal">Reveal working</button>' + calcOpenBtn() + '</div>';
-    h += '<p class="answer-note">Type maths as you would write it. * shows as ×, / shows as ÷ and ^ gives a power. Marks for both parts are added together.</p>';
-  } else {
-    p.parts.forEach((q, i) => {
-      h += '<div class="prob-solution"><h3 class="prob-solution-head">Part (' + (i === 0 ? 'a' : 'b') + ') working</h3>' + solutionHtml({ q, route: 0 }) + '</div>';
-    });
-    h += problemMarkPanel(s);
-  }
-  h += '</article>';
-  return h;
-}
-function problemSpotHtml(s) {
-  const p = s.p, q = p.q;
-  const t = TOPIC_BY_ID[q.topicId];
-  let h = '<article class="qcard prob-card area-' + (q.area || 'pure') + '" id="probCard" data-glyph="?">';
-  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Spot the mistake</span>' +
-    '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + (t ? pillYear(t.year) : '') + pillArea(q.area) +
-    '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' + calcChipHtml(calcNeeded(q.topicId)) + '</div></div>';
-  h += '<p class="prob-lead">One line of this worked solution has been changed, so it is now wrong. Read the working and pick the wrong line.</p>';
-  h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
-  if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
-  if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
-  h += '<ol class="spot-list">';
-  p.steps.forEach((st, i) => {
-    let cls = 'spot-line';
-    const chosen = s.choice === i;
-    if (s.revealed) {
-      if (i === p.wrongIndex) cls += ' wrong-line';
-      if (chosen && i === p.wrongIndex) cls += ' chosen ok-pick';
-      else if (chosen) cls += ' chosen bad-pick';
-      else if (i !== p.wrongIndex) cls += ' plain-line';
-    } else if (chosen) cls += ' chosen';
-    h += '<li><button type="button" class="' + cls + '" data-act="spotpick" data-idx="' + i + '" aria-pressed="' + chosen + '"' + (s.revealed ? ' disabled' : '') + '>' +
-      '<span class="spot-num">' + (i + 1) + '</span><span class="spot-body">' + (st.lead ? '<span class="spot-lead">' + esc(st.lead) + '</span>' : '') + '<span class="spot-tex">' + K(st.tex, true) + '</span></span></button></li>';
-  });
-  h += '</ol>';
-  if (!s.revealed) {
-    if (s.hint) h += '<p class="builder-note warn">' + esc(s.hint) + '</p>';
-    h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probcheck">Check my choice ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probreveal">Reveal working</button>' + calcOpenBtn() + '</div>';
-  } else {
-    h += '<div class="spot-fix"><strong>Line ' + (p.wrongIndex + 1) + ' is the wrong line. This is the correct version:</strong>' +
-      '<div class="spot-fix-line"><span class="spot-num">' + (p.wrongIndex + 1) + '</span><span class="spot-tex">' + K(p.correctTex, true) + '</span></div></div>';
-    h += '<div class="answer-panel prob-answer-panel"><div class="ans-label">Final answer</div><div class="answer">' + K(q.answerTex, true) + '</div></div>';
-    h += problemMarkPanel(s);
-  }
-  h += '</article>';
-  return h;
-}
-function problemOddHtml(s) {
-  const p = s.p;
-  const area = p.topics[0] ? p.topics[0].area : 'pure';
-  let h = '<article class="qcard prob-card area-' + area + '" id="probCard" data-glyph="∞">';
-  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Which answer is wrong?</span>' +
-    p.topics.map(t => '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(t.id) + '"></i>' + esc(t.name) + '</span>').join('') +
-    '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' + calcChipHtml(problemNeedsCalc(p)) + '</div></div>';
-  h += '<p class="prob-lead">Each option shows a question and a claimed answer. Exactly one claimed answer is wrong. Pick it.</p>';
-  h += '<div class="odd-grid">';
-  p.options.forEach((op, i) => {
-    const letter = 'ABCD'[i];
-    let cls = 'odd-option';
-    const chosen = s.choice === i;
-    if (s.revealed) {
-      if (i === p.wrongIndex) cls += ' wrong-line';
-      if (chosen && i === p.wrongIndex) cls += ' chosen ok-pick';
-      else if (chosen) cls += ' chosen bad-pick';
-    } else if (chosen) cls += ' chosen';
-    h += '<button type="button" class="' + cls + '" data-act="oddpick" data-idx="' + i + '" aria-pressed="' + chosen + '"' + (s.revealed ? ' disabled' : '') + '>' +
-      '<span class="odd-top"><span class="odd-letter">' + letter + '</span><span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(op.q.topicId) + '"></i>' + esc(op.q.topicName) + '</span></span>' +
-      '<span class="odd-q">' + inline(op.q.prompt) + (op.q.tex ? '<span class="odd-tex">' + K(op.q.tex, false) + '</span>' : '') + '</span>' +
-      '<span class="odd-answer"><span class="odd-answer-label">Claimed answer</span>' + K(op.claimed, false) + '</span>' +
-      (s.revealed && i === p.wrongIndex ? '<span class="odd-true"><span class="odd-answer-label">Correct answer</span>' + K(op.q.answerTex, false) + '</span>' : '') +
-      '</button>';
-  });
-  h += '</div>';
-  if (!s.revealed) {
-    h += '<div class="qactions prob-actions"><button type="button" class="btn ghost" data-act="probreveal">Reveal answers</button>' + calcOpenBtn() + '</div>';
-    h += '<p class="answer-note">Pick an option to check it. You can reveal the answers and mark yourself instead.</p>';
-  } else {
-    h += problemMarkPanel(s);
-  }
-  h += '</article>';
-  return h;
-}
-
 // ---------- theme and mobile sidebar ----------
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme;
@@ -1537,8 +1179,6 @@ document.addEventListener('click', e => {
   if (t.closest('#brandLink')) { e.preventDefault(); selectView('mixed-all'); return; }
   const viewBtn = t.closest('[data-view]');
   if (viewBtn) { e.preventDefault(); selectView(viewBtn.getAttribute('data-view')); return; }
-  const probFmtBtn = t.closest('[data-probformat]');
-  if (probFmtBtn) { state.problemFormat = probFmtBtn.getAttribute('data-probformat'); newProblem(); return; }
   const pickBtn = t.closest('[data-pick]');
   if (pickBtn) { togglePick(pickBtn.getAttribute('data-pick'), pickBtn.getAttribute('data-mode')); return; }
   const diffBtn = t.closest('[data-diff]');
@@ -1553,6 +1193,9 @@ document.addEventListener('click', e => {
   if (!actBtn) return;
   const act = actBtn.getAttribute('data-act');
   switch (act) {
+    case 'hint': showHint(); break;
+    case 'calc': openCalc(); break;
+    case 'closecalc': closeCalc(); break;
     case 'reveal': revealCurrent(); break;
     case 'check': checkCurrent(); break;
     case 'skip': case 'next': nextQuestion(true); break;
@@ -1568,14 +1211,6 @@ document.addEventListener('click', e => {
     case 'pickall': pickAll(actBtn.getAttribute('data-mode'), true); break;
     case 'picknone': pickAll(actBtn.getAttribute('data-mode'), false); break;
     case 'startcustom': startCustom(); break;
-    case 'calc': openCalculator(); break;
-    case 'probcheck': problemCheck(); break;
-    case 'probreveal': problemReveal(); break;
-    case 'probnext': newProblem(); break;
-    case 'probmark': problemMark(actBtn.getAttribute('data-result')); break;
-    case 'proboverride': problemOverride(actBtn.getAttribute('data-result')); break;
-    case 'spotpick': problemPick(Number(actBtn.getAttribute('data-idx'))); break;
-    case 'oddpick': problemOddPick(Number(actBtn.getAttribute('data-idx'))); break;
     case 'starttest': buildTest(); break;
     case 'testnext': testNext(); break;
     case 'testprev': testPrev(); break;
@@ -1591,25 +1226,20 @@ document.addEventListener('change', e => {
   }
 });
 document.addEventListener('input', e => {
-  const t = e.target;
-  if (!t || !t.id) return;
-  if (t.id === 'answerInput' && state.current) { state.current.typed = t.value; updatePreview($('#answerPreview'), t.value); return; }
-  if (state.problem && t.id.indexOf('probAnswer') === 0) {
-    const idx = Number(t.id.slice(10)) || 0;
-    if (!state.problem.typed) state.problem.typed = [];
-    state.problem.typed[idx] = t.value;
-    updatePreview($('#probPreview' + idx), t.value);
-  }
+  if (e.target && e.target.id === 'answerInput' && state.current) state.current.typed = e.target.value;
 });
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'Escape') { if (document.body.classList.contains('nav-open')) { e.preventDefault(); closeSidebar(true); } return; }
+  if (e.key === 'Escape') {
+    if (document.body.classList.contains('calc-open')) { e.preventDefault(); closeCalc(); return; }
+    if (document.body.classList.contains('nav-open')) { e.preventDefault(); closeSidebar(true); }
+    return;
+  }
   const target = e.target;
   const tag = (target && target.tagName || '').toLowerCase();
   const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
   if (isInput) {
-    if (target.id === 'answerInput' && e.key === 'Enter') { e.preventDefault(); checkCurrent(); }
-    else if (target.id && target.id.indexOf('probAnswer') === 0 && e.key === 'Enter') { e.preventDefault(); problemCheck(); }
+    if ((target.id === 'answerInput') && e.key === 'Enter') { e.preventDefault(); checkCurrent(); }
     return;
   }
   const c = state.current;
@@ -1625,6 +1255,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.key === 'Enter' && !onControl && !c.revealed) { e.preventDefault(); revealCurrent(); return; }
+  if (!c.revealed && !isInput && e.key.toLowerCase() === 'h') { e.preventDefault(); showHint(); return; }
   if (!c.revealed) return;
   const k = e.key.toLowerCase();
   if (k === '1' && c.marked === null) { e.preventDefault(); mark('right'); }

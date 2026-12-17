@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>A Level Maths Practice</title>
-<meta name="description" content="A Level Maths practice across Pure, Statistics and Mechanics. Every question has a worked solution, LaTeX notation, graphs, marks and time estimates.">
+<meta name="theme-color" content="#1e1740">
+<title>SigmaMaths — Free A Level Maths Practice</title>
+<meta name="description" content="SigmaMaths is 100% free A Level Maths practice across Pure, Statistics and Mechanics. No paywalls, no ads, open source. Warm up, standard and challenge questions with hints and full worked solutions.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%236c4bf4'/%3E%3Ctext x='32' y='45' font-size='40' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
 <script>
   (function () {
@@ -25,9 +26,9 @@
 <div class="app-shell">
   <aside class="sidebar" id="sidebar" aria-label="Topics">
     <div class="side-top">
-      <a class="brand" href="#" id="brandLink" aria-label="A-Level Maths Practice home">
+      <a class="brand" href="#" id="brandLink" aria-label="SigmaMaths home">
         <span class="brand-mark" aria-hidden="true">∑</span>
-        <span class="brand-text"><strong>A-Level Maths</strong><span>Practice room</span></span>
+        <span class="brand-text"><strong>SigmaMaths</strong><span>Free A Level practice</span></span>
       </a>
       <button class="side-close" id="sidebarClose" type="button" aria-label="Close topics menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -36,7 +37,7 @@
     <nav class="side-nav" id="sideNav" aria-label="Choose a topic"></nav>
     <div class="side-foot">
       <span class="side-foot-dot"></span>
-      <span>Topic titles are coloured by your recent accuracy: green, amber or red.</span>
+      <span>100% free. No paywalls. No ads. Open source. Topic titles are coloured by your recent accuracy: green, amber or red.</span>
     </div>
   </aside>
   <div class="scrim" id="scrim" hidden></div>
@@ -71,54 +72,37 @@
       <div id="testHost" hidden></div>
       <div id="pickHost" hidden></div>
       <div id="progressHost" hidden></div>
-      <div id="problemHost" hidden></div>
-
-      <section class="faq" id="faq" aria-labelledby="faqTitle">
-        <h2 id="faqTitle">Frequently asked questions</h2>
-        <div class="faq-list">
-          <details class="faq-item" open>
-            <summary>How does the typed answer check work?</summary>
-            <p>Type your answer and it shows in maths notation as you go. The check runs in your browser on this device. It rewrites fractions, powers, roots and brackets so that answers that mean the same thing match. If your answer is right but the check says no, use the override button to correct the mark.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How do I know if a question needs a calculator?</summary>
-            <p>Every question shows a Calculator or No calculator label based on its topic. Calculator questions also have an Open calculator button that loads the NumWorks graphing calculator inside the page. The calculator comes from numworks.com, so it needs an internet connection. Non-calculator questions are picked so that they can be worked out by hand.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What do the topic colours mean?</summary>
-            <p>Topic names and titles change colour as you answer questions. Red means your accuracy is below 50%. Green means at least 70% right after two or more answers. Amber means anything in between. Topics you have not tried yet stay plain.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How are marks and time estimates worked out?</summary>
-            <p>Each question gets an estimated mark value from its difficulty and length. The time estimate uses 1 minute per mark. Marks and times are estimates to help you plan practice, not official exam mark schemes.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What is in the Problem solving section?</summary>
-            <p>Problem solving adds new question formats. Two-topic problems join questions from different topics into one problem with two parts. Spot the mistake shows a worked solution with one wrong line for you to find. Which answer is wrong gives four questions from different topics, and exactly one claimed answer is wrong.</p>
-          </details>
-          <details class="faq-item">
-            <summary>Where is my progress saved?</summary>
-            <p>Your stats, topic colours, review list, filters and topic mix are saved in this browser on this device. Nothing is sent to a server. You can clear the saved progress with the Reset progress button on the Progress page.</p>
-          </details>
-          <details class="faq-item">
-            <summary>Who made this website?</summary>
-            <p>This practice site was developed by <a href="https://github.com/kessokubandforever/" target="_blank" rel="noopener">kessokubandforever</a> and built by Mayukhjit Chakraborty. The questions are written for A Level Maths practice and cover Pure, Statistics and Mechanics.</p>
-          </details>
-        </div>
-      </section>
     </div>
 
     <footer class="foot">
-      <span>A-Level Maths Practice</span>
+      <span class="foot-brand"><strong>SigmaMaths</strong> — 100% free, no paywalls, no ads.</span>
+      <span class="foot-sep">/</span>
+      <a href="https://github.com/kessokubandforever/alevelmaths" target="_blank" rel="noopener">Open source on GitHub</a>
       <span class="foot-sep">/</span>
       <span>Built by Mayukhjit Chakraborty</span>
-      <span class="foot-sep">/</span>
-      <a href="https://github.com/kessokubandforever/" target="_blank" rel="noopener">Website developed by kessokubandforever</a>
     </footer>
   </main>
 </div>
 
-<noscript><p style="padding:24px;font-family:sans-serif">This practice app needs JavaScript to generate questions.</p></noscript>
+<!-- NumWorks calculator modal, opened by the Calculator button on calculator-allowed questions -->
+<div class="calc-modal" id="calcModal" hidden>
+  <div class="calc-backdrop" data-act="closecalc"></div>
+  <div class="calc-dialog" role="dialog" aria-modal="true" aria-labelledby="calcTitle">
+    <div class="calc-head">
+      <div class="calc-title" id="calcTitle"><span class="calc-title-dot" aria-hidden="true"></span><strong>NumWorks</strong><span class="calc-sub">graphing calculator</span></div>
+      <button type="button" class="icon-btn calc-close" id="calcClose" data-act="closecalc" aria-label="Close calculator" title="Close calculator">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="calc-frame-wrap" id="calcFrameWrap"></div>
+    <div class="calc-foot">
+      <span>The calculator is allowed for this question.</span>
+      <a href="https://www.numworks.com/simulator/" target="_blank" rel="noopener">Open in a new tab</a>
+    </div>
+  </div>
+</div>
+
+<noscript><p style="padding:24px;font-family:sans-serif">SigmaMaths needs JavaScript to generate questions.</p></noscript>
 
 <script src="assets/katex.js"></script>
 <script src="assets/core.js"></script>
@@ -129,8 +113,6 @@
 <script src="assets/topics-mechanics.js"></script>
 <script src="assets/legacy.js"></script>
 <script src="assets/engine.js"></script>
-<script src="assets/problem.js"></script>
 <script src="assets/app.js"></script>
-<div id="calcHost" aria-live="polite"></div>
 </body>
 </html>

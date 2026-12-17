@@ -872,88 +872,90 @@ details.side[open] > summary { margin-bottom: 4px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ---------- calculator hint and tool ---------- */
-.calc-chip.calc { background: var(--mech-soft); color: var(--mech-ink); border-color: var(--mech-mid); }
-.calc-chip.nocalc { background: var(--surface-2); color: var(--muted); border-color: var(--line-strong); }
-.btn.calc-btn { background: var(--surface); color: var(--ink-2); }
-.calc-loading { position: fixed; left: 14px; bottom: 14px; z-index: 9998; padding: 10px 14px; border-radius: 12px; background: var(--ink); color: var(--surface); font-size: 0.84rem; font-weight: 600; box-shadow: 3px 3px 0 var(--shadow-ink); }
-#calcHost { position: relative; }
+/* ---------- SigmaMaths: hint, calculator modal and tidy extras ---------- */
+.qhead-tools { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.calc-open-btn {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  padding: 6px 11px; border-radius: 99px; border: 2px solid var(--ink-border);
+  background: var(--surface); color: var(--ink-2); font-family: var(--sans);
+  font-size: 0.78rem; font-weight: 700; line-height: 1.2; box-shadow: 2px 2px 0 var(--shadow-ink);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.calc-open-btn svg { width: 15px; height: 15px; flex: none; }
+.calc-open-btn:hover { background: var(--surface-2); color: var(--ink); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.calc-open-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow-ink); }
+.qstat-chip.nocalc-chip { background: var(--mech-soft); color: var(--mech-ink); border-color: var(--mech-mid); }
+.strip-tag-free { background: var(--good-soft); border-color: var(--good-line); color: var(--good); }
+.strip-tag-free b { color: inherit; }
+.foot-brand strong { font-family: var(--display); color: var(--ink); font-weight: 700; }
 
-/* ---------- maths notation preview for typed answers ---------- */
-.answer-preview { margin-top: 9px; padding: 9px 13px; min-height: 44px; display: flex; align-items: center; background: var(--surface); border: 2px dashed var(--line-strong); border-radius: 13px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-.answer-preview .katex-display { margin: 0.1em 0; text-align: left; }
-.answer-preview .katex-display > .katex { text-align: left; }
-.answer-preview .preview-hint { font-size: 0.8rem; font-weight: 500; color: var(--faint); }
-.answer-preview .preview-math { font-size: 1.05rem; }
+.hint-box {
+  margin: 0 0 16px; padding: 13px 16px 12px; border-radius: 18px;
+  background: var(--practice-soft); border: 2px dashed var(--practice-line);
+  animation: rise 0.2s ease-out both;
+}
+.hint-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.hint-tag { font-family: var(--display); font-style: italic; font-size: 0.92rem; font-weight: 700; color: var(--practice-ink); }
+.hint-cost { font-size: 0.7rem; font-weight: 800; color: var(--practice-ink); background: var(--surface); border: 1.5px solid var(--practice-line); border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+.hint-text { margin: 0; font-size: 0.94rem; line-height: 1.55; color: var(--ink-2); }
+.hint-text .katex { font-size: 1em; }
+.hint-btn { border-style: dashed; color: var(--practice-ink); }
+.hint-btn:hover { background: var(--practice-soft); color: var(--practice-ink); }
 
-/* ---------- problem solving ---------- */
-.problem-page { background: var(--surface); border: 2px solid var(--ink-border); border-radius: 26px; box-shadow: 7px 7px 0 var(--card-shadow); padding: clamp(18px, 2.6vw, 30px); }
-.problem-intro h2 { margin: 0 0 6px; font-family: var(--display); font-size: clamp(1.35rem, 2.2vw, 1.7rem); font-weight: 900; color: var(--ink); line-height: 1.15; }
-.problem-intro p { margin: 0 0 12px; color: var(--ink-2); font-size: 0.94rem; line-height: 1.6; max-width: 76ch; }
-.problem-intro p.problem-format-note { color: var(--ink); font-weight: 600; }
-.problem-formats { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
-.chip.prob-fmt-chip.on { background: var(--pure); color: #fff; border-color: var(--ink-border); }
-.prob-card { box-shadow: 4px 4px 0 var(--card-shadow); }
-.prob-format-pill { background: var(--y2-soft); color: var(--y2-ink); border-color: var(--y2-mid); }
-.prob-lead { margin: 0 0 14px; padding: 10px 13px; border-radius: 14px; background: var(--surface-2); border: 2px dashed var(--line-strong); color: var(--ink-2); font-size: 0.9rem; line-height: 1.5; }
-.prob-part { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 2px dashed var(--line); }
-.prob-part-head { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 9px; }
-.prob-part-tag { font-family: var(--display); font-size: 1rem; font-weight: 900; color: var(--ink); margin-right: 3px; }
-.prob-actions { margin-top: 6px; }
-.prob-solution { margin-top: 18px; }
-.prob-solution-head { margin: 0 0 8px; font-family: var(--display); font-size: 1.02rem; font-weight: 700; color: var(--ink); }
-.prob-answer-panel { margin-top: 16px; }
-.qstat-chip.part-ok { background: var(--good-soft); color: var(--good); border-color: var(--good-line); }
-.qstat-chip.part-miss { background: var(--practice-soft); color: var(--practice-ink); border-color: var(--practice-line); }
-.spot-list { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.spot-line { display: flex; align-items: flex-start; gap: 11px; width: 100%; text-align: left; padding: 10px 13px; border-radius: 15px; background: var(--surface-2); border: 2px solid var(--line); color: var(--ink-2); cursor: pointer; font-family: var(--sans); transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease; }
-.spot-line:hover:not(:disabled) { transform: translate(-1px, -1px); border-color: var(--area-color, var(--pure)); box-shadow: 2px 2px 0 var(--shadow-ink); }
-.spot-line:disabled { cursor: default; }
-.spot-line.chosen { border-color: var(--pure); background: var(--pure-soft); box-shadow: 2px 2px 0 var(--pure); }
-.spot-line.wrong-line { border-color: var(--stats); background: var(--stats-soft); }
-.spot-line.ok-pick { box-shadow: 3px 3px 0 var(--good); }
-.spot-line.bad-pick { box-shadow: 3px 3px 0 var(--bad); }
-.spot-line.plain-line { opacity: 0.6; }
-.spot-num { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-strong); font-size: 0.74rem; font-weight: 800; color: var(--ink-2); }
-.spot-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.spot-lead { font-size: 0.78rem; font-weight: 700; color: var(--area-ink, var(--ink-2)); }
-.spot-tex { display: block; overflow-x: auto; overflow-y: hidden; padding-bottom: 1px; }
-.spot-tex .katex-display { margin: 0.15em 0; text-align: left; }
-.spot-tex .katex-display > .katex { text-align: left; }
-.spot-fix { margin: 4px 0 14px; padding: 12px 14px; border-radius: 16px; background: var(--good-soft); border: 2px solid var(--good-line); color: var(--ink); display: flex; flex-direction: column; gap: 6px; }
-.spot-fix strong { font-size: 0.93rem; font-weight: 800; line-height: 1.45; }
-.spot-fix-line { display: flex; align-items: flex-start; gap: 10px; overflow-x: auto; }
-.odd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.odd-option { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 13px 14px; border-radius: 18px; background: var(--surface-2); border: 2px solid var(--line-strong); color: var(--ink); cursor: pointer; font-family: var(--sans); box-shadow: 3px 3px 0 var(--shadow-ink); transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease; }
-.odd-option:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--shadow-ink); }
-.odd-option:disabled { cursor: default; }
-.odd-option.chosen { border-color: var(--pure); background: var(--pure-soft); box-shadow: 3px 3px 0 var(--pure); }
-.odd-option.wrong-line { border-color: var(--stats); background: var(--stats-soft); }
-.odd-option.ok-pick { box-shadow: 3px 3px 0 var(--good); }
-.odd-option.bad-pick { box-shadow: 3px 3px 0 var(--bad); }
-.odd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.odd-letter { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 9px; background: var(--area-color, var(--pure)); color: #fff; font-family: var(--display); font-size: 0.9rem; font-weight: 900; border: 2px solid var(--ink-border); }
-.odd-q { font-size: 0.88rem; line-height: 1.5; color: var(--ink-2); }
-.odd-tex { display: block; margin-top: 4px; overflow-x: auto; overflow-y: hidden; }
-.odd-answer, .odd-true { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 12px; background: var(--surface); border: 1.5px solid var(--line-strong); font-size: 0.92rem; overflow-x: auto; }
-.odd-true { background: var(--good-soft); border-color: var(--good-line); }
-.odd-answer-label { font-size: 0.7rem; font-weight: 800; color: var(--muted); }
-.odd-option.wrong-line .odd-answer { border-color: var(--stats); }
+/* calculator modal */
+body.calc-open { overflow: hidden; }
+.calc-modal { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.calc-backdrop { position: absolute; inset: 0; background: rgba(10, 7, 24, 0.62); backdrop-filter: blur(3px); }
+.calc-dialog {
+  position: relative; z-index: 1; display: flex; flex-direction: column; width: min(96vw, 430px); max-height: min(94vh, 860px);
+  background: var(--surface); border: 2px solid var(--ink-border); border-radius: 24px;
+  box-shadow: 8px 8px 0 var(--card-shadow); overflow: hidden;
+}
+.calc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 12px 16px; border-bottom: 2px solid var(--line); }
+.calc-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.calc-title strong { font-family: var(--display); font-size: 1.08rem; font-weight: 900; color: var(--ink); }
+.calc-sub { font-size: 0.78rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.calc-title-dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--pure), var(--stats)); flex: none; }
+.calc-close { width: 36px; height: 36px; border-radius: 11px; box-shadow: 2px 2px 0 var(--shadow-ink); }
+.calc-frame-wrap { position: relative; flex: 1; min-height: 0; background: #f4f1ea; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.calc-loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.88rem; font-weight: 600; color: var(--muted); padding: 20px; text-align: center; }
+.calc-frame { position: relative; z-index: 1; display: block; width: 100%; height: min(660px, 68vh); border: 0; background: #fff; }
+.calc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 16px; border-top: 2px solid var(--line); font-size: 0.78rem; color: var(--muted); background: var(--surface-2); }
+.calc-foot a { color: var(--pure-ink); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
-/* ---------- FAQ ---------- */
-.faq { margin-top: 28px; padding: 22px 24px; background: var(--surface); border: 2px solid var(--ink-border); border-radius: 24px; box-shadow: 5px 5px 0 var(--card-shadow); }
-.faq h2 { margin: 0 0 12px; font-family: var(--display); font-size: clamp(1.25rem, 2vw, 1.55rem); font-weight: 900; color: var(--ink); }
-.faq-list { display: flex; flex-direction: column; gap: 8px; }
-.faq-item { background: var(--surface-2); border: 2px solid var(--line); border-radius: 15px; padding: 0 15px; }
-.faq-item summary { cursor: pointer; padding: 11px 0; font-size: 0.93rem; font-weight: 700; color: var(--ink); }
-.faq-item summary:hover { color: var(--pure-ink); }
-.faq-item[open] summary { border-bottom: 1px dashed var(--line); margin-bottom: 8px; }
-.faq-item p { margin: 0 0 12px; font-size: 0.9rem; line-height: 1.6; color: var(--ink-2); max-width: 82ch; }
-.faq-item a { color: var(--pure-ink); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
-
+/* ---------- SigmaMaths: responsive polish ---------- */
+@media (max-width: 1024px) {
+  .view { padding: 20px 24px 38px; }
+  .topbar { padding: 12px 24px; }
+}
 @media (max-width: 760px) {
-  .problem-page { padding: 16px 13px; border-radius: 22px; }
-  .faq { padding: 16px 14px; border-radius: 20px; }
-  .odd-grid { grid-template-columns: 1fr; }
-  .calc-loading { left: 10px; right: 10px; bottom: 10px; }
+  .topbar { padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); }
+  .view { padding: 14px 12px 30px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .qhead-tools { gap: 6px; }
+  .calc-open-btn { padding: 7px 10px; min-height: 36px; }
+  .calc-open-btn span { font-size: 0.74rem; }
+  .qactions { gap: 8px; }
+  .qactions .btn { min-height: 44px; }
+  .qactions .btn.hint-btn { flex: 1 1 100%; }
+  .hint-box { padding: 12px 13px 11px; border-radius: 16px; margin-bottom: 14px; }
+  .controls-row { align-items: stretch; }
+  .control-group { flex: 1 1 auto; }
+  .chip { min-height: 38px; }
+  .calc-modal { padding: 0; align-items: flex-end; }
+  .calc-dialog { width: 100%; max-height: 94vh; border-radius: 22px 22px 0 0; border-bottom: 0; box-shadow: none; padding-bottom: env(safe-area-inset-bottom); }
+  .calc-frame { height: min(640px, 70vh); }
+  .foot { gap: 5px 8px; padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+  .foot-sep { display: none; }
+  .topic-strip { padding: 14px 13px 14px 18px; }
+}
+@media (min-width: 560px) and (max-width: 760px) {
+  .pick-grid, .progress-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .calc-sub { display: none; }
+  .qstat-chip { padding: 3px 8px; font-size: 0.7rem; }
+  .stat { padding: 5px 7px; }
+}
+@media (hover: none) {
+  .chip:hover, .btn:hover, .icon-btn:hover, .pick-chip:hover, .progress-topic:hover, .review-item:hover, .calc-open-btn:hover { transform: none; }
 }
