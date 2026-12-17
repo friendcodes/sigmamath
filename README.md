@@ -3,17 +3,18 @@
 
 # SigmaMath
 
-A free website for A Level Maths revision.
+A free website for A Level Maths revision. No account or login is needed for this, since everything runs on your device fully locally! No revision bloat, just the content, not locked behind accounts or paywalls! No ads either!
 
-Made by Mayukhjit.
+I made this website since I'm an A Level Maths student myself. Sometimes it might be hard understanding whether you truly understand a topic or not, and hence I made this tool to generate questions on the fly across the 3 math modules. It generates quickfire, math-only questions! Note, this does not simulate real exam question practice, since it would be impossible to generate those without depending on tools such as generative AI, so this simply generates infinite questions on topics, focusing only on the core math skills needed for A-level math! Please do continue doing real exam past papers, and textbook practice papers alongside this. 
 
-I made this website because I am an A Level Maths student myself. I know how hard it can be to find good questions to practise, especially when you want to work on a certain topic or test what you already know.
-
-I wanted to make something that could help me with my own revision, and also be useful for other students. That is why I made this website free for everyone to use.
+I wanted to make something that could help me with my own revision (over the holidays :), and also be useful for other students. 
+That is why I made this website free for everyone to use.
 
 ## What is this website?
 
-SigmaMath is a quickfire practice site for A Level Maths. You choose a topic, answer a question, then reveal the answer and the full worked solution. The site is designed for short bursts of revision, so every question is generated on demand instead of being copied from a fixed worksheet.
+SigmaMath is a quickfire practice site for A Level Maths. 
+You choose a topic, answer a question, then reveal the answer and the full worked solution. 
+The site is designed for short bursts of revision, so every question is generated on demand instead of being copied from a fixed worksheet.
 
 It covers Pure Maths, Statistics and Mechanics, with topics from both Year 1 and Year 2.
 
@@ -63,7 +64,8 @@ You can choose from 65 topics across the A Level Maths course.
 
 ### Get worked solutions and hints
 
-When you answer a question, you can view a worked solution to help you understand the method. You can also open a hint before you reveal the answer. The hint explains the method, and when a formula is needed for the question, the formula is shown under the hint. Hints do not reduce your streak or affect your score.
+When you answer a question, you can view a worked solution to help you understand the method. 
+You can even open a hint before you reveal the answer. The hint explains the method, and when a formula is needed for the question, the formula is shown underneath the hint. Hints don't reduce your streak or affect your score. Try not to use too many though!
 
 The aim is not just to help you get the right answer. It is also to help you understand why that answer is correct.
 
@@ -71,9 +73,9 @@ The aim is not just to help you get the right answer. It is also to help you und
 
 You can choose between three difficulty levels:
 
-* Warm up
-* Standard
-* Challenge
+* Warm up (easy)
+* Standard (medium)
+* Challenge (hard)
 
 This lets you start with easier questions and work your way up when you feel ready.
 
