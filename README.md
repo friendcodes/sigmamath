@@ -36,6 +36,7 @@ You can choose from 65 topics across the A Level Maths course.
 * Vectors
 * Numerical methods
 * Exponentials and logarithms
+<img width="1107" height="669" alt="image" src="https://github.com/user-attachments/assets/0a1f3b21-82ba-431d-a31a-03047fce90c6" />
 
 **Statistics includes:**
 * Data presentation
@@ -45,6 +46,7 @@ You can choose from 65 topics across the A Level Maths course.
 * Hypothesis testing
 * Correlation and regression
 * Sampling
+<img width="1110" height="265" alt="image" src="https://github.com/user-attachments/assets/027309cb-eb0c-491f-b4d5-440eaaae2392" />
 
 **Mechanics includes:**
 * SUVAT
@@ -57,6 +59,7 @@ You can choose from 65 topics across the A Level Maths course.
 * Moments
 * Work, energy and power
 * Momentum and impulse
+<img width="1120" height="251" alt="image" src="https://github.com/user-attachments/assets/a79d9cc1-930b-4a22-9629-dc02db99cdcd" />
 
 ### Get worked solutions and hints
 
