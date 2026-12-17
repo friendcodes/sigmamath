@@ -71,6 +71,41 @@
       <div id="testHost" hidden></div>
       <div id="pickHost" hidden></div>
       <div id="progressHost" hidden></div>
+      <div id="problemHost" hidden></div>
+
+      <section class="faq" id="faq" aria-labelledby="faqTitle">
+        <h2 id="faqTitle">Frequently asked questions</h2>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>How does the typed answer check work?</summary>
+            <p>Type your answer and it shows in maths notation as you go. The check runs in your browser on this device. It rewrites fractions, powers, roots and brackets so that answers that mean the same thing match. If your answer is right but the check says no, use the override button to correct the mark.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How do I know if a question needs a calculator?</summary>
+            <p>Every question shows a Calculator or No calculator label based on its topic. Calculator questions also have an Open calculator button that loads the NumWorks graphing calculator inside the page. The calculator comes from numworks.com, so it needs an internet connection. Non-calculator questions are picked so that they can be worked out by hand.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What do the topic colours mean?</summary>
+            <p>Topic names and titles change colour as you answer questions. Red means your accuracy is below 50%. Green means at least 70% right after two or more answers. Amber means anything in between. Topics you have not tried yet stay plain.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How are marks and time estimates worked out?</summary>
+            <p>Each question gets an estimated mark value from its difficulty and length. The time estimate uses 1 minute per mark. Marks and times are estimates to help you plan practice, not official exam mark schemes.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What is in the Problem solving section?</summary>
+            <p>Problem solving adds new question formats. Two-topic problems join questions from different topics into one problem with two parts. Spot the mistake shows a worked solution with one wrong line for you to find. Which answer is wrong gives four questions from different topics, and exactly one claimed answer is wrong.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Where is my progress saved?</summary>
+            <p>Your stats, topic colours, review list, filters and topic mix are saved in this browser on this device. Nothing is sent to a server. You can clear the saved progress with the Reset progress button on the Progress page.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Who made this website?</summary>
+            <p>This practice site was developed by <a href="https://github.com/kessokubandforever/" target="_blank" rel="noopener">kessokubandforever</a> and built by Mayukhjit Chakraborty. The questions are written for A Level Maths practice and cover Pure, Statistics and Mechanics.</p>
+          </details>
+        </div>
+      </section>
     </div>
 
     <footer class="foot">
@@ -94,6 +129,8 @@
 <script src="assets/topics-mechanics.js"></script>
 <script src="assets/legacy.js"></script>
 <script src="assets/engine.js"></script>
+<script src="assets/problem.js"></script>
 <script src="assets/app.js"></script>
+<div id="calcHost" aria-live="polite"></div>
 </body>
 </html>

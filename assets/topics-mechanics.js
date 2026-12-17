@@ -226,7 +226,7 @@ topic({
         tex: 'm_A = ' + mA + '\\text{ kg}, \\quad m_B = ' + mB + '\\text{ kg}, \\quad F = ' + F + '\\text{ N}', answerTex: 'a \\approx ' + aS + '\\text{ m s}^{-2}, \\qquad T \\approx ' + TS + '\\text{ N}', difficulty: 2,
         steps: [
           step('Treat the two particles as a single system of mass m_A + m_B', 'F = (m_A + m_B)a \\;\\Rightarrow\\; a = \\frac{' + F + '}{' + mA + ' + ' + mB + '} = \\frac{' + F + '}{' + (mA + mB) + '} \\approx ' + aS + '\\text{ m s}^{-2}'),
-          step('Apply Newton’s second law to A alone. The only horizontal force on A is the tension', 'T = m_A a \\approx ' + mA + '(' + aS + ') \\approx ' + TS + '\\text{ N}'),
+          step('Apply Newton’s second law to A alone. The only horizontal force on A is the tension', 'T = m_A a = \\frac{m_A F}{m_A + m_B} = \\frac{' + (mA * F) + '}{' + (mA + mB) + '} \\approx ' + TS + '\\text{ N}'),
           step('State the answers to 3 significant figures', 'a \\approx ' + aS + '\\text{ m s}^{-2}, \\qquad T \\approx ' + TS + '\\text{ N}'),
         ],
       });
@@ -241,7 +241,7 @@ topic({
         step('', 'T - m_1 g = m_1 a \\qquad (2)'),
         step('Add the two equations to eliminate T', '(m_2 - m_1)g = (m_1 + m_2)a'),
         step('Substitute and solve for a', 'a = \\frac{(' + m2 + ' - ' + m1 + ')(9.8)}{' + m1 + ' + ' + m2 + '} = \\frac{' + fmt((m2 - m1) * G, 3) + '}{' + (m1 + m2) + '} \\approx ' + aS + '\\text{ m s}^{-2}'),
-        step('Substitute a into (2) to find T', 'T = m_1(g + a) \\approx ' + m1 + '(9.8 + ' + aS + ') \\approx ' + TS + '\\text{ N}'),
+        step('Substitute a into (2) to find T', 'T = \\frac{2m_1m_2g}{m_1 + m_2} = \\frac{2 \\times ' + m1 + ' \\times ' + m2 + ' \\times 9.8}{' + m1 + ' + ' + m2 + '} = \\frac{' + fmt(2 * m1 * m2 * G, 3) + '}{' + (m1 + m2) + '} \\approx ' + TS + '\\text{ N}'),
       ],
     });
   },

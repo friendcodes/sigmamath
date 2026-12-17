@@ -10,7 +10,7 @@ const AREA_BY_ID = Object.fromEntries(AREAS.map(a => [a.id, a]));
 const TOPIC_BY_ID = Object.fromEntries(TOPICS.map(t => [t.id, t]));
 const ROUTE_NAME = { quotient: 'Quotient rule', product: 'Product rule', default: 'Method' };
 const MIXED = { 'mixed-all': 1, 'mixed-pure': 1, 'mixed-stats': 1, 'mixed-mechanics': 1 };
-const EXTRA_VIEWS = { revisit: 1, test: 1, progress: 1, custom: 1 };
+const EXTRA_VIEWS = { revisit: 1, test: 1, progress: 1, custom: 1, problem: 1 };
 const DIFF_NAME = { 1: 'Warm up', 2: 'Standard', 3: 'Challenge' };
 const SORT_OPTIONS = [
   ['syllabus', 'Syllabus order'],
@@ -44,6 +44,8 @@ function svgIcon(name) {
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="8" y="6.5" width="8" height="3.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="13.5" r="1" fill="currentColor"/><circle cx="12" cy="13.5" r="1" fill="currentColor"/><circle cx="15" cy="13.5" r="1" fill="currentColor"/><circle cx="9" cy="17.2" r="1" fill="currentColor"/><circle cx="12" cy="17.2" r="1" fill="currentColor"/><circle cx="15" cy="17.2" r="1" fill="currentColor"/></svg>',
+    puzzle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   };
   return icons[name] || '';
 }
@@ -67,6 +69,157 @@ function ragFor(topicId) {
   if (pct < 0.5) return 'red';
   return 'amber';
 }
+
+// ---------- calculator hints and tool ----------
+function calcNeeded(topicId) { return MC.needsCalculator ? MC.needsCalculator(topicId) : true; }
+function calcChipHtml(needed) {
+  return '<span class="qstat-chip calc-chip ' + (needed ? 'calc' : 'nocalc') + '" title="' + (needed ? 'Calculator question: a calculator may help here.' : 'Non-calculator question: work this one out without a calculator.') + '">' + (needed ? 'Calculator' : 'No calculator') + '</span>';
+}
+function problemNeedsCalc(p) { return (p.topics || []).some(t => calcNeeded(t.id)); }
+function calcOpenBtn() { return '<button type="button" class="btn ghost calc-btn" data-act="calc">' + svgIcon('calc') + 'Open calculator</button>'; }
+let calcLoaded = false;
+function openCalculator() {
+  const host = $('#calcHost');
+  if (!host) return;
+  if (!calcLoaded) {
+    calcLoaded = true;
+    host.innerHTML = '';
+    const load = document.createElement('div');
+    load.className = 'calc-loading';
+    load.id = 'calcLoading';
+    load.textContent = 'Loading the NumWorks calculator...';
+    const frame = document.createElement('iframe');
+    frame.src = 'https://www.numworks.com/simulator/embed/';
+    frame.setAttribute('width', '368px');
+    frame.setAttribute('height', '720px');
+    frame.setAttribute('title', 'NumWorks calculator');
+    const script = document.createElement('script');
+    script.src = 'https://www.numworks.com/simulator/embed.js';
+    script.onload = function () { const l = $('#calcLoading'); if (l) l.remove(); };
+    script.onerror = function () {
+      calcLoaded = false;
+      const l = $('#calcLoading');
+      if (l) l.textContent = 'The NumWorks calculator could not load. Check your internet connection and try again.';
+      try { frame.remove(); } catch (e) {}
+    };
+    host.appendChild(load);
+    host.appendChild(frame);
+    host.appendChild(script);
+    return;
+  }
+  const restore = host.querySelector('.nws-restore');
+  if (restore) { restore.click(); return; }
+  const placeholder = document.querySelector('.nws-placeholder btn, .nws-placeholder button');
+  if (placeholder) { placeholder.click(); return; }
+  const wb = host.querySelector('.winbox');
+  if (wb) { wb.style.display = 'initial'; wb.style.opacity = '100%'; }
+}
+
+// ---------- maths notation preview for typed answers ----------
+const MATH_WORDS = {
+  or: '\\text{ or }', and: '\\text{ and }', where: '\\text{ where }', only: '\\text{ only }',
+  min: '\\text{min}', max: '\\text{max}', minimum: '\\text{minimum}', maximum: '\\text{maximum}',
+  true: '\\text{true}', false: '\\text{false}', yes: '\\text{yes}', no: '\\text{no}',
+  cm: '\\text{ cm}', mm: '\\text{ mm}', km: '\\text{ km}', rad: '\\text{ rad}',
+  sin: '\\sin', cos: '\\cos', tan: '\\tan', sec: '\\sec', cosec: '\\operatorname{cosec}', cot: '\\cot',
+  arcsin: '\\arcsin', arccos: '\\arccos', arctan: '\\arctan', sinh: '\\sinh', cosh: '\\cosh', tanh: '\\tanh',
+  ln: '\\ln', log: '\\log', exp: '\\exp', lim: '\\lim',
+  pi: '\\pi', theta: '\\theta', alpha: '\\alpha', beta: '\\beta', gamma: '\\gamma', delta: '\\delta',
+  lambda: '\\lambda', mu: '\\mu', sigma: '\\sigma', omega: '\\omega', phi: '\\phi', infty: '\\infty',
+};
+const MATH_TEXT_WORDS = /^(or|and|where|only|minimum|maximum|true|false|yes|no|cm|mm|km|rad)$/;
+const UNI_MATH = {
+  'π': '\\pi ', '×': '\\times ', '÷': '\\div ', '−': '-', '≤': '\\le ', '≥': '\\ge ', '≠': '\\ne ',
+  '≈': '\\approx ', '±': '\\pm ', '²': '^{2}', '³': '^{3}', '°': '^\\circ ', 'θ': '\\theta ', 'α': '\\alpha ',
+  'β': '\\beta ', '∞': '\\infty ', '∈': '\\in ', '∑': '\\sum ',
+};
+function toLatexBody(text) {
+  const s = String(text);
+  let out = '', i = 0;
+  function readGroup() {
+    let depth = 1, start = i;
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') { depth--; if (depth === 0) { const inner = s.slice(start, i); i++; return inner; } }
+      i++;
+    }
+    return s.slice(start);
+  }
+  while (i < s.length) {
+    const ch = s[i];
+    if (/[0-9.]/.test(ch)) {
+      let j = i; while (j < s.length && /[0-9.]/.test(s[j])) j++;
+      out += s.slice(i, j); i = j; continue;
+    }
+    if (/[A-Za-z]/.test(ch)) {
+      let j = i; while (j < s.length && /[A-Za-z]/.test(s[j])) j++;
+      const word = s.slice(i, j), low = word.toLowerCase();
+      if (low === 'sqrt') {
+        i = j;
+        while (i < s.length && s[i] === ' ') i++;
+        if (s[i] === '(') { i++; out += '\\sqrt{' + toLatexBody(readGroup()) + '}'; }
+        else {
+          let k = i;
+          if (/[0-9]/.test(s[k] || '')) { while (k < s.length && /[0-9.]/.test(s[k])) k++; }
+          else if (/[A-Za-z]/.test(s[k] || '')) k++;
+          if (k > i) { out += '\\sqrt{' + toLatexBody(s.slice(i, k)) + '}'; i = k; }
+          else out += '\\sqrt{}';
+        }
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(MATH_WORDS, low)) out += MATH_WORDS[low] + (MATH_TEXT_WORDS.test(low) ? '' : ' ');
+      else if (word.length === 1) out += word;
+      else out += word.split('').join(' ');
+      i = j; continue;
+    }
+    if (ch === '*') { out += '\\times '; i++; continue; }
+    if (ch === '/') { out += '\\div '; i++; continue; }
+    if (ch === '^' || ch === '_') {
+      out += ch; i++;
+      while (i < s.length && s[i] === ' ') i++;
+      if (s[i] === '{') {
+        let depth = 1, start = i + 1; i++;
+        while (i < s.length && depth > 0) { if (s[i] === '{') depth++; else if (s[i] === '}') depth--; if (depth > 0) i++; }
+        const inner = s.slice(start, i);
+        if (s[i] === '}') i++;
+        out += '{' + (ch === '^' ? toLatexBody(inner) : inner) + '}';
+      } else if (s[i] === '(') {
+        i++; out += '{' + toLatexBody(readGroup()) + '}';
+      } else if (/[0-9]/.test(s[i] || '')) {
+        let k = i; while (k < s.length && /[0-9.]/.test(s[k])) k++;
+        out += '{' + s.slice(i, k) + '}'; i = k;
+      } else if (/[A-Za-z]/.test(s[i] || '')) {
+        out += '{' + s[i] + '}'; i++;
+      } else {
+        out += '{}';
+      }
+      continue;
+    }
+    if (ch === '<' && s[i + 1] === '=') { out += '\\le '; i += 2; continue; }
+    if (ch === '>' && s[i + 1] === '=') { out += '\\ge '; i += 2; continue; }
+    if (ch === '!' && s[i + 1] === '=') { out += '\\ne '; i += 2; continue; }
+    if (UNI_MATH[ch]) { out += UNI_MATH[ch]; i++; continue; }
+    out += ch; i++;
+  }
+  return out;
+}
+function mathToLatex(raw) {
+  const text = String(raw === undefined || raw === null ? '' : raw).trim();
+  if (!text) return '';
+  if (/\\[a-zA-Z]+|[{}]/.test(text)) {
+    return text.replace(/\*/g, '\\times ').replace(/×/g, '\\times ').replace(/÷/g, '\\div ').replace(/−/g, '-')
+      .replace(/≤/g, '\\le ').replace(/≥/g, '\\ge ').replace(/≠/g, '\\ne ')
+      .replace(/π/g, '\\pi ').replace(/²/g, '^{2}').replace(/³/g, '^{3}').replace(/°/g, '^\\circ ');
+  }
+  return toLatexBody(text.replace(/√/g, 'sqrt'));
+}
+function answerPreviewHtml(text) {
+  const raw = String(text === undefined || text === null ? '' : text).trim();
+  if (!raw) return '<span class="preview-hint">Your answer will show here in maths notation.</span>';
+  return '<span class="preview-math">' + K(mathToLatex(raw), true) + '</span>';
+}
+function updatePreview(el, text) { if (el) el.innerHTML = answerPreviewHtml(text); }
 
 // ---------- marks and time ----------
 function estimateMarks(q) {
@@ -208,6 +361,8 @@ const state = {
   testSel: null,
   testCount: 10,
   builderMsg: '',
+  problemFormat: 'all',
+  problem: null,
 };
 if (state.view === 'custom') state.customEditing = !state.customTopics.length;
 function save() {
@@ -313,6 +468,7 @@ function viewInfo() {
     return state.test.finished ? { crumb: 'Test maker', title: 'Test results' } : { crumb: 'Test maker', title: 'Test in progress' };
   }
   if (v === 'progress') return { crumb: 'Your work', title: 'Progress' };
+  if (v === 'problem') return { crumb: 'Problem solving', title: 'Problem solving' };
   if (v === 'custom') return { crumb: 'Pick your own', title: (state.customEditing || !state.customTopics.length) ? 'Topic mix' : 'Your topic mix' };
   if (v === 'mixed-all') return { crumb: 'Quickfire practice', title: 'Mixed practice' };
   if (MIXED[v]) { const a = AREA_BY_ID[v.slice(6)]; return { crumb: 'Quickfire practice', title: a.name + ' mixed' }; }
@@ -367,6 +523,7 @@ function renderSidebar() {
   let h = '<div class="side-block">';
   h += sideMain('mixed-all', 'shuffle', 'Mixed practice', '<span class="side-tag">' + TOPICS.length + '</span>');
   h += sideMain('custom', 'grid', 'Topic mix', state.customTopics.length ? '<span class="side-tag">' + state.customTopics.length + '</span>' : '');
+  h += sideMain('problem', 'puzzle', 'Problem solving', '');
   h += sideMain('test', 'pen', 'Test maker', '');
   h += sideMain('revisit', 'review', 'Review list', state.revisit.length ? '<span class="side-badge">' + state.revisit.length + '</span>' : '');
   h += sideMain('progress', 'chart', 'Progress', '');
@@ -499,7 +656,7 @@ function toggleYear(y) {
 }
 function afterFilterChange() {
   if (state.view === 'test') { renderTest(); return; }
-  if (state.view === 'revisit' || state.view === 'progress') return;
+  if (state.view === 'revisit' || state.view === 'progress' || state.view === 'problem') return;
   if (state.view === 'custom' && (state.customEditing || !state.customTopics.length)) { renderPicker('custom'); return; }
   renderControls(); renderSidebar(); updateHeader();
   // refresh question if the current one no longer fits the filters
@@ -513,10 +670,13 @@ function afterFilterChange() {
 function lockedAreas() { return (state.view === 'revisit' || state.view === 'test' || state.view === 'progress'); }
 function renderView() {
   updateHeader(); renderSidebar(); renderStats();
-  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost');
-  [practice, revisit, testHost, pickHost, progressHost].forEach(el => { if (el) el.hidden = true; });
+  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost'), problemHost = $('#problemHost');
+  [practice, revisit, testHost, pickHost, progressHost, problemHost].forEach(el => { if (el) el.hidden = true; });
   if (state.view === 'revisit') {
     revisit.hidden = false; renderRevisit(); return;
+  }
+  if (state.view === 'problem') {
+    problemHost.hidden = false; renderProblem(); return;
   }
   if (state.view === 'test') {
     testHost.hidden = false; renderTest(); return;
@@ -660,6 +820,7 @@ function questionCardHtml(c, opts) {
     pillYear(year) + pillArea(area) +
     '<span class="qstat-chip marks-chip" title="Estimated marks for this question">' + marks + (marks === 1 ? ' mark' : ' marks') + '</span>' +
     '<span class="qstat-chip time-chip" title="Estimated time: 1 minute per mark">' + estimateTime(marks) + '</span>' +
+    calcChipHtml(calcNeeded(q.topicId)) +
     diffDots(q.difficulty) + '<span class="qcode" title="Question code">' + esc(q.code) + '</span>' +
     '</div><span class="quickfire-tag">' + svgIcon('bolt') + (isTest ? 'Test' : 'Quickfire') + '</span></div>';
   const noMath = !q.tex && !q.questionGraph;
@@ -669,13 +830,15 @@ function questionCardHtml(c, opts) {
   if (!c.revealed) {
     if (checkable(q)) {
       h += '<div class="answer-box"><label class="answer-label" for="answerInput">Type your answer</label>' +
-        '<div class="answer-row"><input id="answerInput" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: 2x + 3" value="' + esc(c.typed || '') + '" aria-describedby="answerHelp">' +
+        '<div class="answer-row"><input id="answerInput" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: x^2 + 3x - 2" value="' + esc(c.typed || '') + '" aria-describedby="answerHelp">' +
         '<button type="button" class="btn check" data-act="check">' + svgIcon('check') + 'Check answer</button></div>' +
-        '<p class="answer-note" id="answerHelp">The check runs on this device and compares what you type with the expected form. You can always override the mark.</p></div>';
+        '<div class="answer-preview" id="answerPreview" aria-live="polite">' + answerPreviewHtml(c.typed) + '</div>' +
+        '<p class="answer-note" id="answerHelp">Maths notation turns on as you type: * shows as ×, / shows as ÷, ^ makes a power and sqrt makes a square root. The check runs on this device and compares what you type with the expected form. You can always override the mark.</p></div>';
     } else {
       h += '<p class="judge-note">' + svgIcon('review') + 'This one is best marked by you. Reveal the answer, read the working, then choose a mark.</p>';
     }
     h += '<div class="qactions"><button type="button" class="btn primary lg" data-act="reveal">Reveal answer ' + svgIcon('arrow') + '<kbd>Space</kbd></button>';
+    if (calcNeeded(q.topicId)) h += calcOpenBtn();
     if (isTest) {
       if (idx > 0) h += '<button type="button" class="btn ghost" data-act="testprev">Previous</button>';
       h += last ? '<button type="button" class="btn ghost" data-act="endtest">Finish test</button>' : '<button type="button" class="btn ghost" data-act="testnext">Skip question</button>';
@@ -832,6 +995,7 @@ function renderRevisit() {
       '<span class="pill pill-topic"><i class="rag-dot rag-' + rag + '"></i>' + esc(q.topicName) + '</span>' +
       (t ? pillYear(t.year) : '') + pillArea(q.area) +
       '<span class="qstat-chip">' + marks + (marks === 1 ? ' mark' : ' marks') + '</span>' +
+      calcChipHtml(calcNeeded(q.topicId)) +
       '<span class="review-attempts">Needs practice' + (r.attempts > 1 ? ' after ' + r.attempts + ' attempts' : '') + '</span></div>' +
       '<div class="item-q">' + inline(q.prompt) + (q.tex ? '<span class="item-math">' + K(q.tex, false) + '</span>' : '') + '</div></div>' +
       '<div class="review-actions"><button type="button" class="btn primary small" data-act="retry" data-id="' + id + '">Try again</button><button type="button" class="icon-btn subtle" data-act="remove" data-id="' + id + '" aria-label="Remove from review list" title="Remove">' + svgIcon('close') + '</button></div></article>';
@@ -1092,6 +1256,253 @@ function resetProgress() {
   save(); renderView();
 }
 
+// ---------- problem solving ----------
+function problemTopicsOf(p) {
+  const seen = new Set(), out = [];
+  (p.topics || []).forEach(t => { if (t && t.id && !seen.has(t.id)) { seen.add(t.id); out.push(t.id); } });
+  return out;
+}
+function newProblem() { state.problem = null; renderProblem(); }
+function renderProblem() {
+  const host = $('#problemHost');
+  if (!host) return;
+  updateHeader();
+  let s = state.problem;
+  if (!s) {
+    const fmt = state.problemFormat === 'all' ? null : state.problemFormat;
+    const p = MC.problem.generate(fmt, { accept: q => checkable(q) });
+    s = state.problem = p ? { p, revealed: false, checked: false, marked: null, auto: false, autoNote: '', typed: [], choice: null, results: null, hint: '' } : null;
+  }
+  const curFmt = MC.problem.FORMATS.find(f => f.id === state.problemFormat);
+  const fmtChips = '<div class="problem-formats"><div class="chip-row">' +
+    MC.problem.FORMATS.map(f => '<button type="button" class="chip prob-fmt-chip' + (state.problemFormat === f.id ? ' on' : '') + '" data-probformat="' + f.id + '" aria-pressed="' + (state.problemFormat === f.id) + '">' + esc(f.name) + '</button>').join('') +
+    '</div><button type="button" class="btn primary small" data-act="probnext">New problem ' + svgIcon('shuffle') + '</button></div>';
+  let body;
+  if (!s) {
+    body = '<article class="qcard"><div class="empty-card inline"><div class="empty-ico">?</div><h2>Could not make a problem</h2><p>Something went wrong while building this problem. Press New problem to try again.</p><button type="button" class="btn primary" data-act="probnext">New problem</button></div></article>';
+  } else if (s.p.format === 'multipart') body = problemMultipartHtml(s);
+  else if (s.p.format === 'spot') body = problemSpotHtml(s);
+  else body = problemOddHtml(s);
+  host.innerHTML = '<div class="problem-page"><div class="problem-intro"><h2>Problem solving</h2>' +
+    '<p>Mixed problems that pull different topics together, plus new formats that make you check the reasoning. Each problem has a worked solution and a mark you can override.</p>' +
+    (curFmt && curFmt.id !== 'all' ? '<p class="problem-format-note">' + esc(curFmt.blurb) + '</p>' : '') +
+    fmtChips + '</div>' + body + '</div>';
+}
+function problemMarkPanel(s) {
+  if (s.marked === null) {
+    return '<div class="mark-panel"><div class="mark-copy"><strong>How did you do?</strong><span>Compare your working with the solution, then choose a mark. You can override it later.</span></div>' +
+      '<div class="mark-actions"><button type="button" class="btn good" data-act="probmark" data-result="right">Got it right</button><button type="button" class="btn practice" data-act="probmark" data-result="wrong">Needs practice</button></div></div>';
+  }
+  const right = s.marked === 'right';
+  let title, text;
+  if (right) {
+    if (s.auto) { title = 'Checked on this device: your answer matches.'; text = s.autoNote || 'Your answer matches the expected answer. Use the override below if the check got it wrong.'; }
+    else { title = 'Nice work.'; text = 'Marked as correct. Your streak is now ' + state.stats.streak + '.'; }
+  } else {
+    if (s.auto) { title = 'Checked on this device: not a match.'; text = s.autoNote || 'Your answer does not match the expected answer. Compare it with the solution above. If your form is equivalent, override the mark.'; }
+    else { title = 'Marked as needs practice.'; text = 'Compare your working with the full solution. Press New problem when you are ready for another.'; }
+  }
+  const overrideTxt = right ? 'Actually, I need practice on this' : 'Actually, I got this right';
+  const overrideRes = right ? 'wrong' : 'right';
+  return '<div class="mark-panel marked' + (s.auto ? ' auto' : '') + '"><div class="status ' + (right ? 'ok' : 'practice') + '"><span class="status-ico" aria-hidden="true">' + (right ? '✓' : '↻') + '</span><div class="status-copy"><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div></div>' +
+    '<div class="next-row"><button type="button" class="btn primary" data-act="probnext">New problem ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost small override-btn" data-act="proboverride" data-result="' + overrideRes + '">' + overrideTxt + '</button></div></div>';
+}
+function problemApply(result) {
+  applyStats(result);
+  const s = state.problem;
+  if (!s) return;
+  problemTopicsOf(s.p).forEach(id => {
+    const m = state.mastery[id] || { r: 0, w: 0 };
+    if (result === 'right') m.r++; else m.w++;
+    state.mastery[id] = m;
+  });
+  save();
+}
+function problemUnapply(result) {
+  unapplyStats(result);
+  const s = state.problem;
+  if (!s) return;
+  problemTopicsOf(s.p).forEach(id => {
+    const m = state.mastery[id];
+    if (!m) return;
+    if (result === 'right') m.r = Math.max(0, m.r - 1); else m.w = Math.max(0, m.w - 1);
+    if (m.r + m.w === 0) delete state.mastery[id];
+  });
+  save();
+}
+function problemMark(result, opts) {
+  const s = state.problem;
+  if (!s || s.marked !== null) return;
+  s.revealed = true; s.checked = true; s.marked = result; s.auto = !!(opts && opts.auto);
+  s.autoNote = (opts && opts.note) || '';
+  problemApply(result);
+  renderStats(); renderSidebar(); renderProblem();
+}
+function problemOverride(result) {
+  const s = state.problem;
+  if (!s || s.marked === null || s.marked === result) return;
+  problemUnapply(s.marked);
+  s.marked = result; s.auto = false; s.autoNote = '';
+  problemApply(result);
+  renderStats(); renderSidebar(); renderProblem();
+}
+function problemReveal() {
+  const s = state.problem;
+  if (!s || s.revealed) return;
+  s.revealed = true; s.checked = true; s.hint = '';
+  renderProblem();
+  focusFirst('#probCard [data-act="probmark"]');
+}
+function problemPick(idx) {
+  const s = state.problem;
+  if (!s || s.revealed) return;
+  s.choice = idx; s.hint = '';
+  renderProblem();
+}
+function problemOddPick(idx) {
+  const s = state.problem;
+  if (!s || s.revealed) return;
+  s.choice = idx;
+  const ok = idx === s.p.wrongIndex;
+  problemMark(ok ? 'right' : 'wrong', { auto: true, note: ok ? 'You picked the wrong answer.' : 'That option is correct. Option ' + 'ABCD'[s.p.wrongIndex] + ' was the wrong answer.' });
+}
+function problemCheck() {
+  const s = state.problem;
+  if (!s || s.revealed || s.marked !== null) return;
+  const p = s.p;
+  if (p.format === 'multipart') {
+    s.typed = s.typed || [];
+    let firstEmpty = -1;
+    for (let i = 0; i < p.parts.length; i++) {
+      const el = $('#probAnswer' + i);
+      const val = el ? el.value : (s.typed[i] || '');
+      s.typed[i] = val;
+      if (!String(val).trim() && firstEmpty < 0) firstEmpty = i;
+    }
+    if (firstEmpty >= 0) { const el = $('#probAnswer' + firstEmpty); if (el) el.focus(); return; }
+    if (!p.parts.every(q => checkable(q))) { problemReveal(); return; }
+    const results = p.parts.map((q, i) => gradeAnswer(q, s.typed[i] || ''));
+    s.results = results;
+    const allRight = results.every(r => r === 'right');
+    const note = p.parts.map((q, i) => 'Part (' + (i === 0 ? 'a' : 'b') + '): ' + (results[i] === 'right' ? 'your answer matches' : 'not a match')).join('. ') + '.';
+    problemMark(allRight ? 'right' : 'wrong', { auto: true, note });
+  } else if (p.format === 'spot') {
+    if (s.choice === null || s.choice === undefined) { s.hint = 'Pick the line you think is wrong first.'; renderProblem(); return; }
+    const ok = s.choice === p.wrongIndex;
+    problemMark(ok ? 'right' : 'wrong', { auto: true, note: ok ? 'You found the wrong line.' : 'Line ' + (p.wrongIndex + 1) + ' was the wrong line.' });
+  }
+}
+function problemMultipartHtml(s) {
+  const p = s.p;
+  const area = p.topics[0] ? p.topics[0].area : 'pure';
+  const marks = p.parts.reduce((sum, q) => sum + estimateMarks(q), 0);
+  let h = '<article class="qcard prob-card area-' + area + '" id="probCard" data-glyph="∞">';
+  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Two-topic problem</span>' +
+    p.topics.map(t => '<span class="pill pill-topic" title="A topic in this problem"><i class="rag-dot rag-' + ragFor(t.id) + '"></i>' + esc(t.name) + '</span>' + pillYear(t.year) + pillArea(t.area)).join('') +
+    '<span class="qstat-chip marks-chip">' + marks + ' marks</span><span class="qstat-chip time-chip">' + estimateTime(marks) + '</span>' + calcChipHtml(problemNeedsCalc(p)) + '</div></div>';
+  h += '<p class="prob-lead">This problem combines two topics. Answer both parts. The calculator button below opens the NumWorks calculator if you need it.</p>';
+  p.parts.forEach((q, i) => {
+    const letter = i === 0 ? 'a' : 'b';
+    h += '<section class="prob-part"><div class="prob-part-head"><span class="prob-part-tag">Part (' + letter + ')</span>' +
+      '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + pillArea(q.area) + calcChipHtml(calcNeeded(q.topicId));
+    if (s.revealed && s.results && s.results[i]) h += '<span class="qstat-chip ' + (s.results[i] === 'right' ? 'part-ok' : 'part-miss') + '">' + (s.results[i] === 'right' ? 'Answer matched' : 'Not a match') + '</span>';
+    h += '</div>';
+    h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
+    if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
+    if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
+    if (!s.revealed && checkable(q)) {
+      const typed = (s.typed && s.typed[i]) || '';
+      h += '<div class="answer-box"><label class="answer-label" for="probAnswer' + i + '">Your answer for part (' + letter + ')</label>' +
+        '<div class="answer-row"><input id="probAnswer' + i + '" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: 3x - 4" value="' + esc(typed) + '"></div>' +
+        '<div class="answer-preview" id="probPreview' + i + '" aria-live="polite">' + answerPreviewHtml(typed) + '</div></div>';
+    }
+    h += '</section>';
+  });
+  if (!s.revealed) {
+    h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probcheck">Check answers ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probreveal">Reveal working</button>' + calcOpenBtn() + '</div>';
+    h += '<p class="answer-note">Type maths as you would write it. * shows as ×, / shows as ÷ and ^ gives a power. Marks for both parts are added together.</p>';
+  } else {
+    p.parts.forEach((q, i) => {
+      h += '<div class="prob-solution"><h3 class="prob-solution-head">Part (' + (i === 0 ? 'a' : 'b') + ') working</h3>' + solutionHtml({ q, route: 0 }) + '</div>';
+    });
+    h += problemMarkPanel(s);
+  }
+  h += '</article>';
+  return h;
+}
+function problemSpotHtml(s) {
+  const p = s.p, q = p.q;
+  const t = TOPIC_BY_ID[q.topicId];
+  let h = '<article class="qcard prob-card area-' + (q.area || 'pure') + '" id="probCard" data-glyph="?">';
+  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Spot the mistake</span>' +
+    '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + (t ? pillYear(t.year) : '') + pillArea(q.area) +
+    '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' + calcChipHtml(calcNeeded(q.topicId)) + '</div></div>';
+  h += '<p class="prob-lead">One line of this worked solution has been changed, so it is now wrong. Read the working and pick the wrong line.</p>';
+  h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
+  if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
+  if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
+  h += '<ol class="spot-list">';
+  p.steps.forEach((st, i) => {
+    let cls = 'spot-line';
+    const chosen = s.choice === i;
+    if (s.revealed) {
+      if (i === p.wrongIndex) cls += ' wrong-line';
+      if (chosen && i === p.wrongIndex) cls += ' chosen ok-pick';
+      else if (chosen) cls += ' chosen bad-pick';
+      else if (i !== p.wrongIndex) cls += ' plain-line';
+    } else if (chosen) cls += ' chosen';
+    h += '<li><button type="button" class="' + cls + '" data-act="spotpick" data-idx="' + i + '" aria-pressed="' + chosen + '"' + (s.revealed ? ' disabled' : '') + '>' +
+      '<span class="spot-num">' + (i + 1) + '</span><span class="spot-body">' + (st.lead ? '<span class="spot-lead">' + esc(st.lead) + '</span>' : '') + '<span class="spot-tex">' + K(st.tex, true) + '</span></span></button></li>';
+  });
+  h += '</ol>';
+  if (!s.revealed) {
+    if (s.hint) h += '<p class="builder-note warn">' + esc(s.hint) + '</p>';
+    h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probcheck">Check my choice ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probreveal">Reveal working</button>' + calcOpenBtn() + '</div>';
+  } else {
+    h += '<div class="spot-fix"><strong>Line ' + (p.wrongIndex + 1) + ' is the wrong line. This is the correct version:</strong>' +
+      '<div class="spot-fix-line"><span class="spot-num">' + (p.wrongIndex + 1) + '</span><span class="spot-tex">' + K(p.correctTex, true) + '</span></div></div>';
+    h += '<div class="answer-panel prob-answer-panel"><div class="ans-label">Final answer</div><div class="answer">' + K(q.answerTex, true) + '</div></div>';
+    h += problemMarkPanel(s);
+  }
+  h += '</article>';
+  return h;
+}
+function problemOddHtml(s) {
+  const p = s.p;
+  const area = p.topics[0] ? p.topics[0].area : 'pure';
+  let h = '<article class="qcard prob-card area-' + area + '" id="probCard" data-glyph="∞">';
+  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Which answer is wrong?</span>' +
+    p.topics.map(t => '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(t.id) + '"></i>' + esc(t.name) + '</span>').join('') +
+    '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' + calcChipHtml(problemNeedsCalc(p)) + '</div></div>';
+  h += '<p class="prob-lead">Each option shows a question and a claimed answer. Exactly one claimed answer is wrong. Pick it.</p>';
+  h += '<div class="odd-grid">';
+  p.options.forEach((op, i) => {
+    const letter = 'ABCD'[i];
+    let cls = 'odd-option';
+    const chosen = s.choice === i;
+    if (s.revealed) {
+      if (i === p.wrongIndex) cls += ' wrong-line';
+      if (chosen && i === p.wrongIndex) cls += ' chosen ok-pick';
+      else if (chosen) cls += ' chosen bad-pick';
+    } else if (chosen) cls += ' chosen';
+    h += '<button type="button" class="' + cls + '" data-act="oddpick" data-idx="' + i + '" aria-pressed="' + chosen + '"' + (s.revealed ? ' disabled' : '') + '>' +
+      '<span class="odd-top"><span class="odd-letter">' + letter + '</span><span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(op.q.topicId) + '"></i>' + esc(op.q.topicName) + '</span></span>' +
+      '<span class="odd-q">' + inline(op.q.prompt) + (op.q.tex ? '<span class="odd-tex">' + K(op.q.tex, false) + '</span>' : '') + '</span>' +
+      '<span class="odd-answer"><span class="odd-answer-label">Claimed answer</span>' + K(op.claimed, false) + '</span>' +
+      (s.revealed && i === p.wrongIndex ? '<span class="odd-true"><span class="odd-answer-label">Correct answer</span>' + K(op.q.answerTex, false) + '</span>' : '') +
+      '</button>';
+  });
+  h += '</div>';
+  if (!s.revealed) {
+    h += '<div class="qactions prob-actions"><button type="button" class="btn ghost" data-act="probreveal">Reveal answers</button>' + calcOpenBtn() + '</div>';
+    h += '<p class="answer-note">Pick an option to check it. You can reveal the answers and mark yourself instead.</p>';
+  } else {
+    h += problemMarkPanel(s);
+  }
+  h += '</article>';
+  return h;
+}
+
 // ---------- theme and mobile sidebar ----------
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme;
@@ -1126,6 +1537,8 @@ document.addEventListener('click', e => {
   if (t.closest('#brandLink')) { e.preventDefault(); selectView('mixed-all'); return; }
   const viewBtn = t.closest('[data-view]');
   if (viewBtn) { e.preventDefault(); selectView(viewBtn.getAttribute('data-view')); return; }
+  const probFmtBtn = t.closest('[data-probformat]');
+  if (probFmtBtn) { state.problemFormat = probFmtBtn.getAttribute('data-probformat'); newProblem(); return; }
   const pickBtn = t.closest('[data-pick]');
   if (pickBtn) { togglePick(pickBtn.getAttribute('data-pick'), pickBtn.getAttribute('data-mode')); return; }
   const diffBtn = t.closest('[data-diff]');
@@ -1155,6 +1568,14 @@ document.addEventListener('click', e => {
     case 'pickall': pickAll(actBtn.getAttribute('data-mode'), true); break;
     case 'picknone': pickAll(actBtn.getAttribute('data-mode'), false); break;
     case 'startcustom': startCustom(); break;
+    case 'calc': openCalculator(); break;
+    case 'probcheck': problemCheck(); break;
+    case 'probreveal': problemReveal(); break;
+    case 'probnext': newProblem(); break;
+    case 'probmark': problemMark(actBtn.getAttribute('data-result')); break;
+    case 'proboverride': problemOverride(actBtn.getAttribute('data-result')); break;
+    case 'spotpick': problemPick(Number(actBtn.getAttribute('data-idx'))); break;
+    case 'oddpick': problemOddPick(Number(actBtn.getAttribute('data-idx'))); break;
     case 'starttest': buildTest(); break;
     case 'testnext': testNext(); break;
     case 'testprev': testPrev(); break;
@@ -1170,7 +1591,15 @@ document.addEventListener('change', e => {
   }
 });
 document.addEventListener('input', e => {
-  if (e.target && e.target.id === 'answerInput' && state.current) state.current.typed = e.target.value;
+  const t = e.target;
+  if (!t || !t.id) return;
+  if (t.id === 'answerInput' && state.current) { state.current.typed = t.value; updatePreview($('#answerPreview'), t.value); return; }
+  if (state.problem && t.id.indexOf('probAnswer') === 0) {
+    const idx = Number(t.id.slice(10)) || 0;
+    if (!state.problem.typed) state.problem.typed = [];
+    state.problem.typed[idx] = t.value;
+    updatePreview($('#probPreview' + idx), t.value);
+  }
 });
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1179,7 +1608,8 @@ document.addEventListener('keydown', e => {
   const tag = (target && target.tagName || '').toLowerCase();
   const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
   if (isInput) {
-    if ((target.id === 'answerInput') && e.key === 'Enter') { e.preventDefault(); checkCurrent(); }
+    if (target.id === 'answerInput' && e.key === 'Enter') { e.preventDefault(); checkCurrent(); }
+    else if (target.id && target.id.indexOf('probAnswer') === 0 && e.key === 'Enter') { e.preventDefault(); problemCheck(); }
     return;
   }
   const c = state.current;

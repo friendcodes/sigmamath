@@ -731,10 +731,10 @@ function sampleXs(q, r, count = 6) {
     const x = Math.round((w[0] + r() * (w[1] - w[0])) * 1000) / 1000;
     const f0 = ev(q, x), f1 = ev(q, x + 1e-4), f2 = ev(q, x - 1e-4);
     if (![f0, f1, f2].every(Number.isFinite)) continue;
-    if (Math.abs(f0) > 1e7) continue;
+    if (Math.abs(f0) > 1e200) continue;
     // reject points near singularities: two step sizes must agree
     const d1 = numDeriv(q, x, 1e-5), d2 = numDeriv(q, x, 1e-4);
-    if (!Number.isFinite(d1) || Math.abs(d1) > 1e7 || Math.abs(d1 - d2) > 1e-4 * Math.max(1, Math.abs(d1))) continue;
+    if (!Number.isFinite(d1) || Math.abs(d1) > 1e200 || Math.abs(d1 - d2) > 1e-4 * Math.max(1, Math.abs(d1))) continue;
     xs.push(x);
   }
   return xs;

@@ -82,6 +82,14 @@ MC.TOPICS.forEach(t => {
   t.avgDifficulty = 0;
 });
 MC.YEAR_LABEL = { 1: 'Year 1', 2: 'Year 2' };
+// Topics designed to be done without a calculator. Every other topic shows a calculator hint.
+const NO_CALC_TOPICS = {
+  'indices-surds': 1, quadratics: 1, simultaneous: 1, inequalities: 1, 'factor-theorem': 1, binomial: 1,
+  'partial-fractions': 1, functions: 1, transformations: 1, proof: 1, 'straight-lines': 1, circles: 1, parametric: 1,
+  arithmetic: 1, geometric: 1, 'trig-equations': 1, 'trig-identities': 1, vectors: 1,
+  'diff-essentials': 1, 'diff-single-rule': 1, 'diff-combined-rules': 1, 'diff-implicit': 1, 'diff-inverse-trig': 1,
+};
+MC.needsCalculator = function (topicId) { return !NO_CALC_TOPICS[topicId]; };
 const AREA_ORDER = { pure: 1, stats: 2, mechanics: 3 };
 const GROUP_ORDER = ['Algebra & functions', 'Coordinate geometry', 'Sequences & series', 'Trigonometry', 'Exponentials & logarithms', 'Differentiation', 'Integration', 'Vectors & numerical methods', 'Data & sampling', 'Probability', 'Distributions', 'Hypothesis testing', 'Kinematics', 'Dynamics & forces', 'Statics & energy'];
 MC.sortedTopics = function () {

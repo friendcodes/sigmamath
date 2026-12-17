@@ -110,14 +110,18 @@ topic({
   name: 'Regression & correlation', blurb: 'Use summary statistics to find a regression line or PMCC.',
   gen(seed) {
     const r = rng(seed), n = pick(r, [5, 6]), xsAll = r.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, n).sort((a, b) => a - b);
-    const a0 = int(r, 10, 20), b0 = pick(r, [1, 2, -1, -2]), xs = xsAll, ys = xs.map(x => Math.max(1, a0 + b0 * x + int(r, -3, 3)));
-    // make x values distinct (already) and avoid identical y values dominating
-    const Sx = xs.reduce((a, b) => a + b, 0), Sy = ys.reduce((a, b) => a + b, 0);
-    const Sxx2 = xs.reduce((a, b) => a + b * b, 0), Syy2 = ys.reduce((a, b) => a + b * b, 0);
-    const Sxy = xs.reduce((a, b, i) => a + b * ys[i], 0);
-    const Sxx = Sxx2 - Sx * Sx / n, Syy = Syy2 - Sy * Sy / n, SxyS = Sxy - Sx * Sy / n;
-    const xbar = Sx / n, ybar = Sy / n, b = SxyS / Sxx, a = ybar - b * xbar;
-    const rval = SxyS / Math.sqrt(Sxx * Syy);
+    const a0 = int(r, 10, 20), b0 = pick(r, [1, 2, -1, -2]), xs = xsAll;
+    // make x values distinct (already) and keep y values varied so Syy is never zero
+    let ys, Sx, Sy, Sxx2, Syy2, Sxy, Sxx, Syy, SxyS, xbar, ybar, b, a, rval;
+    do {
+      ys = xs.map(x => Math.max(1, a0 + b0 * x + int(r, -3, 3)));
+      Sx = xs.reduce((a, b) => a + b, 0); Sy = ys.reduce((a, b) => a + b, 0);
+      Sxx2 = xs.reduce((a, b) => a + b * b, 0); Syy2 = ys.reduce((a, b) => a + b * b, 0);
+      Sxy = xs.reduce((a, b, i) => a + b * ys[i], 0);
+      Sxx = Sxx2 - Sx * Sx / n; Syy = Syy2 - Sy * Sy / n; SxyS = Sxy - Sx * Sy / n;
+      xbar = Sx / n; ybar = Sy / n; b = SxyS / Sxx; a = ybar - b * xbar;
+      rval = Syy > 0 ? SxyS / Math.sqrt(Sxx * Syy) : NaN;
+    } while (!isFinite(rval));
     const summary = 'n = ' + n + ', \\quad \\sum x = ' + Sx + ', \\quad \\sum y = ' + Sy + ' \\\\ \\sum x^{2} = ' + Sxx2 + ', \\quad \\sum y^{2} = ' + Syy2 + ', \\quad \\sum xy = ' + Sxy;
     const kind = wpick(r, [['reg', 3], ['pmcc', 1]]);
     const graph = {
@@ -178,7 +182,10 @@ topic({
       });
     }
     if (kind === 'conditional') {
-      const pb = pick(r, [[1, 2], [2, 5], [3, 5], [3, 4], [4, 5], [5, 8]]), pc = pick(r, [[1, 2], [1, 3], [2, 3], [2, 5], [3, 5], [3, 4]]);
+      const pb = pick(r, [[1, 2], [2, 5], [3, 5], [3, 4], [4, 5], [5, 8]]);
+      // P(A and B) must be less than P(B) so that P(A | B) stays between 0 and 1
+      const pcPool = [[1, 2], [1, 3], [2, 3], [2, 5], [3, 5], [3, 4]].filter(c => c[0] * pb[1] < pb[0] * c[1]);
+      const pc = pick(r, pcPool);
       const PB = rat(pb[0], pb[1]), PAB = rat(pc[0], pc[1]), ans = rat(PAB.n * PB.d, PAB.d * PB.n);
       return mk({
         prompt: 'Find the conditional probability $P(A \\mid B)$.',

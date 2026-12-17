@@ -74,8 +74,8 @@ topic({
         ],
       });
     }
-    const b = pick(r, [2, 3, 5, 6, 7, 10, 11]), a = int(r, 2, 5), c = int(r, 2, 6); let d = int(r, 1, 6); while (d === c) d = int(r, 1, 6);
-    const A = a * d - b, B = c - a, ans = surdSum(A, B, b);
+    const b = pick(r, [2, 3, 5, 6, 7, 10, 11]), a = int(r, 2, 5); let d = int(r, 1, 6); while (d === a) d = int(r, 1, 6);
+    const A = a * d - b, B = d - a, ans = surdSum(A, B, b);
     return mk({
       prompt: 'Expand and simplify.', tex: '(' + a + ' + \\sqrt{' + b + '})(' + d + ' - \\sqrt{' + b + '})',
       answerTex: ans, difficulty: 1,
@@ -103,7 +103,7 @@ topic({
       return mk({
         prompt: 'Solve the quadratic equation.', tex: polyTex([[1, 2], [b, 1], [c, 0]]) + ' = 0', answerTex: 'x = ' + p + ' \\text{ or } x = ' + q, difficulty: 1,
         steps: [
-          step('Look for two numbers that multiply to ' + c + ' and add to ' + b, '(' + (p + q) + ') \\text{ and } ' + (p * q) + ' \\Rightarrow (' + (-p) + ') \\text{ and } (' + (-q) + ')'),
+          step('Look for two numbers that multiply to ' + c + ' and add to ' + b, '(' + (-p) + ') \\text{ and } (' + (-q) + ')'),
           step('Factorise', linFactor(p) + linFactor(q) + ' = 0'),
           step('Solve each factor', 'x = ' + p + ' \\quad \\text{or} \\quad x = ' + q),
         ],
@@ -211,7 +211,7 @@ topic({
     let q1 = int(r, -4, 4), s1 = int(r, -4, 4); while (q1 === s1 || q1 === p || s1 === p) { q1 = int(r, -4, 4); s1 = int(r, -4, 4); }
     const co = cubicFromRoots(1, p, q1, s1), A = co[1], B = co[2], C = co[3];
     const u = -(q1 + s1), v = q1 * s1;
-    const facs = [p, q1, s1].map(linFactor), fullFac = facs.filter(f => f === 'x').concat(facs.filter(f => f !== 'x')).join('');
+    const facs = [p, q1, s1].map(v => linFactor(v)), fullFac = facs.filter(f => f === 'x').concat(facs.filter(f => f !== 'x')).join('');
     return mk({
       prompt: 'Given that ' + linFactor(p) + ' is a factor, factorise $f(x)$ completely.',
       tex: 'f(x) = ' + polyTex([[1, 3], [A, 2], [B, 1], [C, 0]]), answerTex: fullFac, difficulty: 2,
