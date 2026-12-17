@@ -18,6 +18,7 @@ SigmaMath is a quickfire practice site for A Level Maths. You choose a topic, an
 It covers Pure Maths, Statistics and Mechanics, with topics from both Year 1 and Year 2.
 
 ## What can you do?
+<img width="1187" height="624" alt="image" src="https://github.com/user-attachments/assets/9fc8e93d-e23c-4817-bd0c-cf396bd51f7f" />
 
 ### Practise different topics
 
@@ -112,6 +113,7 @@ You can create a custom mix of topics and choose how you want them organised. Th
 You can switch between light and dark mode. On a desktop screen you can resize the topics panel or collapse it. On a smaller screen the topics panel opens as a menu.
 
 ## How to use it
+<img width="1177" height="145" alt="image" src="https://github.com/user-attachments/assets/6347105d-6bdc-4bdf-a74d-7792b2c0d241" />
 
 1. Open the website.
 2. Choose Pure Maths, Statistics, Mechanics or mixed practice.
@@ -123,7 +125,7 @@ You can switch between light and dark mode. On a desktop screen you can resize t
 8. Mark yourself right or wrong.
 9. Keep practising and track your progress.
 
-You do not need to create an account to use the website.
+You do NOT need to create an account to use the website.
 
 ## How the code was made
 
