@@ -1,5 +1,6 @@
 <img width="214" height="68" alt="image" src="https://github.com/user-attachments/assets/d2e4ea9d-5488-4fec-a3e0-d26da46a6bb8" />
 
+<img width="1920" height="1080" alt="screenshot-rocks" src="https://github.com/user-attachments/assets/373fb32f-1140-4f62-a0d3-e3c49d00c480" />
 
 # SigmaMath
 
