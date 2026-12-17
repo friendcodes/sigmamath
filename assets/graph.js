@@ -1,4 +1,4 @@
-/* A-Level Maths Practice — lightweight SVG graph renderer (no dependencies) */
+/* A-Level Maths Practice - lightweight SVG graph renderer (no dependencies) */
 (function (root) {
 'use strict';
 let uid = 0;

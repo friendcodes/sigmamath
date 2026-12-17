@@ -10,7 +10,7 @@ const AREA_BY_ID = Object.fromEntries(AREAS.map(a => [a.id, a]));
 const TOPIC_BY_ID = Object.fromEntries(TOPICS.map(t => [t.id, t]));
 const ROUTE_NAME = { quotient: 'Quotient rule', product: 'Product rule', default: 'Method' };
 const MIXED = { 'mixed-all': 1, 'mixed-pure': 1, 'mixed-stats': 1, 'mixed-mechanics': 1 };
-const EXTRA_VIEWS = { revisit: 1, test: 1, progress: 1, custom: 1 };
+const EXTRA_VIEWS = { home: 1, revisit: 1, test: 1, progress: 1, custom: 1, problem: 1 };
 const DIFF_NAME = { 1: 'Warm up', 2: 'Standard', 3: 'Challenge' };
 const SORT_OPTIONS = [
   ['syllabus', 'Syllabus order'],
@@ -46,6 +46,8 @@ function svgIcon(name) {
     bulb: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2v.1h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.8" width="14" height="18.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="8" y="6" width="8" height="3.4" rx="1" fill="currentColor"/><circle cx="9" cy="13" r="1.1" fill="currentColor"/><circle cx="12" cy="13" r="1.1" fill="currentColor"/><circle cx="15" cy="13" r="1.1" fill="currentColor"/><circle cx="9" cy="16.8" r="1.1" fill="currentColor"/><circle cx="12" cy="16.8" r="1.1" fill="currentColor"/><circle cx="15" cy="16.8" r="1.1" fill="currentColor"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    puzzle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5h5v3.2a1.8 1.8 0 1 0 3.6 0h1.4v5h-3.2a1.8 1.8 0 1 0 0 3.6V20h-5v-3.2a1.8 1.8 0 1 1-3.6 0H4.5v-5h3.2a1.8 1.8 0 1 0 0-3.6H4.5v-5h5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   };
   return icons[name] || '';
 }
@@ -184,7 +186,7 @@ function cleanList(arr, lo, hi) {
 const savedDiff = cleanList(saved.filters && saved.filters.diff, 1, 3);
 const savedYears = cleanList(saved.filters && saved.filters.years, 1, 2);
 const state = {
-  view: validView(saved.view) ? saved.view : 'mixed-all',
+  view: validView(saved.view) ? saved.view : 'home',
   revisit: (Array.isArray(saved.revisit) ? saved.revisit : []).filter(r => r && TOPIC_BY_ID[r.topicId]),
   stats: {
     right: Math.max(0, Number(saved.stats && saved.stats.right) || 0),
@@ -210,6 +212,10 @@ const state = {
   testSel: null,
   testCount: 10,
   builderMsg: '',
+  problemFormat: 'all',
+  problem: null,
+  sidebarOpen: saved.sidebarOpen === undefined ? true : !!saved.sidebarOpen,
+  sidebarWidth: Math.max(210, Math.min(440, Number(saved.sidebarWidth) || 292)),
 };
 if (state.view === 'custom') state.customEditing = !state.customTopics.length;
 function save() {
@@ -217,6 +223,7 @@ function save() {
     localStorage.setItem(STORE, JSON.stringify({
       view: state.view, revisit: state.revisit, stats: state.stats, theme: state.theme,
       mastery: state.mastery, filters: state.filters, customTopics: state.customTopics,
+      sidebarOpen: state.sidebarOpen, sidebarWidth: state.sidebarWidth,
     }));
   } catch (e) { /* storage may be blocked */ }
 }
@@ -296,13 +303,37 @@ function generateFromPool(pool, avoidSig) {
   if (!fallback && lastErr) console.error('Question generation failed', lastErr);
   return fallback;
 }
+const LOAD_TIPS = [
+  'Why was the equal sign so humble? It knew it was not greater or less than anyone else.',
+  'Why do plants hate maths? Because it gives them square roots.',
+  'What do you call a number that cannot sit still? A roamin numeral.',
+  'Why did the two fours skip lunch? They already ate one eight.',
+  'Why was the fraction worried about meeting the decimal? It was not sure it would be exact.',
+  'Parallel lines have so much in common. It is a shame they never meet.',
+  'Zero said to eight: nice belt.',
+  'What is a maths teacher favourite dessert? Pi.',
+  'Why did the negative number feel left out? It was told it was not real.',
+  'A statistician is someone who is good with numbers but lacks the personality to be an accountant.',
+];
+function loadingHtml(label) {
+  const tip = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
+  return '<div class="loading-card" role="status" aria-live="polite"><div class="loading-sigma" aria-hidden="true">∑</div><div class="loading-copy"><strong>' + esc(label || 'Making your next question...') + '</strong><span class="loading-tip">Maths tip while you wait: ' + esc(tip) + '</span></div><div class="loading-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>';
+}
+let loadToken = 0;
 function nextQuestion(scroll) {
   if (state.view === 'test') return;
+  const token = ++loadToken;
   const prev = state.current && state.current.q && !state.current.fromRevisit ? signature(state.current.q) : null;
-  const q = generateFromPool(poolFor(state.view), prev);
-  state.current = q ? { q, revealed: false, hinted: false, marked: null, route: 0, fromRevisit: false, typed: '', marks: estimateMarks(q) } : null;
-  renderQuestion();
-  if (scroll) scrollToCard();
+  state.current = null;
+  const host = $('#questionHost');
+  if (host) host.innerHTML = loadingHtml();
+  setTimeout(() => {
+    if (token !== loadToken) return;
+    const q = generateFromPool(poolFor(state.view), prev);
+    state.current = q ? { q, revealed: false, hinted: false, marked: null, route: 0, fromRevisit: false, typed: '', marks: estimateMarks(q) } : null;
+    renderQuestion();
+    if (scroll) scrollToCard();
+  }, 320);
 }
 function scrollToCard() {
   const el = state.view === 'test' ? $('#testQuestionHost') : (state.view === 'revisit' && state.current && state.current.fromRevisit ? $('#revisitCardHost') : ($('#qcard') || $('#view')));
@@ -315,6 +346,8 @@ function scrollTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
 // ---------- shell rendering ----------
 function viewInfo() {
   const v = state.view;
+  if (v === 'home') return { crumb: 'Quickfire revision', title: 'Home' };
+  if (v === 'problem') return { crumb: 'Mixed thinking', title: 'Problem solving' };
   if (v === 'revisit') {
     return state.current && state.current.fromRevisit ? { crumb: 'Review list', title: 'Try again' } : { crumb: 'Saved questions', title: 'Review list' };
   }
@@ -335,7 +368,7 @@ function updateHeader() {
   $('#crumb').textContent = info.crumb;
   const titleEl = $('#pageTitle');
   titleEl.textContent = info.title;
-  document.title = info.title + ' / SigmaMaths';
+  document.title = info.title + ' / SigmaMath';
   const t = TOPIC_BY_ID[state.view];
   if (t && !state.customEditing) {
     titleEl.dataset.rag = ragFor(t.id);
@@ -375,9 +408,11 @@ function sideMain(view, icon, name, extra) {
 }
 function renderSidebar() {
   let h = '<div class="side-block">';
+  h += sideMain('home', 'home', 'Home', '');
   h += sideMain('mixed-all', 'shuffle', 'Mixed practice', '<span class="side-tag">' + TOPICS.length + '</span>');
   h += sideMain('custom', 'grid', 'Topic mix', state.customTopics.length ? '<span class="side-tag">' + state.customTopics.length + '</span>' : '');
   h += sideMain('test', 'pen', 'Test maker', '');
+  h += sideMain('problem', 'puzzle', 'Problem solving', '');
   h += sideMain('revisit', 'review', 'Review list', state.revisit.length ? '<span class="side-badge">' + state.revisit.length + '</span>' : '');
   h += sideMain('progress', 'chart', 'Progress', '');
   h += '</div>';
@@ -453,7 +488,7 @@ function renderStrip() {
     title = t.name;
     blurb = t.blurb;
     badges = pillArea(t.area) + pillYear(t.year) + pillRag(rag);
-    tags = '<span class="strip-tag">' + esc(t.group) + '</span><span class="strip-tag">Worked solution</span><span class="strip-tag">Typed answer check</span>';
+    tags = '<span class="strip-tag">' + esc(t.group) + '</span><span class="strip-tag">Worked solution</span><span class="strip-tag">Hints</span>';
   }
   head.className = 'topic-strip tone-' + tone;
   head.hidden = false;
@@ -524,8 +559,11 @@ function afterFilterChange() {
 function lockedAreas() { return (state.view === 'revisit' || state.view === 'test' || state.view === 'progress'); }
 function renderView() {
   updateHeader(); renderSidebar(); renderStats();
-  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost');
-  [practice, revisit, testHost, pickHost, progressHost].forEach(el => { if (el) el.hidden = true; });
+  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost'), homeHost = $('#homeHost'), problemHost = $('#problemHost');
+  [practice, revisit, testHost, pickHost, progressHost, homeHost, problemHost].forEach(el => { if (el) el.hidden = true; });
+  if (state.view === 'home') {
+    homeHost.hidden = false; renderHome(); return;
+  }
   if (state.view === 'revisit') {
     revisit.hidden = false; renderRevisit(); return;
   }
@@ -535,6 +573,9 @@ function renderView() {
   if (state.view === 'progress') {
     progressHost.hidden = false; renderProgress(); return;
   }
+  if (state.view === 'problem') {
+    problemHost.hidden = false; renderProblem(); return;
+  }
   if (state.view === 'custom' && (state.customEditing || !state.customTopics.length)) {
     pickHost.hidden = false; renderPicker('custom'); return;
   }
@@ -542,7 +583,7 @@ function renderView() {
   renderStrip(); renderControls();
   const pool = poolFor(state.view);
   const keep = state.current && state.current.q && !state.current.fromRevisit && !state.current.fromTest && pool.includes(state.current.q.topicId);
-  if (!keep) { state.current = null; nextQuestion(false); } else renderQuestion();
+  if (!keep) { nextQuestion(false); } else renderQuestion();
 }
 function selectView(view) {
   if (!validView(view)) return;
@@ -550,10 +591,17 @@ function selectView(view) {
     state.customEditing = true;
     if (!state.customPick) state.customPick = new Set(state.customTopics);
   }
+  loadToken++; probToken++;
   state.view = view; state.current = null;
-  state.test = view === 'test' ? state.test : state.test;
-  save(); closeSidebar(false);
+  if (view === 'problem') state.problem = null;
+  save(); closeOverlay();
   renderView(); scrollTop();
+}
+function closeOverlay() {
+  document.body.classList.remove('nav-open');
+  $('#sidebar').classList.remove('open');
+  $('#scrim').hidden = true;
+  $('#menuBtn').setAttribute('aria-expanded', 'false');
 }
 
 // ---------- question rendering ----------
@@ -606,10 +654,15 @@ function legacySolutionHtml(c) {
   h += '</section>';
   return h;
 }
+function altAnswerHtml(q) {
+  const list = (q.altAnswers || []).filter(Boolean);
+  if (!list.length) return '';
+  return '<div class="alt-answers"><span class="alt-label">Also accepted in unsimplified form:</span> ' + list.map(t => '<span class="alt-tex">' + K(t, false) + '</span>').join(' ') + '</div>';
+}
 function solutionHtml(c) {
   const q = c.q;
   if (q.legacy) return legacySolutionHtml(c);
-  let h = '<section class="answer-panel" aria-label="Answer"><div class="ans-label">Answer</div><div class="answer">' + K(q.answerTex, true) + '</div></section>';
+  let h = '<section class="answer-panel" aria-label="Answer"><div class="ans-label">Answer</div><div class="answer">' + K(q.answerTex, true) + '</div>' + altAnswerHtml(q) + '</section>';
   h += '<section class="solution"><div class="sol-head"><h2>Worked solution</h2><span class="sol-badge">Step by step</span></div>';
   h += '<ol class="steps">' + (q.steps || []).map(stepLi).join('') + '</ol>';
   if (q.solutionGraph && q.solutionGraph !== q.questionGraph) h += graphFig(q.solutionGraph, 'Graph');
@@ -618,20 +671,18 @@ function solutionHtml(c) {
 }
 function markHtml(c, isTest) {
   if (c.marked === null) {
-    return '<div class="mark-panel"><div class="mark-copy"><strong>How did you do?</strong><span>Your answer can look different and still be right, for example with terms in a different order or a common factor taken out.</span></div>' +
-      '<div class="mark-actions"><button type="button" class="btn good" data-act="right">Got it right <kbd>1</kbd></button><button type="button" class="btn practice" data-act="wrong">Needs practice <kbd>2</kbd></button></div></div>';
+    return '<div class="mark-panel"><div class="mark-copy"><strong>Did you get it right?</strong><span>Compare your answer and working with the solution above, then mark yourself honestly.</span></div>' +
+      '<div class="mark-actions"><button type="button" class="btn good" data-act="right">Yes, got it right <kbd>1</kbd></button><button type="button" class="btn practice" data-act="wrong">No, needs practice <kbd>2</kbd></button></div></div>';
   }
   let title, text, cls;
   if (c.marked === 'right') {
     cls = 'ok';
-    if (c.auto) { title = 'Checked on this device: your answer matches.'; text = 'You typed "' + (c.typed || '') + '". Marked as correct. Use the override below if the check got it wrong.'; }
-    else if (c.fromRevisit) { title = 'Removed from your review list.'; text = 'You got this one right. It is no longer saved for review.'; }
-    else if (isTest) { title = 'Marked right.'; text = 'Full marks for this question. Clear answer.'; }
-    else { title = 'Nice work.'; text = 'Marked as correct. Your streak is now ' + state.stats.streak + '.'; }
+    if (c.fromRevisit) { title = 'Removed from your review list.'; text = 'You got this one right. It is no longer saved for review.'; }
+    else if (isTest) { title = 'Marked right.'; text = 'Full marks for this question.'; }
+    else { title = 'Marked right.'; text = 'Your streak is now ' + state.stats.streak + '.'; }
   } else {
     cls = 'practice';
-    if (c.auto) { title = 'Checked on this device: not a match.'; text = 'You typed "' + (c.typed || '') + '". Compare it with the answer above. If your form is equivalent, override the mark.'; }
-    else if (c.fromRevisit) {
+    if (c.fromRevisit) {
       const rec = state.revisit.find(r => r.topicId === c.q.topicId && r.seed === c.q.seed);
       title = 'Still on your review list.'; text = 'Marked as needs practice' + (rec && rec.attempts > 1 ? ' (' + rec.attempts + ' attempts so far)' : '') + '. Give it another go soon.';
     }
@@ -639,21 +690,26 @@ function markHtml(c, isTest) {
     else { title = 'Saved for review.'; text = 'This question is now in your review list, so you can try it again later.'; }
   }
   const icon = c.marked === 'right' ? '✓' : '↻';
-  const overrideTxt = c.marked === 'right' ? 'Actually, I need practice on this' : 'Actually, I got this right';
-  const overrideRes = c.marked === 'right' ? 'wrong' : 'right';
   let btns = '';
   if (isTest) {
-    const t = state.test, last = t.index >= t.items.length - 1;
+    const t = state.test, last = !t.infinite && t.index >= t.items.length - 1;
     if (t.index > 0) btns += '<button type="button" class="btn ghost" data-act="testprev">Previous</button>';
-    btns += last ? '<button type="button" class="btn primary" data-act="endtest">Finish test ' + svgIcon('arrow') + '</button>' : '<button type="button" class="btn primary" data-act="testnext">Next question ' + svgIcon('arrow') + '</button>';
+    btns += last ? '<button type="button" class="btn primary" data-act="endtest">Finish test ' + svgIcon('arrow') + '</button>' : '<button type="button" class="btn primary" data-act="testnext">' + (t.infinite ? 'Next question ' : 'Next question ') + svgIcon('arrow') + '</button>';
   } else if (c.fromRevisit) {
     btns += '<button type="button" class="btn primary" data-act="backlist">Back to review list</button>';
   } else {
     btns += '<button type="button" class="btn primary" data-act="next">Next question <kbd>N</kbd></button>';
   }
-  return '<div class="mark-panel marked' + (c.auto ? ' auto' : '') + '">' +
+  return '<div class="mark-panel marked">' +
     '<div class="status ' + cls + '"><span class="status-ico" aria-hidden="true">' + icon + '</span><div class="status-copy"><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div></div>' +
-    '<div class="next-row">' + btns + '<button type="button" class="btn ghost small override-btn" data-act="override" data-result="' + overrideRes + '">' + overrideTxt + '</button></div></div>';
+    '<div class="next-row">' + btns + '</div></div>';
+}
+function hintFormulaHtml(q) {
+  const list = Array.isArray(q.formula) ? q.formula : (q.formula ? [q.formula] : []);
+  const clean = list.filter(Boolean);
+  if (!clean.length) return '';
+  return '<div class="hint-formulas"><span class="hint-formula-tag">Formula</span><div class="hint-formula-list">' +
+    clean.map(f => '<div class="hint-formula">' + K(f, true) + '</div>').join('') + '</div></div>';
 }
 function questionCardHtml(c, opts) {
   opts = opts || {};
@@ -664,14 +720,14 @@ function questionCardHtml(c, opts) {
   const rag = ragFor(q.topicId);
   const marks = c.marks || estimateMarks(q);
   const idx = isTest && state.test ? state.test.index : 0;
-  const last = isTest && state.test ? idx >= state.test.items.length - 1 : false;
+  const last = isTest && state.test ? (!state.test.infinite && idx >= state.test.items.length - 1) : false;
   let h = '<article class="qcard area-' + area + ' y' + year + '" id="qcard" data-glyph="' + esc(areaGlyph(area)) + '">';
   h += '<div class="qcard-head"><div class="qmeta">' +
     '<span class="pill pill-topic" title="Topic rating: ' + ragLabel(rag) + '"><i class="rag-dot rag-' + rag + '"></i>' + esc(q.topicName) + '</span>' +
     pillYear(year) + pillArea(area) +
     '<span class="qstat-chip marks-chip" title="Estimated marks for this question">' + marks + (marks === 1 ? ' mark' : ' marks') + '</span>' +
     '<span class="qstat-chip time-chip" title="Estimated time: 1 minute per mark">' + estimateTime(marks) + '</span>' +
-    (q.needsCalc ? '' : '<span class="qstat-chip nocalc-chip" title="Non-calculator question">No calculator</span>') +
+    (q.needsCalc ? '' : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') +
     diffDots(q.difficulty) + '<span class="qcode" title="Question code">' + esc(q.code) + '</span>' +
     '</div><div class="qhead-tools"><span class="quickfire-tag">' + svgIcon('bolt') + (isTest ? 'Test' : 'Quickfire') + '</span>' +
     (q.needsCalc ? '<button type="button" class="calc-open-btn" data-act="calc" aria-label="Open the NumWorks calculator" title="Open calculator">' + svgIcon('calc') + '<span>Calculator</span></button>' : '') +
@@ -681,19 +737,11 @@ function questionCardHtml(c, opts) {
   if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
   if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
   if (!c.revealed && c.hinted && q.hint) {
-    h += '<div class="hint-box" role="note"><div class="hint-head"><span class="hint-tag">Hint</span><span class="hint-cost">Streak &minus;1</span></div><p class="hint-text">' + inline(q.hint) + '</p></div>';
+    h += '<div class="hint-box" role="note"><div class="hint-head"><span class="hint-tag">Hint</span></div><p class="hint-text">' + inline(q.hint) + '</p>' + hintFormulaHtml(q) + '</div>';
   }
   if (!c.revealed) {
-    if (checkable(q)) {
-      h += '<div class="answer-box"><label class="answer-label" for="answerInput">Type your answer</label>' +
-        '<div class="answer-row"><input id="answerInput" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="For example: 2x + 3" value="' + esc(c.typed || '') + '" aria-describedby="answerHelp">' +
-        '<button type="button" class="btn check" data-act="check">' + svgIcon('check') + 'Check answer</button></div>' +
-        '<p class="answer-note" id="answerHelp">The check runs on this device and compares what you type with the expected form. You can always override the mark.</p></div>';
-    } else {
-      h += '<p class="judge-note">' + svgIcon('review') + 'This one is best marked by you. Reveal the answer, read the working, then choose a mark.</p>';
-    }
     h += '<div class="qactions">';
-    if (q.hint && !c.hinted) h += '<button type="button" class="btn ghost hint-btn" data-act="hint" title="Short hint for this topic. Costs 1 from your streak.">' + svgIcon('bulb') + 'Hint</button>';
+    if (q.hint && !c.hinted) h += '<button type="button" class="btn ghost hint-btn" data-act="hint" title="Show a hint and the formula for this question.">' + svgIcon('bulb') + 'Hint</button>';
     h += '<button type="button" class="btn primary lg" data-act="reveal">Reveal answer ' + svgIcon('arrow') + '<kbd>Space</kbd></button>';
     if (isTest) {
       if (idx > 0) h += '<button type="button" class="btn ghost" data-act="testprev">Previous</button>';
@@ -734,9 +782,7 @@ function showHint() {
   const c = state.current;
   if (!c || !c.q || c.revealed || c.hinted) return;
   c.hinted = true;
-  // Small streak penalty for using a hint: lose 1 from the current streak (never below 0).
-  if (state.stats.streak > 0) state.stats.streak = Math.max(0, state.stats.streak - 1);
-  save(); renderStats(); renderCurrentQuestion();
+  renderCurrentQuestion();
   focusFirst(state.view === 'test' ? '#testQuestionHost [data-act="reveal"]' : '#qcard [data-act="reveal"]');
 }
 let calcLoaded = false;
@@ -774,18 +820,6 @@ function revealCurrent() {
 function renderCurrentQuestion() {
   if (state.view === 'test') { renderTest(); return; }
   renderQuestion();
-}
-function checkCurrent() {
-  const c = state.current;
-  if (!c || !c.q || c.revealed) return;
-  const input = $('#answerInput');
-  const typed = input ? input.value : (c.typed || '');
-  c.typed = typed;
-  if (!typed.trim()) { if (input) input.focus(); return; }
-  if (!checkable(c.q)) { revealCurrent(); return; }
-  const verdict = gradeAnswer(c.q, typed);
-  c.revealed = true;
-  mark(verdict, { auto: true });
 }
 function applyStats(result) {
   if (result === 'right') {
@@ -838,20 +872,7 @@ function mark(result, opts) {
   if (!c || !c.q || c.marked !== null) return;
   c.revealed = true;
   c.marked = result;
-  c.auto = !!(opts && opts.auto);
   applyStats(result); applyMark(c.q, result); bumpAdaptive(result);
-  save(); renderStats(); renderSidebar();
-  if (state.view === 'test') { renderTest(); focusFirst('#testQuestionHost [data-act="testnext"], #testQuestionHost [data-act="endtest"]'); }
-  else if (state.view === 'revisit') { renderRevisit(); focusFirst('#revisitCardHost [data-act="backlist"]'); }
-  else { renderStrip(); renderControls(); renderQuestion(); focusFirst('#qcard [data-act="next"]'); }
-}
-function overrideMark(result) {
-  const c = state.current;
-  if (!c || !c.q || c.marked === null || c.marked === result) return;
-  const prev = c.marked;
-  unapplyStats(prev); unapplyMark(c.q, prev);
-  c.marked = result; c.auto = false;
-  applyStats(result); applyMark(c.q, result);
   save(); renderStats(); renderSidebar();
   if (state.view === 'test') { renderTest(); focusFirst('#testQuestionHost [data-act="testnext"], #testQuestionHost [data-act="endtest"]'); }
   else if (state.view === 'revisit') { renderRevisit(); focusFirst('#revisitCardHost [data-act="backlist"]'); }
@@ -1001,38 +1022,47 @@ function buildTest() {
   if (!pool.length) { state.builderMsg = 'Pick at least one topic in an active year before you start.'; renderTest(); return; }
   const allowed = sortedAllowedDiffs();
   const levels = allowed.length ? allowed : [1, 2, 3];
-  const items = [], sigs = new Set();
-  for (let i = 0; i < state.testCount; i++) {
-    const frac = i / Math.max(1, state.testCount - 1);
-    const lvl = levels[Math.min(levels.length - 1, Math.floor(frac * levels.length))];
-    const got = genForTestLevel(pool, lvl, sigs);
-    if (!got) continue;
-    sigs.add(got.sig);
-    const q = got.q;
-    items.push({ q, revealed: false, hinted: false, marked: null, route: 0, typed: '', marks: estimateMarks(q), auto: false, fromTest: true });
-  }
-  if (!items.length) { state.builderMsg = 'Could not build questions from that choice. Pick more topics and try again.'; renderTest(); return; }
-  items.sort((a, b) => (a.q.difficulty - b.q.difficulty));
-  state.test = { items, index: 0, finished: false };
-  state.current = items[0];
-  state.builderMsg = '';
-  renderView(); scrollTop();
+  const infinite = state.testCount === 'inf';
+  const host = $('#testHost');
+  if (host) host.innerHTML = '<div class="test-builder">' + loadingHtml(infinite ? 'Starting infinite practice...' : 'Building your test paper...') + '</div>';
+  setTimeout(() => {
+    if (state.view !== 'test') return;
+    const items = [], sigs = new Set();
+    const count = infinite ? 1 : state.testCount;
+    for (let i = 0; i < count; i++) {
+      const frac = infinite ? 0 : i / Math.max(1, count - 1);
+      const lvl = infinite ? levels[0] : levels[Math.min(levels.length - 1, Math.floor(frac * levels.length))];
+      const got = genForTestLevel(pool, lvl, sigs);
+      if (!got) continue;
+      sigs.add(got.sig);
+      const q = got.q;
+      items.push({ q, revealed: false, hinted: false, marked: null, route: 0, typed: '', marks: estimateMarks(q), auto: false, fromTest: true });
+    }
+    if (!items.length) { state.builderMsg = 'Could not build questions from that choice. Pick more topics and try again.'; renderTest(); return; }
+    if (!infinite) items.sort((a, b) => (a.q.difficulty - b.q.difficulty));
+    state.test = { items, index: 0, finished: false, infinite, pool, levels, sigs };
+    state.current = items[0];
+    state.builderMsg = '';
+    renderView(); scrollTop();
+  }, 320);
 }
 function renderTestBuilder() {
   const host = $('#testHost');
   const sel = pickSet('test');
   const yearTopics = TOPICS.filter(t => state.filters.years.includes(t.year));
   const usable = yearTopics.filter(t => sel.has(t.id)).length;
-  const counts = [5, 10, 15, 20];
-  host.innerHTML = '<div class="test-builder"><div class="test-intro"><h2>Make a test paper</h2><p>Pick topics, choose how many questions and start. Questions are ordered from easier to harder. Each question shows its estimated marks and time, using 1 minute per mark.</p></div>' +
+  const counts = [5, 10, 15, 20, 'inf'];
+  const countLbl = c => c === 'inf' ? 'Infinite' : String(c);
+  const inf = state.testCount === 'inf';
+  host.innerHTML = '<div class="test-builder"><div class="test-intro"><h2>Make a test paper</h2><p>Pick topics, choose how many questions and start. Questions are ordered from easier to harder. Pick Infinite to keep getting new questions in the selected topics until you press End test. Each question shows its estimated marks and time, using 1 minute per mark.</p></div>' +
     '<div class="controls-row builder-controls">' +
-      '<div class="control-group"><span class="control-label">Questions</span><div class="chip-row">' + counts.map(c => '<button type="button" class="chip count-chip' + (state.testCount === c ? ' on' : '') + '" data-count="' + c + '" aria-pressed="' + (state.testCount === c) + '">' + c + '</button>').join('') + '</div></div>' +
+      '<div class="control-group"><span class="control-label">Questions</span><div class="chip-row">' + counts.map(c => '<button type="button" class="chip count-chip' + (state.testCount === c ? ' on' : '') + '" data-count="' + c + '" aria-pressed="' + (state.testCount === c) + '">' + countLbl(c) + '</button>').join('') + '</div></div>' +
       '<div class="control-group"><span class="control-label">Difficulty</span><div class="chip-row">' + [1, 2, 3].map(diffChip).join('') + '</div></div>' +
       '<div class="control-group"><span class="control-label">Year</span><div class="chip-row">' + [1, 2].map(yearChip).join('') + '</div></div>' +
     '</div>' +
     '<div class="picker-tools"><button type="button" class="btn ghost small" data-act="pickall" data-mode="test">Select all</button><button type="button" class="btn ghost small" data-act="picknone" data-mode="test">Clear all</button>' +
-    '<span class="pick-count">' + usable + ' topic' + (usable === 1 ? '' : 's') + ' ready, ' + state.testCount + ' questions, about ' + (state.testCount * 4) + ' marks</span>' +
-    '<button type="button" class="btn primary" data-act="starttest">Start test ' + svgIcon('arrow') + '</button></div>' +
+    '<span class="pick-count">' + usable + ' topic' + (usable === 1 ? '' : 's') + ' ready, ' + (inf ? 'infinite questions' : state.testCount + ' questions, about ' + (state.testCount * 4) + ' marks') + '</span>' +
+    '<button type="button" class="btn primary" data-act="starttest">' + (inf ? 'Start infinite practice ' : 'Start test ') + svgIcon('arrow') + '</button></div>' +
     (state.builderMsg ? '<p class="builder-note warn">' + esc(state.builderMsg) + '</p>' : '') +
     pickerHtml('test') + '</div>';
 }
@@ -1054,10 +1084,11 @@ function renderTestRunner() {
   const item = t.items[t.index];
   state.current = item;
   const sc = testScore();
-  const pct = Math.round(((t.index + 1) / t.items.length) * 100);
+  const pct = t.infinite ? 100 : Math.round(((t.index + 1) / t.items.length) * 100);
+  const qLabel = t.infinite ? 'Question ' + (t.index + 1) + ' (infinite)' : 'Question ' + (t.index + 1) + ' of ' + t.items.length;
   host.innerHTML = '<div class="test-runner">' +
-    '<div class="test-top"><div class="test-progress"><div class="test-progress-label"><strong>Question ' + (t.index + 1) + ' of ' + t.items.length + '</strong><span>' + sc.answered + ' answered</span></div>' +
-    '<div class="progress-track" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" style="width:' + pct + '%"></div></div></div>' +
+    '<div class="test-top"><div class="test-progress"><div class="test-progress-label"><strong>' + qLabel + '</strong><span>' + sc.answered + ' answered</span></div>' +
+    '<div class="progress-track' + (t.infinite ? ' infinite' : '') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" style="width:' + pct + '%"></div></div></div>' +
     '<div class="test-totals"><span class="qstat-chip">Paper: ' + sc.total + ' marks</span><span class="qstat-chip">' + estimateTime(sc.total) + '</span><span class="qstat-chip">Score so far: ' + sc.earned + '/' + sc.total + '</span>' +
     '<button type="button" class="btn ghost small" data-act="endtest">End test</button></div></div>' +
     '<div id="testQuestionHost">' + questionCardHtml(item, { test: true }) + '</div></div>';
@@ -1086,12 +1117,20 @@ function renderTest() {
   renderTestRunner();
   return host;
 }
-function setTestCount(c) { state.testCount = Number(c) || 10; state.builderMsg = ''; renderTest(); }
+function setTestCount(c) { state.testCount = c === 'inf' ? 'inf' : (Number(c) || 10); state.builderMsg = ''; renderTest(); }
 function testNext() {
   const t = state.test;
   if (!t) return;
-  if (t.index >= t.items.length - 1) { endTest(); return; }
-  t.index++; state.current = t.items[t.index];
+  if (!t.infinite && t.index >= t.items.length - 1) { endTest(); return; }
+  t.index++;
+  if (t.infinite && t.index >= t.items.length) {
+    const lvl = t.levels[t.index % t.levels.length];
+    const got = genForTestLevel(t.pool, lvl, t.sigs);
+    if (!got) { endTest(); return; }
+    t.sigs.add(got.sig);
+    t.items.push({ q: got.q, revealed: false, hinted: false, marked: null, route: 0, typed: '', marks: estimateMarks(got.q), auto: false, fromTest: true });
+  }
+  state.current = t.items[t.index];
   renderTest(); scrollToCard();
 }
 function testPrev() {
@@ -1145,6 +1184,230 @@ function resetProgress() {
   save(); renderView();
 }
 
+// ---------- home page ----------
+function renderHome() {
+  const host = $('#homeHost');
+  if (!host) return;
+  const nPure = TOPICS.filter(t => t.area === 'pure').length;
+  const nStats = TOPICS.filter(t => t.area === 'stats').length;
+  const nMech = TOPICS.filter(t => t.area === 'mechanics').length;
+  const total = state.stats.right + state.stats.wrong;
+  const acc = total ? Math.round(100 * state.stats.right / total) : 0;
+  const activeViews = Object.values(state.mastery || {}).reduce((n, m) => n + 1, 0);
+  host.innerHTML = '<div class="home-page">' +
+    '<section class="home-hero">' +
+      '<div class="home-hero-copy"><span class="home-eyebrow">Quickfire A Level Maths revision</span>' +
+      '<h2 class="home-title">One question at a time. <span class="home-title-accent">No fuss.</span></h2>' +
+      '<p class="home-lead">SigmaMath is a free revision site for A Level Maths. Pick a topic, warm up, answer, then check the full working. Every question is generated fresh, so you can keep going for as long as you like.</p>' +
+      '<div class="home-cta"><button type="button" class="btn primary lg" data-view="mixed-all">Start mixed practice ' + svgIcon('arrow') + '</button>' +
+      '<button type="button" class="btn ghost lg" data-view="test">Make a test paper</button>' +
+      '<button type="button" class="btn ghost lg" data-view="home#topics">Browse topics</button></div>' +
+      '<div class="home-stats"><span class="home-stat"><b>' + TOPICS.length + '</b> topics</span><span class="home-stat"><b>' + total + '</b> answers checked</span><span class="home-stat"><b>' + acc + '%</b> accuracy</span><span class="home-stat"><b>' + state.stats.streak + '</b> current streak</span></div>' +
+      '</div>' +
+      '<div class="home-hero-art" aria-hidden="true"><div class="hero-tile t1">∑</div><div class="hero-tile t2">π</div><div class="hero-tile t3">√</div><div class="hero-tile t4">∞</div><div class="hero-ring"></div></div>' +
+    '</section>' +
+    '<section class="home-features" aria-label="Features">' +
+      '<h3 class="home-h">What you can do</h3>' +
+      '<div class="feature-grid">' +
+        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('bolt') + '</div><h4>Quickfire practice</h4><p>Warm up, standard and challenge questions for every topic. Questions change every time, so you never run out of practice.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('bulb') + '</div><h4>Hints and full working</h4><p>Stuck? Take a short hint. After you reveal the answer, the worked solution shows every step in clear maths notation.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-mechanics">' + svgIcon('check') + '</div><h4>Exact answers</h4><p>Answers are in their simplest form. Where the working simplifies a fraction or surd, the unsimplified form is listed as an alternative too.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('calc') + '</div><h4>Calculator or no calculator</h4><p>Each question tells you whether a calculator is allowed. Non-calculator questions have exact answers you can get by hand. A calculator button opens the NumWorks simulator when you need it.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('puzzle') + '</div><h4>Problem solving</h4><p>Linked problems that join two topics, spot the mistake challenges, and which answer is wrong puzzles. They test your reasoning, not just the final number.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-mechanics">' + svgIcon('pen') + '</div><h4>Test maker</h4><p>Build a paper from any mix of topics. Pick 5, 10, 15 or 20 questions, or choose Infinite to keep getting new questions until you stop.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('grid') + '</div><h4>Topic mix</h4><p>Choose exactly the topics you want to practise and switch between them in one set.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('review') + '</div><h4>Review list and progress</h4><p>Questions you mark as needs practice go to your review list. Topic colours show your accuracy so you can see what needs work. Progress is saved in this browser.</p></article>' +
+      '</div>' +
+    '</section>' +
+    '<section class="home-topics" id="home-topics" aria-label="Topics">' +
+      '<h3 class="home-h">Topics covered</h3>' +
+      '<div class="home-area-grid">' +
+        '<div class="home-area-card area-pure"><h4><i class="area-dot area-pure"></i>Pure Maths <b>' + nPure + '</b></h4><p>Algebra, functions, quadratics, surds, coordinate geometry, sequences, trigonometry, exponentials and logarithms, differentiation, integration, vectors and numerical methods.</p><button type="button" class="btn ghost small" data-view="mixed-pure">Practise Pure Maths</button></div>' +
+        '<div class="home-area-card area-stats"><h4><i class="area-dot area-stats"></i>Statistics <b>' + nStats + '</b></h4><p>Data summary, histograms, boxplots, regression, probability, conditional probability, discrete random variables, binomial and normal distributions, hypothesis testing and sampling.</p><button type="button" class="btn ghost small" data-view="mixed-stats">Practise Statistics</button></div>' +
+        '<div class="home-area-card area-mechanics"><h4><i class="area-dot area-mechanics"></i>Mechanics <b>' + nMech + '</b></h4><p>SUVAT, vertical motion, projectiles, Newton laws, connected particles, friction, inclined planes, moments, work, energy, power, momentum and impulse.</p><button type="button" class="btn ghost small" data-view="mixed-mechanics">Practise Mechanics</button></div>' +
+      '</div>' +
+    '</section>' +
+    '<section class="home-how" aria-label="How it works">' +
+      '<h3 class="home-h">How it works</h3>' +
+      '<ol class="home-steps">' +
+        '<li><span>1</span><div><b>Pick a topic or mixed practice</b><p>Use the side panel to choose a single topic, an area or everything mixed together.</p></div></li>' +
+        '<li><span>2</span><div><b>Try the question without peeking</b><p>Use the hint if you need a nudge. You can open the calculator on questions that allow it.</p></div></li>' +
+        '<li><span>3</span><div><b>Reveal the answer and mark yourself</b><p>Compare your working with the full solution, then tap Yes or No. Your review list and progress update straight away.</p></div></li>' +
+      '</ol>' +
+      '<div class="home-note"><strong>Your progress lives in this browser only.</strong> There is no account and no server. Clearing browser data will reset your progress.</div>' +
+    '</section>' +
+    '<section class="home-cta-band"><div><h3>Ready for a quick question?</h3><p>Most questions take a minute or two. Start with Mixed practice or jump straight to a topic.</p></div><button type="button" class="btn primary lg" data-view="mixed-all">Start right now ' + svgIcon('arrow') + '</button></section>' +
+  '</div>';
+  const browse = host.querySelector('[data-view="home#topics"]');
+  if (browse) browse.addEventListener('click', () => { const el = host.querySelector('#home-topics'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+}
+
+// ---------- problem solving ----------
+let probToken = 0;
+function problemTopicsOf(p) {
+  const seen = new Set(), out = [];
+  (p.topics || []).forEach(t => { if (t && t.id && !seen.has(t.id)) { seen.add(t.id); out.push(t.id); } });
+  return out;
+}
+function problemNeedsCalc(p) {
+  if (p.format === 'multipart') return (p.parts || []).some(q => q.needsCalc);
+  if (p.format === 'spot') return !!p.q.needsCalc;
+  return (p.options || []).some(o => o.q.needsCalc);
+}
+function probCalcChip() { return '<span class="qstat-chip">' + svgIcon('calc') + ' Calculator allowed</span>'; }
+function newProblem() { probToken++; state.problem = null; renderProblem(); }
+function renderProblem() {
+  const host = $('#problemHost');
+  if (!host) return;
+  updateHeader();
+  const curFmt = MC.problem.FORMATS.find(f => f.id === state.problemFormat);
+  const fmtChips = '<div class="problem-formats"><div class="chip-row">' +
+    MC.problem.FORMATS.map(f => '<button type="button" class="chip prob-fmt-chip' + (state.problemFormat === f.id ? ' on' : '') + '" data-probformat="' + f.id + '" aria-pressed="' + (state.problemFormat === f.id) + '">' + esc(f.name) + '</button>').join('') +
+    '</div><button type="button" class="btn primary small" data-act="probnext">New problem ' + svgIcon('shuffle') + '</button></div>';
+  const intro = '<div class="problem-intro"><h2>Problem solving</h2><p>Mixed problems that pull different topics together, plus formats that make you check the reasoning. Reveal the full working, then mark yourself. You can mark yourself right or wrong and your progress updates.</p>' +
+    (curFmt && curFmt.id !== 'all' ? '<p class="problem-format-note">' + esc(curFmt.blurb) + '</p>' : '') + fmtChips + '</div>';
+  let s = state.problem;
+  if (!s) {
+    const token = ++probToken;
+    host.innerHTML = '<div class="problem-page">' + intro + loadingHtml('Building a problem for you...') + '</div>';
+    setTimeout(() => {
+      if (token !== probToken || state.view !== 'problem' || state.problem) return;
+      const fmt = state.problemFormat === 'all' ? null : state.problemFormat;
+      let p = null;
+      for (let k = 0; k < 6 && !p; k++) { try { p = MC.problem.generate(fmt); } catch (e) { p = null; } }
+      state.problem = p ? { p, revealed: false, marked: null, choice: null } : null;
+      renderProblem();
+    }, 320);
+    return;
+  }
+  let body;
+  if (!s.p) {
+    body = '<article class="qcard"><div class="empty-card inline"><div class="empty-ico">?</div><h2>Could not make a problem</h2><p>Press New problem to try again.</p><button type="button" class="btn primary" data-act="probnext">New problem</button></div></article>';
+  } else if (s.p.format === 'multipart') body = problemMultipartHtml(s);
+  else if (s.p.format === 'spot') body = problemSpotHtml(s);
+  else body = problemOddHtml(s);
+  host.innerHTML = '<div class="problem-page">' + intro + body + '</div>';
+}
+function problemMarkPanel(s) {
+  if (s.marked === null) {
+    return '<div class="mark-panel"><div class="mark-copy"><strong>Did you get it right?</strong><span>Compare your working with the solution above, then mark yourself honestly.</span></div>' +
+      '<div class="mark-actions"><button type="button" class="btn good" data-act="probmark" data-result="right">Yes, got it right</button><button type="button" class="btn practice" data-act="probmark" data-result="wrong">No, needs practice</button></div></div>';
+  }
+  const right = s.marked === 'right';
+  const title = right ? 'Marked right.' : 'Marked as needs practice.';
+  const text = right ? 'Your streak is now ' + state.stats.streak + '.' : 'Questions like this can go to your review list from normal practice.';
+  return '<div class="mark-panel marked"><div class="status ' + (right ? 'ok' : 'practice') + '"><span class="status-ico" aria-hidden="true">' + (right ? '✓' : '↻') + '</span><div class="status-copy"><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div></div>' +
+    '<div class="next-row"><button type="button" class="btn primary" data-act="probnext">New problem ' + svgIcon('arrow') + '</button></div></div>';
+}
+function problemApply(result) {
+  applyStats(result);
+  const s = state.problem;
+  if (!s) return;
+  problemTopicsOf(s.p).forEach(id => {
+    const m = state.mastery[id] || { r: 0, w: 0 };
+    if (result === 'right') m.r++; else m.w++;
+    state.mastery[id] = m;
+  });
+  save();
+}
+function problemMark(result) {
+  const s = state.problem;
+  if (!s || s.marked !== null) return;
+  s.revealed = true; s.marked = result;
+  problemApply(result);
+  renderStats(); renderSidebar(); renderProblem();
+}
+function problemReveal() {
+  const s = state.problem;
+  if (!s || s.revealed) return;
+  s.revealed = true;
+  renderProblem();
+  focusFirst('#probCard [data-act="probmark"]');
+}
+function problemPick(idx) {
+  const s = state.problem;
+  if (!s || s.revealed) return;
+  s.choice = idx;
+  s.autoNote = '';
+  renderProblem();
+}
+function probMarkPills(p) {
+  return (p.topics || []).slice(0, 4).map(t => '<span class="pill pill-topic" title="Topic in this problem"><i class="rag-dot rag-' + ragFor(t.id) + '"></i>' + esc(t.name) + '</span>' + pillYear(t.year) + pillArea(t.area)).join('');
+}
+function problemMultipartHtml(s) {
+  const p = s.p;
+  const area = p.topics[0] ? p.topics[0].area : 'pure';
+  const marks = p.parts.reduce((sum, q) => sum + estimateMarks(q), 0);
+  let h = '<article class="qcard prob-card area-' + area + '" id="probCard" data-glyph="∞">';
+  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Linked problem</span>' + probMarkPills(p) +
+    '<span class="qstat-chip marks-chip">' + marks + ' marks</span><span class="qstat-chip time-chip">' + estimateTime(marks) + '</span>' +
+    (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') + '</div></div>';
+  h += '<p class="prob-lead">' + esc(p.lead || 'Part (b) uses the result from part (a).') + '</p>';
+  p.parts.forEach((q, i) => {
+    const letter = i === 0 ? 'a' : 'b';
+    h += '<section class="prob-part"><div class="prob-part-head"><span class="prob-part-tag">Part (' + letter + ')</span>' +
+      '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + pillArea(q.area) +
+      (q.needsCalc ? '<span class="qstat-chip">Calculator allowed</span>' : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div>';
+    h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
+    if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
+    if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
+    if (s.revealed) h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }) + '</div>';
+    h += '</section>';
+  });
+  if (!s.revealed) h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probreveal">Reveal answer ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probnext">New problem</button></div>';
+  else h += problemMarkPanel(s);
+  return h + '</article>';
+}
+function problemSpotHtml(s) {
+  const p = s.p, q = p.q;
+  const t = TOPIC_BY_ID[q.topicId];
+  let h = '<article class="qcard prob-card area-' + (q.area || 'pure') + '" id="probCard" data-glyph="?">';
+  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Spot the mistake</span>' +
+    '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + (t ? pillYear(t.year) : '') + pillArea(q.area) +
+    '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' +
+    (q.needsCalc ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div></div>';
+  h += '<p class="prob-lead">One line of this worked solution has been changed so that it is wrong. Pick the wrong line, then reveal the answer.</p>';
+  h += '<p class="qprompt">' + inline(q.prompt) + '</p>' + (q.tex ? '<div class="qplate">' + K(q.tex, true) + '</div>' : '');
+  h += '<ol class="steps spot-steps">';
+  p.steps.forEach((st, i) => {
+    const chosen = s.choice === i;
+    const isWrong = s.revealed && i === p.wrongIndex;
+    h += '<li class="step spot-step' + (chosen ? ' chosen' : '') + (isWrong ? ' wrong-line' : '') + '"><button type="button" class="spot-pick" data-act="spotpick" data-idx="' + i + '"' + (s.revealed ? ' disabled' : '') + ' aria-pressed="' + chosen + '"><span class="step-num">' + (i + 1) + '</span><span class="step-body">' + (st.lead ? '<span class="step-lead">' + esc(st.lead) + '</span>' : '') + '<span class="steptex">' + K(st.tex, true) + '</span></span></button></li>';
+  });
+  h += '</ol>';
+  if (s.revealed) {
+    h += '<div class="answer-panel"><div class="ans-label">The wrong line was line ' + (p.wrongIndex + 1) + '</div><div class="answer">' + K(p.correctTex, true) + '</div><div class="prob-correct-note">Correct version: ' + K(p.correctTex, false) + '</div></div>';
+    h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }) + '</div>';
+    h += problemMarkPanel(s);
+  } else {
+    h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probreveal">Reveal answer ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probnext">New problem</button></div>';
+  }
+  return h + '</article>';
+}
+function problemOddHtml(s) {
+  const p = s.p;
+  let h = '<article class="qcard prob-card area-pure" id="probCard" data-glyph="?">';
+  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Which answer is wrong?</span>' + probMarkPills(p) + '<span class="qstat-chip marks-chip">4 marks</span><span class="qstat-chip time-chip">4 minutes</span>' + (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div></div>';
+  h += '<p class="prob-lead">Four short questions from different topics. Exactly one claimed answer is wrong. Pick the wrong one, then reveal the answer.</p>';
+  h += '<div class="odd-grid">';
+  p.options.forEach((o, i) => {
+    const q = o.q;
+    const letter = 'ABCD'[i];
+    const chosen = s.choice === i;
+    const showWrong = s.revealed && o.wrong;
+    h += '<div class="odd-option' + (chosen ? ' chosen' : '') + (showWrong ? ' wrong-line' : '') + '">' +
+      '<button type="button" class="odd-pick" data-act="oddpick" data-idx="' + i + '"' + (s.revealed ? ' disabled' : '') + ' aria-pressed="' + chosen + '"><span class="odd-top"><span class="odd-letter">' + letter + '</span><span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span></span>' +
+      '<span class="odd-q">' + inline(q.prompt) + (q.tex ? '<span class="odd-tex">' + K(q.tex, false) + '</span>' : '') + '</span>' +
+      '<span class="odd-answer"><span class="odd-answer-label">Claimed answer</span>' + K(o.claimed || '?', false) + '</span>' +
+      (s.revealed && o.wrong ? '<span class="odd-true"><span class="odd-answer-label">Correct answer</span>' + K(q.answerTex, false) + '</span>' : '') +
+      '</button></div>';
+  });
+  h += '</div>';
+  if (s.revealed) h += problemMarkPanel(s);
+  else h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probreveal">Reveal answer ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probnext">New problem</button></div>';
+  return h + '</article>';
+}
+
 // ---------- theme and mobile sidebar ----------
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme;
@@ -1152,6 +1415,14 @@ function applyTheme() {
   if (btn) { const label = state.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'; btn.setAttribute('aria-label', label); btn.title = label; }
 }
 function toggleTheme() { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); save(); }
+function isMobileNav() { return window.innerWidth <= 1024; }
+function applySidebar() {
+  document.documentElement.style.setProperty('--side-w', state.sidebarWidth + 'px');
+  const mobile = isMobileNav();
+  const open = mobile ? document.body.classList.contains('nav-open') : state.sidebarOpen;
+  document.body.classList.toggle('side-collapsed', !open && !mobile);
+  $('#menuBtn').setAttribute('aria-expanded', String(open));
+}
 function openSidebar() {
   document.body.classList.add('nav-open');
   $('#sidebar').classList.add('open');
@@ -1164,19 +1435,61 @@ function closeSidebar(focusMenu) {
   document.body.classList.remove('nav-open');
   $('#sidebar').classList.remove('open');
   $('#scrim').hidden = true;
-  $('#menuBtn').setAttribute('aria-expanded', 'false');
-  if (wasOpen && focusMenu) $('#menuBtn').focus({ preventScroll: true });
+  if (focusMenu && wasOpen) $('#menuBtn').focus({ preventScroll: true });
+  if (!isMobileNav()) closeOverlay(); else $('#menuBtn').setAttribute('aria-expanded', 'false');
+}
+function toggleSidebar() {
+  if (isMobileNav()) {
+    if (document.body.classList.contains('nav-open')) { closeOverlay(); $('#menuBtn').focus({ preventScroll: true }); }
+    else openSidebar();
+  } else {
+    state.sidebarOpen = !state.sidebarOpen;
+    save(); applySidebar();
+  }
+}
+function initSidebarResize() {
+  const handle = $('#sideResize');
+  if (!handle) return;
+  let dragging = false, startX = 0, startW = 0;
+  const down = e => {
+    if (isMobileNav()) return;
+    dragging = true; startX = e.clientX; startW = state.sidebarWidth;
+    document.body.classList.add('resizing');
+    try { handle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    e.preventDefault();
+  };
+  const move = e => {
+    if (!dragging) return;
+    state.sidebarWidth = Math.max(210, Math.min(440, startW + e.clientX - startX));
+    document.documentElement.style.setProperty('--side-w', state.sidebarWidth + 'px');
+  };
+  const up = () => {
+    if (!dragging) return;
+    dragging = false; document.body.classList.remove('resizing'); save();
+  };
+  handle.addEventListener('pointerdown', down);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+  handle.addEventListener('keydown', e => {
+    if (isMobileNav()) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      state.sidebarWidth = Math.max(210, Math.min(440, state.sidebarWidth + (e.key === 'ArrowRight' ? 16 : -16)));
+      document.documentElement.style.setProperty('--side-w', state.sidebarWidth + 'px'); save();
+    }
+  });
 }
 
 // ---------- events ----------
 document.addEventListener('click', e => {
   const t = e.target;
   if (!(t instanceof Element)) return;
-  if (t.closest('#menuBtn')) { openSidebar(); return; }
+  if (t.closest('#menuBtn')) { toggleSidebar(); return; }
   if (t.closest('#sidebarClose')) { closeSidebar(true); return; }
-  if (t.closest('#scrim')) { closeSidebar(true); return; }
+  if (t.closest('#scrim')) { closeOverlay(); return; }
   if (t.closest('#themeBtn')) { toggleTheme(); return; }
-  if (t.closest('#brandLink')) { e.preventDefault(); selectView('mixed-all'); return; }
+  if (t.closest('#brandLink')) { e.preventDefault(); selectView('home'); return; }
   const viewBtn = t.closest('[data-view]');
   if (viewBtn) { e.preventDefault(); selectView(viewBtn.getAttribute('data-view')); return; }
   const pickBtn = t.closest('[data-pick]');
@@ -1187,6 +1500,8 @@ document.addEventListener('click', e => {
   if (yearBtn) { toggleYear(yearBtn.getAttribute('data-year')); return; }
   const countBtn = t.closest('[data-count]');
   if (countBtn) { setTestCount(countBtn.getAttribute('data-count')); return; }
+  const probFmtBtn = t.closest('[data-probformat]');
+  if (probFmtBtn) { state.problemFormat = probFmtBtn.getAttribute('data-probformat'); state.problem = null; probToken++; renderProblem(); return; }
   const routeBtn = t.closest('[data-route]');
   if (routeBtn && state.current) { state.current.route = Number(routeBtn.getAttribute('data-route')) || 0; renderCurrentQuestion(); return; }
   const actBtn = t.closest('[data-act]');
@@ -1197,11 +1512,9 @@ document.addEventListener('click', e => {
     case 'calc': openCalc(); break;
     case 'closecalc': closeCalc(); break;
     case 'reveal': revealCurrent(); break;
-    case 'check': checkCurrent(); break;
     case 'skip': case 'next': nextQuestion(true); break;
     case 'right': mark('right'); break;
     case 'wrong': mark('wrong'); break;
-    case 'override': overrideMark(actBtn.getAttribute('data-result')); break;
     case 'backlist': backToList(); break;
     case 'retry': retryReview(actBtn.getAttribute('data-id')); break;
     case 'remove': removeReview(actBtn.getAttribute('data-id')); break;
@@ -1217,6 +1530,10 @@ document.addEventListener('click', e => {
     case 'endtest': endTest(); break;
     case 'newtest': newTest(); break;
     case 'resetprogress': resetProgress(); break;
+    case 'probnext': newProblem(); break;
+    case 'probreveal': problemReveal(); break;
+    case 'probmark': problemMark(actBtn.getAttribute('data-result')); break;
+    case 'spotpick': case 'oddpick': problemPick(Number(actBtn.getAttribute('data-idx'))); break;
   }
 });
 document.addEventListener('change', e => {
@@ -1224,9 +1541,6 @@ document.addEventListener('change', e => {
   if (t && t.id === 'sortSelect') {
     state.filters.sort = t.value; save(); renderSidebar(); renderControls();
   }
-});
-document.addEventListener('input', e => {
-  if (e.target && e.target.id === 'answerInput' && state.current) state.current.typed = e.target.value;
 });
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1238,10 +1552,7 @@ document.addEventListener('keydown', e => {
   const target = e.target;
   const tag = (target && target.tagName || '').toLowerCase();
   const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
-  if (isInput) {
-    if ((target.id === 'answerInput') && e.key === 'Enter') { e.preventDefault(); checkCurrent(); }
-    return;
-  }
+  if (isInput) return;
   const c = state.current;
   const inView = c && c.q && (
     (state.view === 'revisit') === !!c.fromRevisit &&
@@ -1267,9 +1578,14 @@ document.addEventListener('keydown', e => {
     else nextQuestion(true);
   }
 });
-window.addEventListener('resize', () => { if (window.innerWidth > 1024 && document.body.classList.contains('nav-open')) closeSidebar(false); });
+window.addEventListener('resize', () => {
+  if (window.innerWidth > 1024 && document.body.classList.contains('nav-open')) closeOverlay();
+  applySidebar();
+});
 
 // ---------- start ----------
 applyTheme();
+applySidebar();
+initSidebarResize();
 renderView();
 })();

@@ -235,15 +235,20 @@ topic({
       });
     }
     if (level === 3) {
-      const r0 = int(r, 3, 12), num = k, den = 2 * r0;
+      const r0 = int(r, 3, 12), den = 2 * r0, red = rat(k, den);
+      const ansDen = red.d === 1 ? '\\pi' : red.d + '\\pi';
+      const simp = '\\frac{' + red.n + '}{' + ansDen + '}';
+      const rawAns = '\\frac{' + k + '}{' + den + '\\pi}';
       return mk({
         prompt: 'The area of a circle is increasing at a constant rate of ' + k + ' cm²/s. Find the rate of increase of the radius when the radius is ' + r0 + ' cm. Give your answer in terms of $\\pi$.',
-        tex: 'A = \\pi r^{2}', answerTex: '\\frac{dr}{dt} = \\frac{' + num + '}{' + den + '\\pi} \\text{ cm/s}', difficulty: 3,
+        tex: 'A = \\pi r^{2}', answerTex: '\\frac{dr}{dt} = ' + simp + ' \\text{ cm/s}', difficulty: 3,
+        ...(rawAns === simp ? {} : { altAnswers: ['\\frac{dr}{dt} = ' + rawAns + ' \\text{ cm/s}'] }),
         steps: [
           step('Differentiate the area with respect to the radius', '\\frac{dA}{dr} = 2\\pi r'),
           step('Evaluate at r = ' + r0, '\\frac{dA}{dr} = 2\\pi(' + r0 + ') = ' + den + '\\pi'),
           step('Apply the chain rule', '\\frac{dA}{dt} = \\frac{dA}{dr} \\times \\frac{dr}{dt}'),
-          step('Substitute dA/dt = ' + k + ' and solve for dr/dt', k + ' = ' + den + '\\pi \\times \\frac{dr}{dt} \\;\\Rightarrow\\; \\frac{dr}{dt} = \\frac{' + num + '}{' + den + '\\pi}'),
+          step('Substitute dA/dt = ' + k + ' and solve for dr/dt', k + ' = ' + den + '\\pi \\times \\frac{dr}{dt} \\;\\Rightarrow\\; \\frac{dr}{dt} = ' + rawAns),
+          step('Simplify the fraction', '\\frac{dr}{dt} = ' + simp + ' \\text{ cm/s}'),
         ],
       });
     }
@@ -349,7 +354,7 @@ topic({
         ],
       });
     }
-    const powers = r.shuffle([-3, -2, 2, 3, 4, 5]), p = powers[0], q = powers[1];
+    const powers = r.shuffle([-3, -2, 2, 3, 4, 5]).sort((a, b) => b - a), p = powers[0], q = powers[1];
     let c1 = nz(r, -5, 5), c2 = nz(r, -5, 5);
     const f = polyTex([[c1, p], [c2, q]]);
     const k1 = rat(c1, p + 1), k2 = rat(c2, q + 1);
@@ -406,7 +411,7 @@ topic({
         tex: 'y = ' + fx, answerTex: '\\text{Area} = ' + ratTex(area) + ' \\text{ square units}', difficulty: 3,
         steps: [
           step('Set up the definite integral', 'A = \\int_{' + lo + '}^{' + hi + '} \\left(' + fx + '\\right) dx'),
-          step('Integrate', 'A = \\left[\\frac{(x ' + (h >= 0 ? '- ' + h : '+ ' + (-h)) + ')^{3}}{3} + ' + (k === 1 ? '' : k) + 'x\\right]_{' + lo + '}^{' + hi + '}'),
+          step('Integrate', 'A = \\left[\\frac{(' + (h === 0 ? 'x' : h > 0 ? 'x - ' + h : 'x + ' + (-h)) + ')^{3}}{3} + ' + (k === 1 ? '' : k) + 'x\\right]_{' + lo + '}^{' + hi + '}'),
           step('Substitute the limits', 'A = \\left(\\frac{' + (hi - h) + '^{3}}{3} + ' + (k * hi) + '\\right) - \\left(\\frac{' + (lo - h) + '^{3}}{3} + ' + (k * lo) + '\\right)'),
           step('Simplify', 'A = ' + ratTex(area) + (Number.isInteger(ratVal(area)) ? '' : ' \\approx ' + fmt(ratVal(area), 2)) + ' \\text{ square units}'),
         ],
@@ -571,7 +576,7 @@ topic({
       const s = logTerm(t.c, t.root);
       return i === 0 ? (t.c < 0 ? '-' : '') + s : (t.c < 0 ? ' - ' : ' + ') + s;
     }).join('');
-    const fracLog = (c, n, d) => (Math.abs(c) === 1 ? '' : Math.abs(c)) + '\\ln\\left(\\frac{' + n + '}{' + d + '}\\right)';
+    const fracLog = (c, n, d) => (Math.abs(c) === 1 ? '' : Math.abs(c)) + '\\ln\\left(' + (d === 1 ? String(n) : '\\frac{' + n + '}{' + d + '}') + '\\right)';
     const joinFracLogs = terms => terms.map((t, i) => {
       const s = fracLog(t.c, t.n, t.d);
       return i === 0 ? (t.c < 0 ? '-' : '') + s : (t.c < 0 ? ' - ' : ' + ') + s;
@@ -599,18 +604,21 @@ topic({
         prompt: 'Use partial fractions to find the indefinite integral.',
         tex: '\\int ' + frac + '\\,dx', answerTex: ans, difficulty: 2,
         steps: decompSteps.concat([
-          step('Integrate each term: ∫ 1/(x − a) dx = ln|x − a|', '\\int \\left(\\frac{' + A + '}{' + den(a) + '} + \\frac{' + B + '}{' + den(b) + '}\\right) dx = ' + integrated + ' + C'),
+          step('Integrate each term: ∫ 1/(x − a) dx = ln|x − a|', '\\int \\left(' + pfAns + '\\right) dx = ' + integrated + ' + C'),
           step('State the answer with the constant of integration', ans),
         ]),
       });
     }
     const lo = Math.max(a, b) + int(r, 1, 3), hi = lo + int(r, 1, 4);
     const val = A * Math.log((hi - a) / (lo - a)) + B * Math.log((hi - b) / (lo - b));
-    const exact = joinFracLogs([{ c: A, n: hi - a, d: lo - a }, { c: B, n: hi - b, d: lo - b }]);
+    const rawExact = joinFracLogs([{ c: A, n: hi - a, d: lo - a }, { c: B, n: hi - b, d: lo - b }]);
+    const ratTerm = t => { const rr = rat(t.n, t.d); return { c: t.c, n: rr.n, d: rr.d }; };
+    const exact = joinFracLogs([ratTerm({ c: A, n: hi - a, d: lo - a }), ratTerm({ c: B, n: hi - b, d: lo - b })]);
     const approx = sig(val, 3);
     return mk({
       prompt: 'Use partial fractions to evaluate the definite integral. Give your answer to 3 significant figures.',
-      tex: '\\int_{' + lo + '}^{' + hi + '} ' + frac + '\\,dx', answerTex: exact + ' \\approx ' + approx, difficulty: 3,
+      tex: '\\int_{' + lo + '}^{' + hi + '} ' + frac + '\\,dx', answerTex: exact + ' \\approx ' + approx, difficulty: 3, calc: true,
+      ...(rawExact === exact ? {} : { altAnswers: [rawExact + ' \\approx ' + approx] }),
       steps: decompSteps.concat([
         step('Integrate each term', '\\int_{' + lo + '}^{' + hi + '} ' + frac + '\\,dx = \\left[' + integrated + '\\right]_{' + lo + '}^{' + hi + '}'),
         step('Substitute the limits and subtract', exact),
@@ -667,7 +675,7 @@ topic({
       tex: '\\frac{dy}{dx} = ' + k + 'xy', answerTex: ans, difficulty: 3,
       steps: [
         step('Separate the variables', '\\frac{1}{y}\\,dy = ' + k + 'x\\,dx'),
-        step('Integrate both sides', '\\ln|y| = ' + (c === 1 ? '' : c) + 'x^{2} + c'),
+        step('Integrate both sides', '\\ln|y| = ' + (c === 1 ? '' : c) + 'x^{2} + C'),
         step('Take exponentials of both sides', 'y = A e^{' + (c === 1 ? '' : c) + 'x^{2}}'),
         step('Use y = ' + y0 + ' when x = 0', y0 + ' = A e^{0} \\;\\Rightarrow\\; A = ' + y0),
         step('Write the particular solution', ans),
@@ -706,6 +714,7 @@ topic({
     for (let i = 0; i <= n; i++) { const x = a + i * h; xs.push(x); ys.push(Number(f(x).toFixed(4))); }
     const T = h / 2 * (ys[0] + ys[n] + 2 * ys.slice(1, n).reduce((s, val) => s + val, 0));
     const ansS = fixed(T, 3);
+    const calcFlag = level !== 1;
     const table = xs.map((x, i) => '(x_{' + i + '}, y_{' + i + '}) = (' + fmt(x, 3) + ', ' + fixed(ys[i], 4) + ')').join(', \\; ');
     const inner = n === 2 ? 'y_1' : (n === 4 ? 'y_1 + y_2 + y_3' : 'y_1 + y_2 + \\cdots + y_{' + (n - 1) + '}');
     const steps = [
@@ -725,7 +734,7 @@ topic({
     }
     return mk({
       prompt: 'Use the trapezium rule with ' + n + ' strips to estimate the integral. Give your answer to 3 decimal places.',
-      tex: v.tex, answerTex: '\\approx ' + ansS, difficulty: level, steps,
+      tex: v.tex, answerTex: '\\approx ' + ansS, difficulty: level, calc: calcFlag, steps,
       solutionGraph: {
         type: 'plot', xmin: a - 0.1 * (b - a), xmax: b + 0.1 * (b - a), ymin: 0, ymax: Math.max.apply(null, ys) * 1.3, aria: 'Curve with trapezium strips under it', xlabel: 'x', ylabel: 'y',
         curves: [{ fn: f, cls: 1, label: 'y = ' + v.label, from: a, to: b }], trapeziums: [{ fn: f, a, b, n }],
@@ -773,9 +782,9 @@ topic({
     const k2 = k * k, V = rat(k2 * Math.pow(b, q), q);
     const power = q - 1;
     const steps = [
-      step('Use V = π∫y² dx between the limits', 'V = \\pi \\int_{0}^{' + b + '} ' + (k2 === 1 ? '' : k2) + 'x^{' + power + '}\\,dx'),
+      step('Use V = π∫y² dx between the limits', 'V = \\pi \\int_{0}^{' + b + '} ' + (k2 === 1 ? '' : k2) + (power === 1 ? 'x' : 'x^{' + power + '}') + '\\,dx'),
       step('Integrate', 'V = \\pi \\left[\\frac{' + (k2 === 1 ? '' : k2) + 'x^{' + q + '}}{' + q + '}\\right]_{0}^{' + b + '}'),
-      step('Substitute the limits', 'V = \\pi \\left(\\frac{' + (k2 === 1 ? '' : k2) + ' \\times ' + b + '^{' + q + '}}{' + q + '} - 0\\right) = ' + ratTex(V) + '\\pi'),
+      step('Substitute the limits', 'V = \\pi \\left(\\frac{' + (k2 === 1 ? '' : k2 + ' \\times ') + b + '^{' + q + '}}{' + q + '} - 0\\right) = ' + ratTex(V) + '\\pi'),
     ];
     const ymax = Math.max(f(b) * 1.25, 1);
     const graph = {
@@ -807,13 +816,18 @@ topic({
       const raw = use3 ? three.slice(0, 3) : two.slice(0, 2), L = use3 ? three[3] : two[2];
       const v = raw.map(c => (c !== 0 && r() < 0.5 ? -c : c));
       const sq = v.map(c => c * c);
+      const rawUnit = '\\frac{1}{' + L + '}' + colVec(v);
+      const hasReduction = v.some(c => U.gcd(Math.abs(c), L) > 1);
+      const unitAns = hasReduction ? colVec(v.map(c => ratTex(rat(c, L)))) : rawUnit;
       return mk({
         prompt: 'Find the magnitude of the vector, and a unit vector in the same direction.',
-        tex: '\\mathbf{a} = ' + colVec(v), answerTex: '|\\mathbf{a}| = ' + L + ', \\qquad \\hat{\\mathbf{a}} = \\frac{1}{' + L + '}' + colVec(v), difficulty: 1,
+        tex: '\\mathbf{a} = ' + colVec(v), answerTex: '|\\mathbf{a}| = ' + L + ', \\qquad \\hat{\\mathbf{a}} = ' + unitAns, difficulty: 1,
+        ...(unitAns === rawUnit ? {} : { altAnswers: ['\\hat{\\mathbf{a}} = ' + rawUnit] }),
         steps: [
           step('Use the magnitude formula', '|\\mathbf{a}| = \\sqrt{' + v.map(c => '(' + c + ')^{2}').join(' + ') + '}'),
           step('', '= \\sqrt{' + sq.join(' + ') + '} = \\sqrt{' + L * L + '} = ' + L),
-          step('Divide the vector by its magnitude', '\\hat{\\mathbf{a}} = \\frac{\\mathbf{a}}{|\\mathbf{a}|} = \\frac{1}{' + L + '}' + colVec(v)),
+          step('Divide the vector by its magnitude', '\\hat{\\mathbf{a}} = \\frac{\\mathbf{a}}{|\\mathbf{a}|} = ' + rawUnit),
+          ...(unitAns === rawUnit ? [] : [step('Simplify each component', '\\hat{\\mathbf{a}} = ' + unitAns)]),
         ],
       });
     }
@@ -824,15 +838,15 @@ topic({
         dot = u[0] * v[0] + u[1] * v[1]; m1 = Math.hypot(u[0], u[1]); m2 = Math.hypot(v[0], v[1]);
         ang = Math.acos(Math.max(-1, Math.min(1, dot / (m1 * m2)))) * 180 / Math.PI;
       } while (ang < 8 || ang > 172);
-      const angS = fixed(ang, 1);
+      const angS = fixed(ang, 1), cosS = fixed(dot / (m1 * m2), 6);
       return mk({
         prompt: 'Find the angle between the two vectors. Give your answer in degrees to 1 decimal place.',
-        tex: '\\mathbf{a} = ' + colVec(u) + ', \\qquad \\mathbf{b} = ' + colVec(v), answerTex: '\\theta = ' + angS + '^\\circ', difficulty: 2,
+        tex: '\\mathbf{a} = ' + colVec(u) + ', \\qquad \\mathbf{b} = ' + colVec(v), answerTex: '\\theta = ' + angS + '^\\circ', difficulty: 2, calc: true,
         steps: [
           step('Find the scalar product', '\\mathbf{a}\\cdot\\mathbf{b} = (' + u[0] + ')(' + v[0] + ') + (' + u[1] + ')(' + v[1] + ') = ' + dot),
           step('Find both magnitudes', '|\\mathbf{a}| = \\sqrt{' + (u[0] * u[0] + u[1] * u[1]) + '}, \\qquad |\\mathbf{b}| = \\sqrt{' + (v[0] * v[0] + v[1] * v[1]) + '}'),
-          step('Use cos θ = (a · b) / (|a||b|)', '\\cos\\theta = \\frac{' + dot + '}{\\sqrt{' + (u[0] * u[0] + u[1] * u[1]) + '}\\sqrt{' + (v[0] * v[0] + v[1] * v[1]) + '}} = ' + fmt(dot / (m1 * m2), 4)),
-          step('Take the inverse cosine', '\\theta = \\arccos(' + fmt(dot / (m1 * m2), 4) + ') = ' + angS + '^\\circ'),
+          step('Use cos θ = (a · b) / (|a||b|)', '\\cos\\theta = \\frac{' + dot + '}{\\sqrt{' + (u[0] * u[0] + u[1] * u[1]) + '}\\sqrt{' + (v[0] * v[0] + v[1] * v[1]) + '}} \\approx ' + cosS),
+          step('Take the inverse cosine', '\\theta = \\arccos\\left(\\frac{' + dot + '}{\\sqrt{' + (u[0] * u[0] + u[1] * u[1]) + '}\\sqrt{' + (v[0] * v[0] + v[1] * v[1]) + '}}\\right) \\approx ' + angS + '^\\circ'),
         ],
       });
     }
@@ -869,13 +883,18 @@ topic({
       const quad = pick(r, [[1, 2, 2, 3], [2, 3, 6, 7], [1, 4, 8, 9], [4, 4, 7, 9], [2, 6, 9, 11], [3, 4, 12, 13], [2, 10, 11, 15]]);
       const L = quad[3], v = quad.slice(0, 3).map(c => r() < 0.5 ? -c : c);
       const sq = v.map(c => c * c);
+      const rawUnit = '\\frac{1}{' + L + '}' + colVec(v);
+      const hasReduction = v.some(c => U.gcd(Math.abs(c), L) > 1);
+      const unitAns = hasReduction ? colVec(v.map(c => ratTex(rat(c, L)))) : rawUnit;
       return mk({
         prompt: 'Find the magnitude of the vector $\\mathbf{a}$, and a unit vector $\\hat{\\mathbf{a}}$ in the same direction.',
-        tex: '\\mathbf{a} = ' + colVec(v), answerTex: '|\\mathbf{a}| = ' + L + ', \\qquad \\hat{\\mathbf{a}} = \\frac{1}{' + L + '}' + colVec(v), difficulty: 1,
+        tex: '\\mathbf{a} = ' + colVec(v), answerTex: '|\\mathbf{a}| = ' + L + ', \\qquad \\hat{\\mathbf{a}} = ' + unitAns, difficulty: 1,
+        ...(unitAns === rawUnit ? {} : { altAnswers: ['\\hat{\\mathbf{a}} = ' + rawUnit] }),
         steps: [
           step('Use the magnitude formula for a 3D vector', '|\\mathbf{a}| = \\sqrt{' + v.map(c => '(' + c + ')^{2}').join(' + ') + '}'),
           step('Evaluate the square root', '= \\sqrt{' + sq.join(' + ') + '} = \\sqrt{' + (L * L) + '} = ' + L),
-          step('Divide the vector by its magnitude', '\\hat{\\mathbf{a}} = \\frac{\\mathbf{a}}{|\\mathbf{a}|} = \\frac{1}{' + L + '}' + colVec(v)),
+          step('Divide the vector by its magnitude', '\\hat{\\mathbf{a}} = \\frac{\\mathbf{a}}{|\\mathbf{a}|} = ' + rawUnit),
+          ...(unitAns === rawUnit ? [] : [step('Simplify each component', '\\hat{\\mathbf{a}} = ' + unitAns)]),
         ],
       });
     }
@@ -919,15 +938,15 @@ topic({
       m1 = Math.hypot(u[0], u[1], u[2]); m2 = Math.hypot(v[0], v[1], v[2]);
       ang = Math.acos(Math.max(-1, Math.min(1, dot / (m1 * m2)))) * 180 / Math.PI;
     } while (ang < 10 || ang > 170);
-    const angS = fixed(ang, 1);
+        const angS = fixed(ang, 1), cosS = fixed(dot / (m1 * m2), 6);
     return mk({
       prompt: 'Find the angle between the two vectors. Give your answer in degrees to 1 decimal place.',
-      tex: '\\mathbf{a} = ' + colVec(u) + ', \\qquad \\mathbf{b} = ' + colVec(v), answerTex: '\\theta = ' + angS + '^\\circ', difficulty: 3,
+      tex: '\\mathbf{a} = ' + colVec(u) + ', \\qquad \\mathbf{b} = ' + colVec(v), answerTex: '\\theta = ' + angS + '^\\circ', difficulty: 3, calc: true,
       steps: [
         step('Find the scalar product', '\\mathbf{a}\\cdot\\mathbf{b} = (' + u[0] + ')(' + v[0] + ') + (' + u[1] + ')(' + v[1] + ') + (' + u[2] + ')(' + v[2] + ') = ' + dot),
         step('Find the magnitude of each vector', '|\\mathbf{a}| = \\sqrt{' + (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]) + '} \\approx ' + sig(m1, 3) + ', \\qquad |\\mathbf{b}| = \\sqrt{' + (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) + '} \\approx ' + sig(m2, 3)),
-        step('Use cos θ = (a · b) / (|a||b|)', '\\cos\\theta = \\frac{' + dot + '}{\\sqrt{' + (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]) + '}\\sqrt{' + (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) + '}} \\approx ' + fixed(dot / (m1 * m2), 4)),
-        step('Take the inverse cosine', '\\theta = \\arccos(' + fixed(dot / (m1 * m2), 4) + ') \\approx ' + angS + '^\\circ'),
+        step('Use cos θ = (a · b) / (|a||b|)', '\\cos\\theta = \\frac{' + dot + '}{\\sqrt{' + (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]) + '}\\sqrt{' + (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) + '}} \\approx ' + cosS),
+        step('Take the inverse cosine', '\\theta = \\arccos\\left(\\frac{' + dot + '}{\\sqrt{' + (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]) + '}\\sqrt{' + (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) + '}}\\right) \\approx ' + angS + '^\\circ'),
       ],
     });
   },
@@ -938,18 +957,19 @@ topic({
 // =====================================================================
 topic({
   id: 'numerical-methods', area: 'pure', group: 'Vectors & numerical methods', order: 20,
-  name: 'Numerical methods', blurb: 'Use Newton–Raphson and fixed-point iteration.',
+  name: 'Numerical methods', blurb: 'Use Newton-Raphson and fixed-point iteration.',
   gen(seed, level) {
     level = normLevel(level);
     const r = rng(seed);
     if (level === 1) {
-      const a = int(r, 1, 3), b = int(r, 1, 6), x0 = int(r, 1, 3), x1 = Math.sqrt(a * x0 + b), x2 = Math.sqrt(a * x1 + b);
+      const a = int(r, 1, 3), b = int(r, 1, 6), x0 = int(r, 1, 3);
+      const x1 = Math.sqrt(a * x0 + b), x1d = Number(fixed(x1, 5)), x2 = Math.sqrt(a * x1d + b);
       return mk({
         prompt: 'Using the iteration with $x_0 = ' + x0 + '$, find $x_2$. Give your answer to 4 decimal places.',
-        tex: 'x_{n+1} = \\sqrt{' + a + 'x_n + ' + b + '}', answerTex: 'x_2 = ' + fixed(x2, 4), difficulty: 1,
+        tex: 'x_{n+1} = \\sqrt{' + a + 'x_n + ' + b + '}', answerTex: 'x_2 = ' + fixed(x2, 4), difficulty: 1, calc: true,
         steps: [
           step('Substitute n = 0 to find x₁', 'x_1 = \\sqrt{' + a + '(' + x0 + ') + ' + b + '} = \\sqrt{' + (a * x0 + b) + '} = ' + fixed(x1, 5)),
-          step('Substitute n = 1 to find x₂', 'x_2 = \\sqrt{' + a + '(' + fixed(x1, 5) + ') + ' + b + '} = ' + fixed(x2, 5)),
+          step('Substitute n = 1 to find x₂', 'x_2 = \\sqrt{' + a + '(' + fixed(x1d, 5) + ') + ' + b + '} = ' + fixed(x2, 5)),
           step('Round to 4 decimal places', 'x_2 \\approx ' + fixed(x2, 4)),
         ],
       });
@@ -961,26 +981,27 @@ topic({
     if (level === 2) {
       const fx0 = f(x0), fpx0 = fp(x0);
       return mk({
-        prompt: 'Using the Newton–Raphson formula with $x_0 = ' + x0 + '$, find $x_1$, the first approximation to the root of $f(x) = 0$. Give your answer to 4 decimal places.',
-        tex: 'f(x) = x^{3} - ' + N, answerTex: 'x_1 = ' + fixed(x1, 4), difficulty: 2,
+        prompt: 'Using the Newton-Raphson formula with $x_0 = ' + x0 + '$, find $x_1$, the first approximation to the root of $f(x) = 0$. Give your answer to 4 decimal places.',
+        tex: 'f(x) = x^{3} - ' + N, answerTex: 'x_1 = ' + fixed(x1, 4), difficulty: 2, calc: true,
         steps: [
           step('Differentiate f(x)', "f'(x) = 3x^{2}"),
-          step('Write the Newton–Raphson formula', "x_{n+1} = x_n - \\frac{f(x_n)}{f'(x_n)}"),
+          step('Write the Newton-Raphson formula', "x_{n+1} = x_n - \\frac{f(x_n)}{f'(x_n)}"),
           step('Evaluate f and f′ at x₀ = ' + x0, "f(" + x0 + ") = " + fx0 + ", \\qquad f'(" + x0 + ") = " + fpx0),
           step('Substitute', 'x_1 = ' + x0 + ' - \\frac{' + fx0 + '}{' + fpx0 + '} = ' + fixed(x1, 4) + ' \\quad (4 \\text{ d.p.})'),
         ],
       });
     }
-    const x2 = x1 - f(x1) / fp(x1);
+    const x1d = Number(fixed(x1, 5)), fx1 = Number(fmt(f(x1d), 5)), fpx1 = Number(fmt(fp(x1d), 5));
+    const x2 = x1d - fx1 / fpx1;
     return mk({
-      prompt: 'Use two iterations of the Newton–Raphson method, starting with $x_0 = ' + x0 + '$, to find an approximation to the root of the equation. Give your answer to 4 decimal places.',
-      tex: 'x^{3} - ' + N + ' = 0', answerTex: 'x_2 = ' + fixed(x2, 4), difficulty: 3,
+      prompt: 'Use two iterations of the Newton-Raphson method, starting with $x_0 = ' + x0 + '$, to find an approximation to the root of the equation. Give your answer to 4 decimal places.',
+      tex: 'x^{3} - ' + N + ' = 0', answerTex: 'x_2 = ' + fixed(x2, 4), difficulty: 3, calc: true,
       steps: [
         step('Differentiate f(x)', "f'(x) = 3x^{2}"),
-        step('Write the Newton–Raphson formula', "x_{n+1} = x_n - \\frac{f(x_n)}{f'(x_n)}"),
-        step('First iteration from x₀ = ' + x0, 'x_1 = ' + x0 + ' - \\frac{' + f(x0) + '}{' + fp(x0) + '} = ' + fixed(x1, 5)),
-        step('Evaluate f and f′ at x₁ = ' + fixed(x1, 5), "f(x_1) \\approx " + fmt(f(x1), 5) + ", \\qquad f'(x_1) \\approx " + fmt(fp(x1), 5)),
-        step('Second iteration', 'x_2 = ' + fixed(x1, 5) + ' - \\frac{' + fmt(f(x1), 5) + '}{' + fmt(fp(x1), 5) + '} = ' + fixed(x2, 5) + ' \\approx ' + fixed(x2, 4)),
+        step('Write the Newton-Raphson formula', "x_{n+1} = x_n - \\frac{f(x_n)}{f'(x_n)}"),
+        step('First iteration from x₀ = ' + x0, 'x_1 = ' + x0 + ' - \\frac{' + f(x0) + '}{' + fp(x0) + '} = ' + fixed(x1d, 5)),
+        step('Evaluate f and f′ at x₁ = ' + fixed(x1d, 5), "f(x_1) \\approx " + fmt(fx1, 5) + ", \\qquad f'(x_1) \\approx " + fmt(fpx1, 5)),
+        step('Second iteration', 'x_2 = ' + fixed(x1d, 5) + ' - \\frac{' + fmt(fx1, 5) + '}{' + fmt(fpx1, 5) + '} = ' + fixed(x2, 5) + ' \\approx ' + fixed(x2, 4)),
       ],
     });
   },

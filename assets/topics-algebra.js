@@ -20,7 +20,7 @@ function ordinal(n) { return n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 
 function piRat(k) {
   if (k.n === 0) return '0';
   const sign = k.n < 0 ? '-' : '', a = Math.abs(k.n);
-  if (k.d === 1) return sign + a + '\\pi';
+  if (k.d === 1) return sign + (a === 1 ? '' : a) + '\\pi';
   return sign + '\\frac{' + (a === 1 ? '' : a) + '\\pi}{' + k.d + '}';
 }
 function degree(v) { return fmt(v, 1) + '^\\circ'; }
@@ -88,7 +88,7 @@ topic({
         });
       }
       const b = pick(r, [2, 3, 5, 6, 7, 10, 11]), a = int(r, 2, 5), c = int(r, 2, 6); let d = int(r, 1, 6); while (d === c) d = int(r, 1, 6);
-      const A = a * d - b, B = c - a, ans = surdSum(A, B, b);
+      const A = a * d - b, B = d - a, ans = surdSum(A, B, b);
       return mk({
         prompt: 'Expand and simplify.', tex: '(' + a + ' + \\sqrt{' + b + '})(' + d + ' - \\sqrt{' + b + '})',
         answerTex: ans, difficulty: level,
@@ -113,7 +113,7 @@ topic({
     return mk({
       prompt: 'Rationalise the denominator.',
       tex: '\\frac{' + p + '}{' + a + ' + ' + (b === 1 ? '' : b) + '\\sqrt{' + c + '}}',
-      answerTex: ans, difficulty: level,
+      answerTex: ans, altAnswers: raw === ans ? undefined : [raw], difficulty: level,
       steps: [
         step('Multiply numerator and denominator by the conjugate', '\\frac{' + p + '}{' + a + ' + ' + (b === 1 ? '' : b) + '\\sqrt{' + c + '}} \\times \\frac{' + a + ' - ' + (b === 1 ? '' : b) + '\\sqrt{' + c + '}}{' + a + ' - ' + (b === 1 ? '' : b) + '\\sqrt{' + c + '}}'),
         step('Expand the denominator using the difference of two squares', '(' + a + ')^{2} - (' + surd + ')^{2} = ' + a * a + ' - ' + b * b * c + ' = ' + den),
@@ -139,7 +139,7 @@ topic({
       return mk({
         prompt: 'Solve the quadratic equation.', tex: polyTex([[1, 2], [b, 1], [c, 0]]) + ' = 0', answerTex: 'x = ' + p + ' \\text{ or } x = ' + q, difficulty: level,
         steps: [
-          step('Look for two numbers that multiply to ' + c + ' and add to ' + b, '(' + (p + q) + ') \\text{ and } ' + (p * q) + ' \\Rightarrow (' + (-p) + ') \\text{ and } (' + (-q) + ')'),
+          step('Look for two numbers that multiply to ' + c + ' and add to ' + b, '(' + (-p) + ') \\text{ and } (' + (-q) + ')'),
           step('Factorise', linFactor(p) + linFactor(q) + ' = 0'),
           step('Solve each factor', 'x = ' + p + ' \\quad \\text{or} \\quad x = ' + q),
         ],
@@ -282,9 +282,10 @@ topic({
     do { qv = p + int(r, 2, 6); } while (qv === p || qv === 0);
     const s = p + qv, prod = p * qv;
     const ans = p + ' < x < ' + qv;
+    const rhs = s === 0 ? '0' : s === 1 ? 'x' : s === -1 ? '-x' : s + 'x';
     return mk({
       prompt: 'Solve the quadratic inequality by first rearranging it into the form $ax^{2} + bx + c < 0$.',
-      tex: polyTex([[1, 2], [0, 1], [prod, 0]]) + ' < ' + (s === 1 ? 'x' : s === -1 ? '-x' : s + 'x'),
+      tex: polyTex([[1, 2], [0, 1], [prod, 0]]) + ' < ' + rhs,
       answerTex: ans, difficulty: level,
       steps: [
         step('Collect all terms on one side', polyTex([[1, 2], [-s, 1], [prod, 0]]) + ' < 0'),
@@ -319,7 +320,7 @@ topic({
         prompt: 'Use the factor theorem to show that $' + linFactor(p) + '$ is a factor of $f(x)$.',
         tex: fx, answerTex: 'f(' + p + ') = 0', difficulty: level,
         steps: [
-          step('By the factor theorem, (x − ' + p + ') is a factor when f(' + p + ') = 0', fx),
+          step('By the factor theorem, ' + linFactor(p) + ' is a factor when f(' + p + ') = 0', fx),
           step('Substitute x = ' + p, 'f(' + p + ') = ' + signedSum([p * p * p, A * p * p, B * p, C]) + ' = 0'),
           step('Since f(' + p + ') = 0, the factor theorem shows that ' + linFactor(p) + ' is a factor', '\\text{Q.E.D.}'),
         ],
@@ -522,8 +523,8 @@ topic({
         steps: [
           step('Write y = f(x) and swap x and y', 'x = \\frac{' + polyTex([[a, 1], [b, 0]]).replace(/x/g, 'y') + '}{' + linDen(-c).replace(/x/g, 'y') + '}'),
           step('Multiply through by the denominator', 'x(' + linDen(-c).replace(/x/g, 'y') + ') = ' + polyTex([[a, 1], [b, 0]]).replace(/x/g, 'y')),
-          step('Expand the bracket and collect the y terms', 'xy + ' + (c < 0 ? '-' : '') + (Math.abs(c) === 1 ? '' : Math.abs(c)) + 'x = ' + (a === 1 ? '' : a) + 'y' + (b === 0 ? '' : (b < 0 ? ' - ' + (-b) : ' + ' + b)) + ' \\;\\Rightarrow\\; y(x - ' + a + ') = ' + top),
-          step('Factorise y on the left', 'y(x - ' + a + ') = ' + top),
+          step('Expand the bracket', 'xy ' + (c > 0 ? '+ ' : '- ') + (Math.abs(c) === 1 ? '' : Math.abs(c)) + 'x = ' + (a === 1 ? '' : a) + 'y' + (b === 0 ? '' : (b < 0 ? ' - ' + (-b) : ' + ' + b))),
+          step('Collect the y terms on one side and factorise', 'y(x - ' + a + ') = ' + top),
           step('Divide and replace y with f⁻¹(x)', 'f^{-1}(x) = \\frac{' + top + '}{' + bot + '}'),
         ],
       });
@@ -532,7 +533,7 @@ topic({
     const sq = linFactor(k) + '^{2}';
     const outer = sq + (b > 0 ? ' + ' + b : b < 0 ? ' - ' + (-b) : '');
     const sqrtArg = b === 0 ? 'x' : b > 0 ? 'x - ' + b : 'x + ' + (-b);
-    const shift = k > 0 ? k + ' + ' : k < 0 ? '- ' + (-k) + ' + ' : '';
+    const shift = k > 0 ? k + ' + ' : k < 0 ? '-' + (-k) + ' + ' : '';
     const inv = 'f^{-1}(x) = ' + shift + '\\sqrt{' + sqrtArg + '}, \\quad x \\ge ' + b;
     return mk({
       prompt: 'The function $f$ is defined by $f(x) = ' + outer + '$ for $x \\ge ' + k + '$. Find $f^{-1}(x)$ and state its domain.',
@@ -943,11 +944,11 @@ topic({
     const root = (-(2 * a - d) + Math.sqrt((2 * a - d) * (2 * a - d) + 8 * d * T)) / (2 * d);
     return mk({
       prompt: 'An arithmetic sequence has first term ' + a + ' and common difference ' + d + '. Find the least number of terms needed for the sum of the first $n$ terms to exceed ' + T + '.',
-      tex: 'a = ' + a + ', \\qquad d = ' + d, answerTex: 'n = ' + nmin, difficulty: level,
+      tex: 'a = ' + a + ', \\qquad d = ' + d, answerTex: 'n = ' + nmin, difficulty: level, calc: true,
       steps: [
         step('Write the sum of the first n terms', 'S_n = \\frac{n}{2}\\left[2a + (n - 1)d\\right]'),
         step('Substitute a = ' + a + ' and d = ' + d + ' and set Sₙ > ' + T, '\\frac{n}{2}\\left[' + (2 * a) + ' + ' + d + '(n - 1)\\right] > ' + T),
-        step('Multiply by 2 and rearrange', polyTex([[d, 2], [2 * a - d, 1], [-2 * T, 0]]) + ' > 0'),
+        step('Multiply by 2 and rearrange', polyTex([[d, 2], [2 * a - d, 1], [-2 * T, 0]], 'n') + ' > 0'),
         step('Solve the quadratic inequality for positive n and take the smallest whole number', 'n > ' + fmt(root, 3) + ' \\quad \\Rightarrow \\quad n = ' + nmin),
         step('Check both sides of the answer', 'S_{' + nmin + '} = ' + fmt(S(nmin), 2) + ' > ' + T + ', \\qquad S_{' + (nmin - 1) + '} = ' + fmt(S(nmin - 1), 2) + ' \\le ' + T),
       ],
@@ -980,14 +981,16 @@ topic({
       if (r() < 0.5) {
         const a = int(r, 2, 12), rr = pick(r, [[1, 2], [2, 3], [1, 3], [3, 4], [-1, 2], [-2, 3], [1, 4], [-1, 4]]);
         const ratio = rat(rr[0], rr[1]), S = rat(a * ratio.d, ratio.d - ratio.n);
+        const denTex = ratio.n < 0 ? '1 + ' + ratTex(rat(-ratio.n, ratio.d)) : '1 - ' + ratTex(ratio);
         return mk({
           prompt: 'A geometric series has first term $a$ and common ratio $r$. Find the sum to infinity.',
-          tex: 'a = ' + a + ', \\qquad r = ' + ratTex(ratio), answerTex: 'S_{\\infty} = ' + ratTex(S), difficulty: level,
+          tex: 'a = ' + a + ', \\qquad r = ' + ratTex(ratio), answerTex: 'S_{\\infty} = ' + ratTex(S),
+          altAnswers: ['S_{\\infty} = \\frac{' + a + '}{' + denTex + '}'], difficulty: level,
           steps: [
             step('The sum to infinity exists because |r| < 1', 'S_{\\infty} = \\frac{a}{1 - r}'),
-            step('Substitute a and r', 'S_{\\infty} = \\frac{' + a + '}{' + (ratio.n < 0 ? '1 + ' + ratTex(rat(-ratio.n, ratio.d)) : '1 - ' + ratTex(ratio).replace(/^(-?)1$/, '$1')) + '}'),
-            step('Simplify the denominator', (ratio.n < 0 ? '1 + ' + ratTex(rat(-ratio.n, ratio.d)) : '1 - ' + ratTex(ratio)) + ' = \\frac{' + (ratio.d - ratio.n) + '}{' + ratio.d + '}'),
-            step('', 'S_{\\infty} = ' + a + ' \\times \\frac{' + ratio.d + '}{' + (ratio.d - ratio.n) + '} = ' + ratTex(S) + ' \\approx ' + fmt(ratVal(S), 3)),
+            step('Substitute a and r', 'S_{\\infty} = \\frac{' + a + '}{' + denTex + '}'),
+            step('Simplify the denominator', denTex + ' = \\frac{' + (ratio.d - ratio.n) + '}{' + ratio.d + '}'),
+            step('', 'S_{\\infty} = ' + a + ' \\times \\frac{' + ratio.d + '}{' + (ratio.d - ratio.n) + '} = ' + ratTex(S) + (S.d === 1 ? '' : ' \\approx ' + fmt(ratVal(S), 3))),
           ],
         });
       }
@@ -1009,6 +1012,7 @@ topic({
     const c = pick(r, cases), kk = int(r, 1, 3);
     const ratio = rat(c.r[0], c.r[1]), a = c.a * kk;
     const S = rat(a * ratio.d, ratio.d - ratio.n), T = a * (ratio.d + ratio.n) / ratio.d;
+    const Tfrac = rat(T, S.n), rSq = rat(S.n - T, S.n);
     const ans = 'r = ' + ratTex(ratio);
     return mk({
       prompt: 'A geometric series has first term ' + a + ', positive common ratio $r$, and sum to infinity ' + S.n + '. The sum of the first two terms is ' + T + '. Find the value of $r$.',
@@ -1016,7 +1020,7 @@ topic({
       steps: [
         step('Write the sum to infinity and the sum of the first two terms', 'S_{\\infty} = \\frac{a}{1 - r} \\qquad a(1 + r) = ' + T),
         step('Divide the second equation by the first', '\\frac{' + T + '}{' + S.n + '} = (1 + r)(1 - r) = 1 - r^{2}'),
-        step('Substitute the numbers and solve for r²', '1 - r^{2} = \\frac{' + T + '}{' + S.n + '} \\quad \\Rightarrow \\quad r^{2} = \\frac{' + (S.n - T) + '}{' + S.n + '}'),
+        step('Substitute the numbers and solve for r²', '1 - r^{2} = ' + ratTex(Tfrac) + ' \\quad \\Rightarrow \\quad r^{2} = ' + ratTex(rSq)),
         step('Take the positive square root, since r > 0', ans),
       ],
     });
@@ -1203,7 +1207,7 @@ topic({
       const ans = R + '\\sin(x + ' + alphaS + '^\\circ)';
       return mk({
         prompt: 'Express $' + a + '\\sin x + ' + b + '\\cos x$ in the form $R\\sin(x + \\alpha)$, where $R > 0$ and $0^\\circ < \\alpha < 90^\\circ$. Give $\\alpha$ to 1 decimal place.',
-        tex: '', answerTex: ans, difficulty: level,
+        tex: '', answerTex: ans, difficulty: level, calc: true,
         steps: [
           step('Expand R sin(x + α) using the addition formula', 'R\\sin(x + \\alpha) = R\\cos\\alpha\\,\\sin x + R\\sin\\alpha\\,\\cos x'),
           step('Compare coefficients', 'R\\cos\\alpha = ' + a + ' \\qquad R\\sin\\alpha = ' + b),
@@ -1349,7 +1353,7 @@ topic({
     const shift = c > 0 ? ' - ' + c : c < 0 ? ' + ' + (-c) : '';
     return mk({
       prompt: 'Solve the equation, giving your answer to 3 significant figures.',
-      tex: a + '^{x' + cTex + '} = ' + b, answerTex: 'x = ' + ans, difficulty: level,
+      tex: a + '^{x' + cTex + '} = ' + b, answerTex: 'x = ' + ans, difficulty: level, calc: true,
       steps: [
         step('Take natural logarithms of both sides', '\\ln(' + a + '^{x' + cTex + '}) = \\ln ' + b),
         step('Use the power law', '(x' + cTex + ')\\ln ' + a + ' = \\ln ' + b),
@@ -1380,10 +1384,10 @@ topic({
         ? 'The mass $M$ grams of a radioactive substance after $t$ years is modelled by $' + model + '$. Find the mass after ' + t + ' years, giving your answer to 3 significant figures.'
         : 'The number of bacteria $N$ after $t$ hours is modelled by $' + model + '$. Find the number of bacteria after ' + t + ' hours, giving your answer to 3 significant figures.';
       return mk({
-        prompt: prompt, tex: model, answerTex: vName + ' = ' + val, difficulty: level,
+        prompt: prompt, tex: model, answerTex: vName + ' = ' + val, difficulty: level, calc: true,
         steps: [
           step('Substitute t = ' + t, vName + ' = ' + A + 'e^{' + kStr + ' \\times ' + t + '}'),
-          step('Evaluate the exponential', vName + ' = ' + A + ' \\times ' + fmt(Math.exp(k * t), 4)),
+          step('Evaluate the exponential', vName + ' = ' + A + ' \\times ' + fmt(Math.exp(k * t), 6)),
           step('Multiply and round to 3 significant figures', vName + ' = ' + val),
         ],
       });
@@ -1402,7 +1406,7 @@ topic({
         ? 'The mass $M$ grams of a radioactive substance after $t$ years is modelled by $M = A e^{kt}$. Initially the mass is ' + A + ' grams, and after ' + t1 + ' years the mass is ' + N1 + ' grams. Find the value of $k$ to 3 significant figures.'
         : 'The number of bacteria $N$ after $t$ hours is modelled by $N = A e^{kt}$. Initially there are ' + A + ' bacteria, and after ' + t1 + ' hours there are ' + N1 + ' bacteria. Find the value of $k$ to 3 significant figures.';
       return mk({
-        prompt: prompt, tex: '', answerTex: 'k = ' + kS, difficulty: level,
+        prompt: prompt, tex: '', answerTex: 'k = ' + kS, difficulty: level, calc: true,
         steps: [
           step('Use the initial value at t = 0 to find A', 't = 0: \\quad ' + A + ' = A e^{0} \\;\\Rightarrow\\; A = ' + A),
           step('Substitute the second data point', N1 + ' = ' + A + 'e^{' + t1 + 'k}'),
@@ -1425,12 +1429,12 @@ topic({
       ? 'The mass $M$ grams of a radioactive substance after $t$ years is modelled by $M = A e^{kt}$. Initially the mass is ' + A + ' grams, and after ' + t1 + ' years the mass is ' + N1 + ' grams. Find the time when the mass reaches ' + target + ' grams, giving your answer to 3 significant figures.'
       : 'The number of bacteria $N$ after $t$ hours is modelled by $N = A e^{kt}$. Initially there are ' + A + ' bacteria, and after ' + t1 + ' hours there are ' + N1 + ' bacteria. Find the time when the number of bacteria reaches ' + target + ', giving your answer to 3 significant figures.';
     return mk({
-      prompt: prompt, tex: '', answerTex: 't = ' + ans + ' ' + tUnit, difficulty: level,
+      prompt: prompt, tex: '', answerTex: 't = ' + ans + ' ' + tUnit, difficulty: level, calc: true,
       steps: [
-        step('Use the two data points to find k', N1 + ' = ' + A + 'e^{' + t1 + 'k} \\;\\Rightarrow\\; e^{' + t1 + 'k} = ' + fmt(mult, 3) + ' \\;\\Rightarrow\\; k = ' + kS),
-        step('Set the model equal to the target value', vName + ' = ' + A + 'e^{' + kS + 't} = ' + target),
-        step('Divide by ' + A + ' and take natural logs', 'e^{' + kS + 't} = ' + ratioStr + ' \\;\\Rightarrow\\; ' + kS + 't = \\ln ' + ratioStr + ' = ' + fmt(Math.log(ratio), 4)),
-        step('Solve for t', 't = \\frac{' + fmt(Math.log(ratio), 4) + '}{' + kS + '} = ' + ans + ' \\text{ ' + tUnit + '}'),
+        step('Use the two data points to find k', N1 + ' = ' + A + 'e^{' + t1 + 'k} \\;\\Rightarrow\\; e^{' + t1 + 'k} = ' + fmt(mult, 3) + ' \\;\\Rightarrow\\; k = \\frac{\\ln ' + fmt(mult, 3) + '}{' + t1 + '} = ' + kS),
+        step('Set the model equal to the target value', vName + ' = ' + A + 'e^{kt} = ' + target),
+        step('Divide by ' + A + ' and take natural logs', 'e^{kt} = ' + ratioStr + ' \\;\\Rightarrow\\; kt = \\ln ' + ratioStr + ' \\;\\Rightarrow\\; t = \\frac{\\ln ' + ratioStr + '}{k}'),
+        step('Substitute k and evaluate to 3 significant figures', 't = ' + t1 + ' \\times \\frac{\\ln ' + ratioStr + '}{\\ln ' + fmt(mult, 3) + '} = ' + ans + ' \\text{ ' + tUnit + '}'),
       ],
     });
   },

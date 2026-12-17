@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1e1740">
-<title>SigmaMaths — Free A Level Maths Practice</title>
-<meta name="description" content="SigmaMaths is 100% free A Level Maths practice across Pure, Statistics and Mechanics. No paywalls, no ads, open source. Warm up, standard and challenge questions with hints and full worked solutions.">
+<title>SigmaMath - Free A Level Maths Practice</title>
+<meta name="description" content="SigmaMath is a free A Level Maths revision site for quickfire practice across Pure, Statistics and Mechanics. Warm up, standard and challenge questions with hints and full worked solutions.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%236c4bf4'/%3E%3Ctext x='32' y='45' font-size='40' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
 <script>
   (function () {
@@ -26,19 +26,17 @@
 <div class="app-shell">
   <aside class="sidebar" id="sidebar" aria-label="Topics">
     <div class="side-top">
-      <a class="brand" href="#" id="brandLink" aria-label="SigmaMaths home">
+      <a class="brand" href="#" id="brandLink" aria-label="SigmaMath home">
         <span class="brand-mark" aria-hidden="true">∑</span>
-        <span class="brand-text"><strong>SigmaMaths</strong><span>Free A Level practice</span></span>
+        <span class="brand-text"><strong>SigmaMath</strong><span>Free A Level practice</span></span>
       </a>
       <button class="side-close" id="sidebarClose" type="button" aria-label="Close topics menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
     <nav class="side-nav" id="sideNav" aria-label="Choose a topic"></nav>
-    <div class="side-foot">
-      <span class="side-foot-dot"></span>
-      <span>100% free. No paywalls. No ads. Open source. Topic titles are coloured by your recent accuracy: green, amber or red.</span>
-    </div>
+    <div class="side-foot"></div>
+    <div class="side-resize" id="sideResize" role="separator" aria-orientation="vertical" aria-label="Resize topics panel" tabindex="0"></div>
   </aside>
   <div class="scrim" id="scrim" hidden></div>
 
@@ -50,7 +48,7 @@
         </button>
         <div class="topbar-title">
           <div class="crumb" id="crumb">Quickfire practice</div>
-          <h1 id="pageTitle">Mixed practice</h1>
+          <h1 id="pageTitle">Home</h1>
         </div>
       </div>
       <div class="topbar-right">
@@ -63,6 +61,7 @@
     </header>
 
     <div class="view" id="view" tabindex="-1">
+      <div id="homeHost" hidden></div>
       <div id="practice">
         <section class="topic-strip" id="topicHead" aria-label="About this practice set"></section>
         <div id="controls" class="controls"></div>
@@ -72,14 +71,15 @@
       <div id="testHost" hidden></div>
       <div id="pickHost" hidden></div>
       <div id="progressHost" hidden></div>
+      <div id="problemHost" hidden></div>
     </div>
 
     <footer class="foot">
-      <span class="foot-brand"><strong>SigmaMaths</strong> — 100% free, no paywalls, no ads.</span>
+      <span class="foot-brand"><strong>SigmaMath</strong> · 100% free, no paywalls, no ads.</span>
       <span class="foot-sep">/</span>
       <a href="https://github.com/kessokubandforever/alevelmaths" target="_blank" rel="noopener">Open source on GitHub</a>
       <span class="foot-sep">/</span>
-      <span>Built by Mayukhjit Chakraborty</span>
+      <span>Made by Mayukhjit</span>
     </footer>
   </main>
 </div>
@@ -102,7 +102,7 @@
   </div>
 </div>
 
-<noscript><p style="padding:24px;font-family:sans-serif">SigmaMaths needs JavaScript to generate questions.</p></noscript>
+<noscript><p style="padding:24px;font-family:sans-serif">SigmaMath needs JavaScript to generate questions.</p></noscript>
 
 <script src="assets/katex.js"></script>
 <script src="assets/core.js"></script>
@@ -113,6 +113,7 @@
 <script src="assets/topics-mechanics.js"></script>
 <script src="assets/legacy.js"></script>
 <script src="assets/engine.js"></script>
+<script src="assets/problem.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

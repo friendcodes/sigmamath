@@ -1,15 +1,16 @@
-
 # SigmaMath
 
 A free website for A Level Maths revision.
 
+Made by Mayukhjit.
+
 I made this website because I am an A Level Maths student myself. I know how hard it can be to find good questions to practise, especially when you want to work on a certain topic or test what you already know.
 
-I wanted to make something that could help me with my own revision, but also be useful for other students. That is why I made this website free for everyone to use.
+I wanted to make something that could help me with my own revision, and also be useful for other students. That is why I made this website free for everyone to use.
 
 ## What is this website?
 
-This website gives you a place to practise A Level Maths questions. You can choose what topic you want to work on, answer questions, and see worked solutions to help you understand how to get the answer.
+SigmaMath is a quickfire practice site for A Level Maths. You choose a topic, answer a question, then reveal the answer and the full worked solution. The site is designed for short bursts of revision, so every question is generated on demand instead of being copied from a fixed worksheet.
 
 It covers Pure Maths, Statistics and Mechanics, with topics from both Year 1 and Year 2.
 
@@ -17,7 +18,7 @@ It covers Pure Maths, Statistics and Mechanics, with topics from both Year 1 and
 
 ### Practise different topics
 
-You can choose from a range of topics across the A Level Maths course.
+You can choose from 65 topics across the A Level Maths course.
 
 **Pure Maths includes:**
 * Algebra
@@ -53,9 +54,9 @@ You can choose from a range of topics across the A Level Maths course.
 * Work, energy and power
 * Momentum and impulse
 
-### Get worked solutions
+### Get worked solutions and hints
 
-When you answer a question, you can view a worked solution to help you understand the method.
+When you answer a question, you can view a worked solution to help you understand the method. You can also open a hint before you reveal the answer. The hint explains the method, and when a formula is needed for the question, the formula is shown under the hint. Hints do not reduce your streak or affect your score.
 
 The aim is not just to help you get the right answer. It is also to help you understand why that answer is correct.
 
@@ -71,21 +72,29 @@ This lets you start with easier questions and work your way up when you feel rea
 
 ### Check your answers
 
-You can enter your answer and check whether it is correct. If the website does not recognise an answer that you believe is right, you can also mark it yourself.
+Work the question out, then reveal the answer and full worked solution. Mark yourself right or wrong with the Yes and No buttons. If the working simplified a fraction or surd, the unsimplified form is listed as an alternative too.
 
 ### Use the calculator
 
-Some topics include a calculator hint and access to an embedded NumWorks graphing calculator.
+Some topics include a calculator hint and access to an embedded NumWorks graphing calculator. Each question has its own calculator tag, so calculator and non-calculator questions can appear in the same topic.
 
 ### Try mixed practice
 
 If you do not want to focus on one topic, you can try mixed practice. You can choose to practise all areas of the course, Pure Maths, Statistics or Mechanics.
 
+### Problem solving
+
+The problem solving section has three formats:
+
+* Linked problem: one problem in two parts. Part (a) gives a result that you use in part (b).
+* Spot the mistake: a worked solution has one line changed so that it is wrong. Find the wrong line.
+* Which answer is wrong?: four short questions from different topics, each with a claimed answer. Exactly one claimed answer is wrong.
+
 ### Keep track of your progress
 
 The website keeps track of your progress by topic. This can help you see which areas you understand and which ones may need more work.
 
-Your progress is saved in your browser, so it should still be there when you come back using the same browser. It is not stored on a server, so it will not automatically move between different devices.
+Your progress is saved in your browser with `localStorage`, so it should still be there when you come back using the same browser. It is not stored on a server, so it will not automatically move between different devices.
 
 ### Save questions to revisit
 
@@ -93,7 +102,11 @@ You can save questions that you want to come back to later. This is useful if yo
 
 ### Make your own practice
 
-You can create a custom mix of topics and choose how you want them organised. This makes it easier to focus on the areas you want to improve.
+You can create a custom mix of topics and choose how you want them organised. The test maker also has an Infinite mode, which keeps giving you new questions from the topics you picked until you stop.
+
+### Change the layout
+
+You can switch between light and dark mode. On a desktop screen you can resize the topics panel or collapse it. On a smaller screen the topics panel opens as a menu.
 
 ## How to use it
 
@@ -102,10 +115,102 @@ You can create a custom mix of topics and choose how you want them organised. Th
 3. Pick a topic.
 4. Choose your difficulty.
 5. Answer the question.
-6. Check your answer and read the solution.
-7. Keep practising and track your progress.
+6. Open a hint if you want one.
+7. Reveal the answer and read the solution.
+8. Mark yourself right or wrong.
+9. Keep practising and track your progress.
 
 You do not need to create an account to use the website.
+
+## How the code was made
+
+### Tools and structure
+
+The website is a static site with no build step and no framework. It uses plain HTML, CSS and JavaScript. KaTeX is bundled in `assets/katex.js` and `assets/katex.css` for maths notation. The NumWorks calculator is loaded in an iframe from NumWorks. Progress is stored locally in the browser.
+
+The main files are:
+
+* `index.html`: the page shell, sidebar, top bar, view containers, calculator modal and script tags.
+* `assets/core.js`: shared helpers. This includes the seeded random number generator, number formatting, exact fraction helpers, algebra formatting, normal and binomial helpers, and the question constructor.
+* `assets/engine.js`: the topic registry and question pipeline. It stores topic metadata, year groups, hints, formulas and calculator defaults. It also adds the legacy differentiation topics.
+* `assets/topics-algebra.js`: Pure Maths topics for algebra, coordinate geometry, sequences, trigonometry, logarithms and exponential models.
+* `assets/topics-calculus.js`: Pure Maths topics for differentiation applications, integration, vectors and numerical methods.
+* `assets/topics-stats.js`: Statistics topics for data, probability, distributions and hypothesis testing.
+* `assets/topics-mechanics.js`: Mechanics topics for kinematics, forces, moments and energy.
+* `assets/legacy.js`: the expression tree and differentiation engine used by the legacy differentiation topics.
+* `assets/graph.js`: small SVG graph renderer for questions and solutions that include a diagram.
+* `assets/problem.js`: the problem solving generator for linked problems, spot the mistake and which answer is wrong.
+* `assets/app.js`: all interface logic, including views, question rendering, answer revealing, self-marking, infinite tests, progress, review list, loading cards and sidebar controls.
+* `assets/styles.css`: all layout, colour, animation and responsive styles.
+
+### How a question is generated
+
+There is no fixed question bank. Each topic has a generator function that builds a question from random parameters.
+
+1. The user picks a topic or mixed pool, a difficulty level and any year filters.
+2. `app.js` creates a random integer seed and calls `MC.generate(topicId, seed, level)`.
+3. `engine.js` finds the topic, normalises the level, calls the topic generator, and fills in shared fields: topic id, seed, question code, area, group, hint, formula, calculator tag and difficulty.
+4. The topic generator creates a seeded random generator with `U.rng(seed)`. It chooses integers with `r.int`, picks from a list with `r.pick`, picks with weights with `r.wpick`, and avoids zero with `r.nz`.
+5. The generator chooses a branch for the requested level, calculates the values, the final answer and each worked step. It returns a question object with `prompt`, `tex`, `answerTex`, `steps`, `difficulty` and any optional fields such as `altAnswers`, `calc`, `marks` or `solutionGraph`.
+6. `app.js` renders the question with KaTeX. After the answer is revealed, it asks the user to mark the question right or wrong.
+
+### The random generator and question codes
+
+`core.js` uses a seeded pseudo-random generator. The same topic, seed and level always produce the same question. This makes questions reproducible and lets the review list save a question by topic id and seed instead of storing the whole question.
+
+Each generated question gets a code in the form `topicId-seed`, for example `quadratics-3141592653`. Problem solving questions use a code ending in `-p` before the seed.
+
+The generator does not use floating point values for exact answers when a fraction or surd is needed. It uses the exact fraction helpers in `core.js`, such as `rat`, `ratAdd`, `ratMul` and `ratTex`, and formats algebra with helpers such as `polyTex`, `linFactor` and `linearFactor`. This keeps answers in simplest form and lets the site list the unsimplified form as an alternative when needed.
+
+### Difficulty levels
+
+Each topic generator accepts level 1, 2 or 3:
+
+* Level 1 is Warm up.
+* Level 2 is Standard.
+* Level 3 is Challenge.
+
+A generator can choose different question types or harder numbers for each level. When the user allows several levels and adaptive difficulty is on, the app tries the target level first and falls back to another allowed level if needed.
+
+### Hints, formulas and calculator tags
+
+Every topic has a short method hint in `engine.js`. A topic can also have a list of formulas in `TOPIC_FORMULAS`. The formula list is attached to each generated question as `formula`, and `app.js` renders it under the hint text. A question can override the topic hint or formula if it needs its own version.
+
+Calculator tagging uses two layers. A question can set `calc: true` or `calc: false`. If it does not set a value, `needsCalculator` checks the topic against the `NO_CALC_TOPICS` set. This lets individual questions override the topic default.
+
+### Worked solutions
+
+Topic generators build the solution steps at the same time as the question. Each step has an optional `lead` sentence and a LaTeX line in `tex`. The answer is calculated first, then the steps show the method using the same values. Some questions also include a solution graph generated by `graph.js`.
+
+### Problem solving generator
+
+`problem.js` has six linked problem templates. Each template builds part (a), builds part (b) using the result from part (a), and returns both parts with a short explanation of the link. The app renders them as one problem with two parts.
+
+Spot the mistake uses a normal generated question with at least three steps. It masks text inside LaTeX text blocks, finds numbers in the steps, and changes one number in one line. The user picks the wrong line, then reveals the correct version.
+
+Which answer is wrong? picks four questions from different topics. It changes a number in one answer to make it wrong, then shows four claimed answers. The user picks the one that is wrong.
+
+### Self-marking and progress
+
+After a question is revealed, the site shows the answer, the worked solution and two buttons: Yes, got it right and No, needs practice. There is no typed answer box and no automatic answer checker.
+
+A right mark increases the right count and streak. A wrong mark increases the wrong count, resets the streak and adds the question to the review list. Topic accuracy controls the green, amber and red topic colours. Progress, saved questions, filters, theme, custom topics and sidebar width are saved in `localStorage` under the key `alevel_maths_v1`.
+
+### Infinite test mode and loading cards
+
+The test maker can build a fixed test or an infinite test. In infinite mode, the test stores `testCount = 'inf'` and adds a new question only when the user moves past the current one. The test can be finished at any time.
+
+Question loads show a short loading card with a maths joke. The card is controlled in `app.js` and uses CSS animations from `styles.css`.
+
+## How to run the site locally
+
+The site is static, so any static file server works. For example:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open `http://localhost:8000/` in a browser.
 
 ## Why I made it
 
@@ -114,16 +219,6 @@ As an A Level Maths student, I wanted a simple way to get more practice without 
 I also wanted other students to be able to use it. Everyone learns at a different pace, and sometimes you just need a few more questions on a topic before it starts to make sense.
 
 This project is something I made to help with my own learning, but I hope it can help other A Level Maths students too.
-
-## How it was made
-
-The website was made using:
-
-* HTML
-* CSS
-* JavaScript
-* KaTeX for displaying mathematical notation
-* NumWorks for the graphing calculator
 
 ## Have a go!
 

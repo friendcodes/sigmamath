@@ -1,4 +1,4 @@
-/* Differentiation practice tool — engine (step 1)
+/* Differentiation practice tool - engine (step 1)
    Expression trees, generator, differentiator (per route), tidier, LaTeX, numerical checks. */
 (function (root) {
 'use strict';
@@ -594,7 +594,7 @@ function outerOf(family, arg, r, o = {}) {
     case 'trig': return N.fn(pickTrig(r), arg);
   }
 }
-// simple function of x (no chain) — used for single-rule product/quotient
+// simple function of x (no chain) - used for single-rule product/quotient
 function genSimple(r, kinds) {
   const kind = r.pick(kinds);
   switch (kind) {
@@ -1231,7 +1231,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = API; else 
 })(typeof window !== 'undefined' ? window : globalThis);
 
 ;
-/* Differentiation practice tool — implicit differentiation engine.
+/* Differentiation practice tool - implicit differentiation engine.
    Kept separate from diff_engine.js so existing question types (and saved Revisit seeds) cannot change.
    Scope (agreed 7 Dec 2026): powers x^n, y^n; exponentials e^{kx}, e^{ky}; optional product rule.
    Chain rule is applied in one step (n y^{n-1} dy/dx, k e^{ky} dy/dx). */
@@ -1572,7 +1572,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = API; else 
 })(typeof window !== 'undefined' ? window : globalThis);
 
 ;
-/* Differentiation practice tool — inverse trig engine.
+/* Differentiation practice tool - inverse trig engine.
    Separate from diff_engine.js and implicit_engine.js so existing question types (and saved Revisit seeds) cannot change.
    Scope (agreed 7 Dec 2026): arcsin, arccos, arctan of x, ax + b, or a quadratic.
    Method (Michael's handwritten examples): let y = arcsin f(x) => f(x) = sin y; state the domain and range;
