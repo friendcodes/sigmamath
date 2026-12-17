@@ -1,4 +1,4 @@
-/* A-Level Maths Practice — core utilities and topic registry */
+/* A-Level Maths Practice: core utilities and topic registry */
 (function (root) {
 'use strict';
 const MC = root.MC = root.MC || {};
@@ -144,7 +144,7 @@ function cubicFromRoots(a, p, q, s) {
 
 // ---------- normal + binomial helpers ----------
 function normCdf(z) {
-  // Abramowitz & Stegun 26.2.17 via erf — absolute error < 1.5e-7
+  // Abramowitz & Stegun 26.2.17 via erf, absolute error < 1.5e-7
   const sign = z < 0 ? -1 : 1;
   const x = Math.abs(z) / Math.SQRT2;
   const t = 1 / (1 + 0.3275911 * x);

@@ -1,4 +1,4 @@
-/* Statistics — data, probability, distributions and hypothesis testing */
+/* Statistics: data, probability, distributions and hypothesis testing */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;

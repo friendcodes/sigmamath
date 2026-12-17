@@ -1,4 +1,4 @@
-/* Mechanics — kinematics, forces, moments and energy */
+/* Mechanics: kinematics, forces, moments and energy */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;

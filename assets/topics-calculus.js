@@ -1,4 +1,4 @@
-/* Pure Maths — differentiation applications, integration, vectors, numerical methods */
+/* Pure Maths: differentiation applications, integration, vectors, numerical methods */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;

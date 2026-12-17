@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>A Level Maths Practice</title>
-<meta name="description" content="Quickfire A-Level Maths practice across Pure, Statistics and Mechanics. Every question has a full worked solution, LaTeX notation and graphs.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%233346c4'/%3E%3Ctext x='32' y='45' font-size='40' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
+<meta name="description" content="A Level Maths practice across Pure, Statistics and Mechanics. Every question has a worked solution, LaTeX notation, graphs, marks and time estimates.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%236c4bf4'/%3E%3Ctext x='32' y='45' font-size='40' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
 <script>
   (function () {
     try {
@@ -14,6 +14,9 @@
     } catch (e) {}
   })();
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,900;1,9..144,600&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/katex.css">
 <link rel="stylesheet" href="assets/styles.css">
 </head>
@@ -24,7 +27,7 @@
     <div class="side-top">
       <a class="brand" href="#" id="brandLink" aria-label="A-Level Maths Practice home">
         <span class="brand-mark" aria-hidden="true">∑</span>
-        <span class="brand-text"><strong>A-Level Maths</strong><span>Practice</span></span>
+        <span class="brand-text"><strong>A-Level Maths</strong><span>Practice room</span></span>
       </a>
       <button class="side-close" id="sidebarClose" type="button" aria-label="Close topics menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -33,7 +36,7 @@
     <nav class="side-nav" id="sideNav" aria-label="Choose a topic"></nav>
     <div class="side-foot">
       <span class="side-foot-dot"></span>
-      <span>Quickfire questions · full working · graphs</span>
+      <span>Topic titles are coloured by your recent accuracy: green, amber or red.</span>
     </div>
   </aside>
   <div class="scrim" id="scrim" hidden></div>
@@ -61,15 +64,21 @@
     <div class="view" id="view" tabindex="-1">
       <div id="practice">
         <section class="topic-strip" id="topicHead" aria-label="About this practice set"></section>
+        <div id="controls" class="controls"></div>
         <div id="questionHost"></div>
       </div>
       <div id="revisit" hidden></div>
+      <div id="testHost" hidden></div>
+      <div id="pickHost" hidden></div>
+      <div id="progressHost" hidden></div>
     </div>
 
     <footer class="foot">
       <span>A-Level Maths Practice</span>
-      <span class="foot-sep">·</span>
-      <span>Made by Mayukhjit Chakraborty</span>
+      <span class="foot-sep">/</span>
+      <span>Built by Mayukhjit Chakraborty</span>
+      <span class="foot-sep">/</span>
+      <a href="https://github.com/kessokubandforever/" target="_blank" rel="noopener">Website developed by kessokubandforever</a>
     </footer>
   </main>
 </div>

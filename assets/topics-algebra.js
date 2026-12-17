@@ -1,4 +1,4 @@
-/* Pure Maths — algebra, coordinate geometry, sequences, trigonometry, exponentials */
+/* Pure Maths: algebra, coordinate geometry, sequences, trigonometry, exponentials */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;
@@ -331,8 +331,8 @@ topic({
         steps: [
           step('Write y = f(x) and swap x and y', 'x = \\frac{' + polyTex([[a, 1], [b, 0]]).replace(/x/g, 'y') + '}{' + linDen(-c).replace(/x/g, 'y') + '}'),
           step('Multiply through by the denominator', 'x(' + linDen(-c).replace(/x/g, 'y') + ') = ' + polyTex([[a, 1], [b, 0]]).replace(/x/g, 'y')),
-          step('Expand and collect the y terms', 'xy ' + (c < 0 ? '- ' : '+ ') + (Math.abs(c) === 1 ? '' : Math.abs(c)) + 'y = ' + (a === 1 ? '' : a) + 'x' + (b === 0 ? '' : (b < 0 ? ' - ' + (-b) : ' + ' + b))),
-          step('', 'y(x - ' + a + ') = ' + top),
+          step('Expand the bracket and collect the y terms', 'xy + ' + (c < 0 ? '-' : '') + (Math.abs(c) === 1 ? '' : Math.abs(c)) + 'x = ' + (a === 1 ? '' : a) + 'y' + (b === 0 ? '' : (b < 0 ? ' - ' + (-b) : ' + ' + b)) + ' \\;\\Rightarrow\\; y(x - ' + a + ') = ' + top),
+          step('Factorise y on the left', 'y(x - ' + a + ') = ' + top),
           step('Divide and replace y with f⁻¹(x)', 'f^{-1}(x) = \\frac{' + top + '}{' + bot + '}'),
         ],
       });
@@ -472,7 +472,7 @@ topic({
         steps: [step('Assume √2 is rational', '\\sqrt{2} = \\frac{p}{q}, \\quad p, q \\in \\mathbb{Z}, \\; q \\ne 0, \\; \\gcd(p, q) = 1'),
           step('Square both sides and rearrange', '2q^{2} = p^{2}'),
           step('p² is even, so p is even. Write p = 2k', '2q^{2} = 4k^{2} \\;\\Rightarrow\\; q^{2} = 2k^{2}'),
-          step('q² is even, so q is even — but p and q share a factor of 2', '\\text{This contradicts } \\gcd(p, q) = 1.'),
+          step('q² is even, so q is even, but p and q share a factor of 2', '\\text{This contradicts } \\gcd(p, q) = 1.'),
           step('Therefore √2 is irrational', '\\text{Q.E.D.}')],
       },
       {
