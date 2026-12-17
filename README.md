@@ -235,6 +235,4 @@ This project is something I made to help with my own learning, but I hope it can
 
 The website is free to use, so feel free to give it a try.
 
-**Website:** https://alevelmaths.dino.icu/
-
 I hope it helps with your revision!
