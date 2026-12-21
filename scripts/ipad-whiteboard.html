@@ -1,7 +1,7 @@
 <style id="sm-whiteboard-style">
 .sm-whiteboard-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:8px;border:2px solid var(--ink-border);border-radius:11px;padding:7px 11px;background:linear-gradient(135deg,var(--pure),var(--pure-ink));color:#fff;font:700 13px var(--sans);box-shadow:2px 2px 0 var(--shadow-ink);cursor:pointer}
 .sm-whiteboard-toggle:hover{transform:translateY(-1px)}
-#questionHost .answer-box{display:none!important}
+#questionHost .answer-box,#revisitCardHost .answer-box,#testQuestionHost .answer-box{display:none!important}
 #questionHost .kbd-hints{display:none!important}
 #sm-whiteboard{display:block;margin:12px 0 24px;padding:clamp(14px,2vw,22px);border:2px solid var(--ink-border);border-radius:22px;background:var(--surface);color:var(--ink);box-shadow:5px 5px 0 var(--shadow-ink);font-family:var(--sans)}
 #sm-whiteboard[hidden]{display:none!important}
@@ -64,42 +64,44 @@
  canvas.addEventListener('pointermove',function(e){if(!active)return;e.preventDefault();active.points.push(point(e));if(tool==='pen'){draw();}else{draw();var p=active.points[active.points.length-1];ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,eraser/2,0,Math.PI*2);ctx.strokeStyle='#777';ctx.lineWidth=1;ctx.stroke();ctx.restore();}});
  function finish(){if(!active)return;var path=active.points;if(tool==='pen'){strokes.push(active);}else if(tool==='pixel'){erasePixel(path,eraser/2+width/2);save();}else if(tool==='stroke'){eraseStroke(path,eraser/2);save();}active=null;if(tool==='pen')save();draw();}
  canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);
- var questionHost=document.getElementById('questionHost');
- if(questionHost)questionHost.insertAdjacentElement('afterend',panel);
- function ensureToggle(){
-  var tools=document.querySelector('#questionHost .qcard .qhead-tools');
-  if(!tools||tools.querySelector('[data-sm-whiteboard-toggle]'))return;
-  var button=document.createElement('button');
-  button.type='button';
-  button.className='sm-whiteboard-toggle';
-  button.setAttribute('data-sm-whiteboard-toggle','');
-  button.setAttribute('aria-expanded',String(!panel.hidden));
-  button.setAttribute('aria-controls','sm-whiteboard');
-  button.textContent='✎ Whiteboard';
-  tools.appendChild(button);
+ function ensureToggles(){
+  document.querySelectorAll('#questionHost .qcard,#revisitCardHost .qcard,#testQuestionHost .qcard').forEach(function(card){
+   var tools=card.querySelector('.qhead-tools');
+   if(!tools||tools.querySelector('[data-sm-whiteboard-toggle]'))return;
+   var button=document.createElement('button');
+   button.type='button';
+   button.className='sm-whiteboard-toggle';
+   button.setAttribute('data-sm-whiteboard-toggle','');
+   button.setAttribute('aria-expanded','false');
+   button.setAttribute('aria-controls','sm-whiteboard');
+   button.textContent='✎ Whiteboard';
+   tools.appendChild(button);
+  });
  }
  function closePanel(){
   panel.classList.remove('open');
   panel.hidden=true;
-  var button=document.querySelector('[data-sm-whiteboard-toggle]');
+  var button=document.querySelector('[data-sm-whiteboard-toggle][aria-expanded="true"]');
   if(button){button.setAttribute('aria-expanded','false');button.focus();}
  }
- if(questionHost){
-  questionHost.addEventListener('click',function(e){
-   var button=e.target.closest('[data-sm-whiteboard-toggle]');
-   if(!button)return;
-   if(panel.hidden){
-    panel.hidden=false;
-    panel.classList.add('open');
-    button.setAttribute('aria-expanded','true');
-    requestAnimationFrame(function(){fit();panel.scrollIntoView({behavior:'smooth',block:'start'});});
-   }else{
-    closePanel();
-   }
-  });
-  if(window.MutationObserver){new MutationObserver(ensureToggle).observe(questionHost,{childList:true,subtree:true});}
-  ensureToggle();
- }
+ document.addEventListener('click',function(e){
+  var button=e.target.closest('[data-sm-whiteboard-toggle]');
+  if(!button)return;
+  if(panel.hidden){
+   var host=button.closest('#questionHost,#revisitCardHost,#testQuestionHost');
+   if(host)host.insertAdjacentElement('afterend',panel);
+   panel.hidden=false;
+   panel.classList.add('open');
+   button.setAttribute('aria-expanded','true');
+   requestAnimationFrame(function(){fit();panel.scrollIntoView({behavior:'smooth',block:'start'});});
+  }else{
+   button.setAttribute('aria-expanded','false');
+   panel.classList.remove('open');
+   panel.hidden=true;
+  }
+ });
+ if(window.MutationObserver){new MutationObserver(ensureToggles).observe(document.body,{childList:true,subtree:true});}
+ ensureToggles();
  document.getElementById('sm-wb-close').addEventListener('click',closePanel);
  document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(b){b.addEventListener('click',function(){tool=b.dataset.tool;document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});});});
  document.querySelectorAll('#sm-whiteboard [data-colour]').forEach(function(b){b.addEventListener('click',function(){colour=b.dataset.colour;document.querySelectorAll('#sm-whiteboard [data-colour]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});tool='pen';document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.tool==='pen'));});});});
