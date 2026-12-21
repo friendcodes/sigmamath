@@ -5,6 +5,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://sigmamath.me",
   "https://math.learnuk.org",
   "https://sigmamath.us.ci",
+  "https://sigmamath-preview.cinderallem.workers.dev",
 ]);
 
 const REPORT_TYPES = {
