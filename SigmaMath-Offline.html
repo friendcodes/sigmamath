@@ -1388,7 +1388,7 @@ body.report-open { overflow: hidden; }
 }
 
 </style>
-<meta name="sigmamath-offline-version" content="c6c2e8c5d0a16513708977e557604a53e4f6caaa">
+<meta name="sigmamath-offline-version" content="3461230930f50c40625a64f251c91ce12a944929">
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to questions</a>
@@ -13748,7 +13748,7 @@ renderView();
 (function () {
   'use strict';
   var STORE_KEY = 'alevel_maths_v1';
-  var VERSION = 'c6c2e8c5d0a16513708977e557604a53e4f6caaa';
+  var VERSION = '3461230930f50c40625a64f251c91ce12a944929';
   var VERSION_URL = 'https://raw.githubusercontent.com/friendcodes/sigmamath/ipad-offline/SigmaMath-Offline.html';
   var DOWNLOAD_URL = 'https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html';
   var status = document.getElementById('sm-offline-status');
@@ -13812,31 +13812,40 @@ renderView();
 })();
 </script>
 <style id="sm-whiteboard-style">
-#sm-whiteboard-launch{position:fixed;z-index:99990;left:12px;bottom:12px;border:0;border-radius:12px;padding:11px 16px;background:#6c4bf4;color:#fff;font:700 14px -apple-system,BlinkMacSystemFont,sans-serif;box-shadow:0 3px 14px #0003}
-#sm-whiteboard{position:fixed;inset:0;z-index:100010;display:none;background:#f7f7fb;color:#201b35;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;touch-action:manipulation}
-#sm-whiteboard.open{display:flex;flex-direction:column}
-#sm-whiteboard .wb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#211944;color:white;padding-top:max(10px,env(safe-area-inset-top))}
-#sm-whiteboard .wb-tools{display:flex;align-items:center;gap:7px;padding:9px 10px;overflow-x:auto;background:#fff;border-bottom:1px solid #ddd;white-space:nowrap}
-#sm-whiteboard button{border:1px solid #d5d1e2;border-radius:9px;background:#fff;color:#241d3b;padding:8px 10px;font:600 13px -apple-system,BlinkMacSystemFont,sans-serif;flex:none}
-#sm-whiteboard button[aria-pressed=true]{background:#ece7ff;border-color:#6c4bf4;color:#4a31c4}
-#sm-whiteboard .wb-head button{background:#ffffff20;border-color:#ffffff55;color:white}
-#sm-whiteboard .wb-colour{width:28px;height:28px;padding:0;border-radius:50%;border:2px solid #aaa}
-#sm-whiteboard .wb-colour[aria-pressed=true]{outline:3px solid #6c4bf4;outline-offset:2px}
-#sm-whiteboard input[type=range]{width:100px;vertical-align:middle;accent-color:#6c4bf4}
-#sm-whiteboard .wb-size{font-size:12px;color:#514a66}
-#sm-whiteboard .wb-stage{position:relative;flex:1;min-height:0;background:#fff;overflow:hidden}
+#sm-whiteboard-launch{position:fixed;z-index:99990;left:12px;bottom:12px;border:2px solid var(--ink-border);border-radius:14px;padding:10px 16px;background:linear-gradient(135deg,var(--pure),var(--pure-ink));color:#fff;font:700 14px var(--sans);box-shadow:3px 3px 0 var(--shadow-ink);cursor:pointer}
+#sm-whiteboard-launch:hover{transform:translateY(-1px)}
+#sm-whiteboard{display:block;margin:22px 0 30px;padding:clamp(14px,2vw,22px);border:2px solid var(--ink-border);border-radius:22px;background:var(--surface);color:var(--ink);box-shadow:5px 5px 0 var(--shadow-ink);font-family:var(--sans)}
+#sm-whiteboard[hidden]{display:none!important}
+#sm-whiteboard .wb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+#sm-whiteboard .wb-head strong{font:900 1.35rem var(--display);color:var(--ink)}
+#sm-whiteboard .wb-head p{margin:3px 0 0;color:var(--muted);font-size:.85rem}
+#sm-whiteboard button{border:2px solid var(--ink-border);border-radius:11px;background:var(--surface-2);color:var(--ink);padding:8px 11px;font:700 13px var(--sans);cursor:pointer;box-shadow:2px 2px 0 var(--shadow-ink);flex:none}
+#sm-whiteboard button[aria-pressed=true]{background:var(--pure-soft);border-color:var(--pure);color:var(--pure-ink)}
+#sm-whiteboard .wb-head button{background:var(--surface);box-shadow:none}
+#sm-whiteboard .wb-question{padding:14px 16px;margin-bottom:14px;border:1px solid var(--line-strong);border-left:5px solid var(--pure);border-radius:14px;background:var(--surface-2)}
+#sm-whiteboard .wb-question-label{margin-bottom:8px;color:var(--pure-ink);font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+#sm-whiteboard .wb-question-content:empty:after{content:"Open a practice question to see it here.";color:var(--muted);font-size:.9rem}
+#sm-whiteboard .wb-question-content .qcard{margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+#sm-whiteboard .wb-question-content button,#sm-whiteboard .wb-question-content input{display:none!important}
+#sm-whiteboard .wb-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;margin-bottom:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+#sm-whiteboard .wb-size{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:700}
+#sm-whiteboard input[type=range]{width:94px;accent-color:var(--focus)}
+#sm-whiteboard .wb-colour{width:28px;height:28px;padding:0;border-radius:50%;border:2px solid var(--ink-border);box-shadow:none}
+#sm-whiteboard .wb-colour[aria-pressed=true]{outline:3px solid var(--focus);outline-offset:2px}
+#sm-whiteboard .wb-stage{position:relative;height:clamp(260px,42vh,480px);min-height:240px;overflow:hidden;border:2px solid var(--line-strong);border-radius:15px;background:#fff}
 #sm-whiteboard canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#sm-whiteboard .wb-hint{padding:7px 12px;background:#fff;color:#686176;font-size:11px;border-top:1px solid #e5e2ec;padding-bottom:max(7px,env(safe-area-inset-bottom))}
-@media(min-width:800px){#sm-whiteboard .wb-tools{flex-wrap:wrap;overflow:visible}}
+#sm-whiteboard .wb-hint{padding:9px 2px 0;color:var(--muted);font-size:.75rem}
+@media(max-width:600px){#sm-whiteboard{margin:18px 0;padding:12px;border-radius:17px}#sm-whiteboard .wb-tools{gap:7px}#sm-whiteboard input[type=range]{width:75px}#sm-whiteboard .wb-stage{height:38vh;min-height:230px}}
 </style>
-<button id="sm-whiteboard-launch" type="button">✎ Whiteboard</button>
-<section id="sm-whiteboard" aria-label="SigmaMath whiteboard" aria-hidden="true">
- <header class="wb-head"><strong>Whiteboard</strong><button id="sm-wb-close" type="button">Close ✕</button></header>
+<button id="sm-whiteboard-launch" type="button" aria-expanded="false" aria-controls="sm-whiteboard">✎ Open whiteboard</button>
+<section id="sm-whiteboard" aria-label="SigmaMath whiteboard" hidden>
+ <header class="wb-head"><div><strong>Working space</strong><p>Your current question stays with your working.</p></div><button id="sm-wb-close" type="button">Close</button></header>
+ <div class="wb-question"><div class="wb-question-label">Current question and revealed guidance</div><div class="wb-question-content" id="sm-wb-question"></div></div>
  <div class="wb-tools" role="toolbar" aria-label="Whiteboard tools">
   <button type="button" data-tool="pen" aria-pressed="true">Pen</button>
   <button type="button" data-tool="pixel" aria-pressed="false">Pixel eraser</button>
   <button type="button" data-tool="stroke" aria-pressed="false">Stroke eraser</button>
-  <span class="wb-size">Thickness <input id="sm-wb-width" type="range" min="1" max="30" value="4"><output id="sm-wb-width-value">4 px</output></span>
+  <span class="wb-size">Pen <input id="sm-wb-width" type="range" min="1" max="30" value="4"><output id="sm-wb-width-value">4 px</output></span>
   <span class="wb-size">Eraser <input id="sm-wb-eraser" type="range" min="6" max="80" value="24"><output id="sm-wb-eraser-value">24 px</output></span>
   <button class="wb-colour" type="button" data-colour="#20202a" style="background:#20202a" aria-label="Black" aria-pressed="true"></button>
   <button class="wb-colour" type="button" data-colour="#e53935" style="background:#e53935" aria-label="Red" aria-pressed="false"></button>
@@ -13847,7 +13856,7 @@ renderView();
   <button id="sm-wb-undo" type="button">Undo</button><button id="sm-wb-clear" type="button">Clear</button>
  </div>
  <div class="wb-stage"><canvas id="sm-wb-canvas" aria-label="Drawing surface"></canvas></div>
- <div class="wb-hint">Draw with Apple Pencil or your finger. Your whiteboard is saved automatically on this device.</div>
+ <div class="wb-hint">Draw with Apple Pencil or your finger. Your working is saved automatically on this device.</div>
 </section>
 <script id="sm-whiteboard-script">
 (function(){
@@ -13868,8 +13877,29 @@ renderView();
  canvas.addEventListener('pointermove',function(e){if(!active)return;e.preventDefault();active.points.push(point(e));if(tool==='pen'){draw();}else{draw();var p=active.points[active.points.length-1];ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,eraser/2,0,Math.PI*2);ctx.strokeStyle='#777';ctx.lineWidth=1;ctx.stroke();ctx.restore();}});
  function finish(){if(!active)return;var path=active.points;if(tool==='pen'){strokes.push(active);}else if(tool==='pixel'){erasePixel(path,eraser/2+width/2);save();}else if(tool==='stroke'){eraseStroke(path,eraser/2);save();}active=null;if(tool==='pen')save();draw();}
  canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);
- document.getElementById('sm-whiteboard-launch').addEventListener('click',function(){panel.classList.add('open');panel.setAttribute('aria-hidden','false');requestAnimationFrame(fit);});
- document.getElementById('sm-wb-close').addEventListener('click',function(){panel.classList.remove('open');panel.setAttribute('aria-hidden','true');});
+ var launcher=document.getElementById('sm-whiteboard-launch');
+ var questionHost=document.getElementById('questionHost');
+ if(questionHost)questionHost.insertAdjacentElement('afterend',panel);
+ function refreshQuestion(){
+  var source=document.querySelector('#questionHost .qcard, #revisitCardHost .qcard, #testQuestionHost .qcard');
+  var target=document.getElementById('sm-wb-question');
+  if(!target)return;
+  if(!source){target.textContent='No active question is available yet.';return;}
+  var copy=source.cloneNode(true);
+  copy.removeAttribute('id');
+  copy.querySelectorAll('[id]').forEach(function(el){el.removeAttribute('id');});
+  copy.querySelectorAll('button,input,select,textarea,[data-act]').forEach(function(el){el.remove();});
+  target.replaceChildren(copy);
+ }
+ var observed=document.getElementById('questionHost');
+ if(observed&&window.MutationObserver){new MutationObserver(refreshQuestion).observe(observed,{childList:true,subtree:true,characterData:true,attributes:true});}
+ launcher.addEventListener('click',function(){
+  refreshQuestion();
+  panel.hidden=false;
+  launcher.setAttribute('aria-expanded','true');
+  requestAnimationFrame(function(){fit();panel.scrollIntoView({behavior:'smooth',block:'start'});});
+ });
+ document.getElementById('sm-wb-close').addEventListener('click',function(){panel.hidden=true;launcher.setAttribute('aria-expanded','false');launcher.focus();});
  document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(b){b.addEventListener('click',function(){tool=b.dataset.tool;document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});});});
  document.querySelectorAll('#sm-whiteboard [data-colour]').forEach(function(b){b.addEventListener('click',function(){colour=b.dataset.colour;document.querySelectorAll('#sm-whiteboard [data-colour]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});tool='pen';document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.tool==='pen'));});});});
  var w=document.getElementById('sm-wb-width'),er=document.getElementById('sm-wb-eraser');
