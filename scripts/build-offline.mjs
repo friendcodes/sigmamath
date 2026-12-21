@@ -150,7 +150,8 @@ const offlineTools = String.raw`
       })
       .catch(function () { setStatus('Could not check for updates. The offline app still works; connect to the internet to check again.'); });
   });
-})();`.replace('__VERSION__', sourceSha);
+})();
+</script>`.replace('__VERSION__', sourceSha);
 
 const whiteboard = fs.readFileSync(path.join(root, 'scripts/ipad-whiteboard.html'), 'utf8');
 html = html.replace('</body>', offlineTools + '\n' + whiteboard + '\n</body>');
