@@ -1388,7 +1388,7 @@ body.report-open { overflow: hidden; }
 }
 
 </style>
-<meta name="sigmamath-offline-version" content="a587f074195156c3d513a34e7f405c980a3843b2">
+<meta name="sigmamath-offline-version" content="fb813df46341b954cce44781dd0f202ee070ed2a">
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to questions</a>
@@ -13738,7 +13738,7 @@ renderView();
 (function () {
   'use strict';
   var STORE_KEY = 'alevel_maths_v1';
-  var VERSION = 'a587f074195156c3d513a34e7f405c980a3843b2';
+  var VERSION = 'fb813df46341b954cce44781dd0f202ee070ed2a';
   var VERSION_URL = 'https://raw.githubusercontent.com/friendcodes/sigmamath/ipad-offline/SigmaMath-Offline.html';
   var DOWNLOAD_URL = 'https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html';
   var status = document.getElementById('sm-offline-status');
@@ -13815,5 +13815,76 @@ renderView();
   });
 })();
 </script>
+<style id="sm-whiteboard-style">
+#sm-whiteboard-launch{position:fixed;z-index:99990;left:12px;bottom:12px;border:0;border-radius:12px;padding:11px 16px;background:#6c4bf4;color:#fff;font:700 14px -apple-system,BlinkMacSystemFont,sans-serif;box-shadow:0 3px 14px #0003}
+#sm-whiteboard{position:fixed;inset:0;z-index:100010;display:none;background:#f7f7fb;color:#201b35;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;touch-action:manipulation}
+#sm-whiteboard.open{display:flex;flex-direction:column}
+#sm-whiteboard .wb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#211944;color:white;padding-top:max(10px,env(safe-area-inset-top))}
+#sm-whiteboard .wb-tools{display:flex;align-items:center;gap:7px;padding:9px 10px;overflow-x:auto;background:#fff;border-bottom:1px solid #ddd;white-space:nowrap}
+#sm-whiteboard button{border:1px solid #d5d1e2;border-radius:9px;background:#fff;color:#241d3b;padding:8px 10px;font:600 13px -apple-system,BlinkMacSystemFont,sans-serif;flex:none}
+#sm-whiteboard button[aria-pressed=true]{background:#ece7ff;border-color:#6c4bf4;color:#4a31c4}
+#sm-whiteboard .wb-head button{background:#ffffff20;border-color:#ffffff55;color:white}
+#sm-whiteboard .wb-colour{width:28px;height:28px;padding:0;border-radius:50%;border:2px solid #aaa}
+#sm-whiteboard .wb-colour[aria-pressed=true]{outline:3px solid #6c4bf4;outline-offset:2px}
+#sm-whiteboard input[type=range]{width:100px;vertical-align:middle;accent-color:#6c4bf4}
+#sm-whiteboard .wb-size{font-size:12px;color:#514a66}
+#sm-whiteboard .wb-stage{position:relative;flex:1;min-height:0;background:#fff;overflow:hidden}
+#sm-whiteboard canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#sm-whiteboard .wb-hint{padding:7px 12px;background:#fff;color:#686176;font-size:11px;border-top:1px solid #e5e2ec;padding-bottom:max(7px,env(safe-area-inset-bottom))}
+@media(min-width:800px){#sm-whiteboard .wb-tools{flex-wrap:wrap;overflow:visible}}
+</style>
+<button id="sm-whiteboard-launch" type="button">✎ Whiteboard</button>
+<section id="sm-whiteboard" aria-label="SigmaMath whiteboard" aria-hidden="true">
+ <header class="wb-head"><strong>Whiteboard</strong><button id="sm-wb-close" type="button">Close ✕</button></header>
+ <div class="wb-tools" role="toolbar" aria-label="Whiteboard tools">
+  <button type="button" data-tool="pen" aria-pressed="true">Pen</button>
+  <button type="button" data-tool="pixel" aria-pressed="false">Pixel eraser</button>
+  <button type="button" data-tool="stroke" aria-pressed="false">Stroke eraser</button>
+  <span class="wb-size">Thickness <input id="sm-wb-width" type="range" min="1" max="30" value="4"><output id="sm-wb-width-value">4 px</output></span>
+  <span class="wb-size">Eraser <input id="sm-wb-eraser" type="range" min="6" max="80" value="24"><output id="sm-wb-eraser-value">24 px</output></span>
+  <button class="wb-colour" type="button" data-colour="#20202a" style="background:#20202a" aria-label="Black" aria-pressed="true"></button>
+  <button class="wb-colour" type="button" data-colour="#e53935" style="background:#e53935" aria-label="Red" aria-pressed="false"></button>
+  <button class="wb-colour" type="button" data-colour="#1976d2" style="background:#1976d2" aria-label="Blue" aria-pressed="false"></button>
+  <button class="wb-colour" type="button" data-colour="#16834a" style="background:#16834a" aria-label="Green" aria-pressed="false"></button>
+  <button class="wb-colour" type="button" data-colour="#8e44ad" style="background:#8e44ad" aria-label="Purple" aria-pressed="false"></button>
+  <button class="wb-colour" type="button" data-colour="#f08a24" style="background:#f08a24" aria-label="Orange" aria-pressed="false"></button>
+  <button id="sm-wb-undo" type="button">Undo</button><button id="sm-wb-clear" type="button">Clear</button>
+ </div>
+ <div class="wb-stage"><canvas id="sm-wb-canvas" aria-label="Drawing surface"></canvas></div>
+ <div class="wb-hint">Draw with Apple Pencil or your finger. Your whiteboard is saved automatically on this device.</div>
+</section>
+<script id="sm-whiteboard-script">
+(function(){
+ 'use strict';
+ var KEY='sigmamath_ipad_whiteboard_v1', panel=document.getElementById('sm-whiteboard'), canvas=document.getElementById('sm-wb-canvas'), ctx=canvas.getContext('2d');
+ var strokes=[],active=null,tool='pen',colour='#20202a',width=4,eraser=24,ratio=1;
+ function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(v))strokes=v;}catch(e){strokes=[];}}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(strokes));}catch(e){}}
+ function fit(){var r=canvas.getBoundingClientRect();ratio=Math.max(1,Math.min(3,window.devicePixelRatio||1));canvas.width=Math.round(r.width*ratio);canvas.height=Math.round(r.height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);draw();}
+ function draw(){var r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,r.width,r.height);strokes.forEach(function(s){paint(s);});if(active)paint(active);}
+ function paint(s){if(!s.points.length)return;ctx.save();ctx.strokeStyle=s.colour;ctx.fillStyle=s.colour;ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=s.width; if(s.points.length===1){ctx.beginPath();ctx.arc(s.points[0].x,s.points[0].y,s.width/2,0,Math.PI*2);ctx.fill();}else{ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);for(var i=1;i<s.points.length;i++){var p=s.points[i];ctx.lineTo(p.x,p.y);}ctx.stroke();}ctx.restore();}
+ function point(e){var r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,p:Math.max(.15,e.pressure||.5)};}
+ function dist(a,b){var dx=a.x-b.x,dy=a.y-b.y;return Math.hypot(dx,dy);}
+ function segDist(p,a,b){var dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;if(!l)return dist(p,a);var t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);}
+ function erasePixel(path,radius){var next=[];strokes.forEach(function(s){var run=[];function flush(){if(run.length)next.push({colour:s.colour,width:s.width,points:run});run=[];}for(var i=0;i<s.points.length;i++){var p=s.points[i],hit=false;for(var j=0;j<path.length;j++){if(j===0?dist(p,path[j])<=radius:segDist(p,path[j-1],path[j])<=radius){hit=true;break;}}if(hit){flush();}else{run.push(p);}}flush();});strokes=next;}
+ function eraseStroke(path,radius){strokes=strokes.filter(function(s){for(var i=0;i<s.points.length;i++){for(var j=0;j<path.length;j++){if(j===0?dist(s.points[i],path[j])<=radius+s.width/2:segDist(s.points[i],path[j-1],path[j])<=radius+s.width/2)return false;}}return true;});}
+ canvas.addEventListener('pointerdown',function(e){if(!panel.classList.contains('open'))return;e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(err){}active={colour:tool==='pen'?colour:'#fff',width:tool==='pen'?width:eraser,points:[point(e)]};});
+ canvas.addEventListener('pointermove',function(e){if(!active)return;e.preventDefault();active.points.push(point(e));if(tool==='pen'){draw();}else{draw();var p=active.points[active.points.length-1];ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,eraser/2,0,Math.PI*2);ctx.strokeStyle='#777';ctx.lineWidth=1;ctx.stroke();ctx.restore();}});
+ function finish(){if(!active)return;var path=active.points;if(tool==='pen'){strokes.push(active);}else if(tool==='pixel'){erasePixel(path,eraser/2+width/2);save();}else if(tool==='stroke'){eraseStroke(path,eraser/2);save();}active=null;if(tool==='pen')save();draw();}
+ canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);
+ document.getElementById('sm-whiteboard-launch').addEventListener('click',function(){panel.classList.add('open');panel.setAttribute('aria-hidden','false');requestAnimationFrame(fit);});
+ document.getElementById('sm-wb-close').addEventListener('click',function(){panel.classList.remove('open');panel.setAttribute('aria-hidden','true');});
+ document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(b){b.addEventListener('click',function(){tool=b.dataset.tool;document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});});});
+ document.querySelectorAll('#sm-whiteboard [data-colour]').forEach(function(b){b.addEventListener('click',function(){colour=b.dataset.colour;document.querySelectorAll('#sm-whiteboard [data-colour]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});tool='pen';document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.tool==='pen'));});});});
+ var w=document.getElementById('sm-wb-width'),er=document.getElementById('sm-wb-eraser');
+ w.addEventListener('input',function(){width=Number(w.value);document.getElementById('sm-wb-width-value').textContent=width+' px';});
+ er.addEventListener('input',function(){eraser=Number(er.value);document.getElementById('sm-wb-eraser-value').textContent=eraser+' px';});
+ document.getElementById('sm-wb-undo').addEventListener('click',function(){strokes.pop();save();draw();});
+ document.getElementById('sm-wb-clear').addEventListener('click',function(){if(window.confirm('Clear the whole whiteboard?')){strokes=[];save();draw();}});
+ window.addEventListener('resize',function(){if(panel.classList.contains('open'))fit();});
+ load();
+})();
+</script>
+
 </body>
 </html>
