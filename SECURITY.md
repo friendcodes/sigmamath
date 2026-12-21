@@ -35,8 +35,8 @@ When reporting a vulnerability, please include:
 
 ### What to expect
 
-- You should receive an acknowledgement within **7 days**.
-- I will investigate the report and may ask for more information.
+- You should receive an acknowledgement within **7 days**, do not use this as a guarantee, times may vary since I am a student myself, and I may have exams.
+- I will investigate the report and may ask for more information as soon as possible.
 - If the vulnerability is confirmed, I will work on a fix and coordinate
   disclosure with you where practical.
 - If the report is declined, I will explain why and, where possible, suggest
