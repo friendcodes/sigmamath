@@ -82,37 +82,6 @@ function expandSqrt(s) {
   }
   return s;
 }
-function readParenGroup(s, i) {
-  if (s[i] !== '(') return null;
-  let depth = 0;
-  for (let j = i; j < s.length; j++) {
-    const c = s[j];
-    if (c === '\\') { j++; continue; }
-    if (c === '(') depth++;
-    else if (c === ')') { depth--; if (depth === 0) return { content: s.slice(i + 1, j), end: j + 1 }; }
-  }
-  return null;
-}
-function expandLogBase(s) {
-  for (let guard = 0; guard < 40; guard++) {
-    const m = /\\log\s*_\s*/.exec(s);
-    if (!m) break;
-    const idx = m.index;
-    let i = idx + m[0].length;
-    const baseG = readArg(s, i);
-    if (!baseG) break;
-    i = baseG.end;
-    while (/\s/.test(s[i] || '')) i++;
-    let arg = null;
-    if (s[i] === '(') arg = readParenGroup(s, i);
-    else if (s[i] === '{') arg = readGroup(s, i);
-    else arg = readArg(s, i);
-    if (!arg) { s = s.slice(0, idx) + ' log ' + s.slice(i); continue; }
-    const rep = '(ln(' + arg.content + ')/ln(' + baseG.content + '))';
-    s = s.slice(0, idx) + rep + s.slice(arg.end);
-  }
-  return s;
-}
 function texToExpr(tex) {
   let s = String(tex === undefined || tex === null ? '' : tex);
   s = s.replace(/\\left|\\right/g, '');
@@ -132,7 +101,6 @@ function texToExpr(tex) {
   s = s.replace(/\\[dt]?frac(?![a-zA-Z])/g, '\\frac');
   s = expandFrac(s);
   s = expandSqrt(s);
-  s = expandLogBase(s);
   s = s.replace(/\\times|\\cdot|\\ast/g, ' * ').replace(/\\div/g, ' / ');
   s = s.replace(/\\le(?:q)?(?![a-zA-Z])/g, ' <= ').replace(/\\ge(?:q)?(?![a-zA-Z])/g, ' >= ');
   s = s.replace(/\\ne(?:q)?(?![a-zA-Z])/g, ' != ');
@@ -650,18 +618,10 @@ function topLevelHasBinary(s) {
   return false;
 }
 function looksLikeLabel(lhs) {
-  let s = cleanSpacing(lhs);
+  const s = cleanSpacing(lhs);
   if (!s || s.length > 48) return false;
-  const inner = unwrapOuter(s);
-  if (inner !== null) s = cleanSpacing(inner);
-  if (!s) return false;
   if (/^[0-9\-+(]/.test(s)) return false;
-  const letters = s.replace(/\\[a-zA-Z]+/g, function (m) {
-    const c = m.slice(1);
-    if (/^(max|min|sup|inf|det|sin|cos|tan|ln|log)$/.test(c)) return c;
-    if (GREEK[c]) return GREEK[c];
-    return '';
-  }).replace(/[^a-zA-Z]/g, '');
+  const letters = s.replace(/\\[a-zA-Z]+/g, function (m) { return /^(max|min|sup|inf|det|sin|cos|tan|ln|log)$/.test(m.slice(1)) ? m.slice(1) : ''; }).replace(/[^a-zA-Z]/g, '');
   if (!letters) return false;
   if (topLevelHasBinary(s)) return false;
   if (splitTopOps(s, REL_OPS).ops.length) return false;
@@ -690,11 +650,11 @@ function isUnitText(t) {
   if (!c) return true;
   if (/\b(is|are|was|were|has|have|reject|accept|do not|local|inside|outside|independent|interpolation|extrapolation|outlier|outliers|each|about|larger|smaller|decrease|increase|change|guarantees|because|only|no|all|both|target|the|it|of|to|than|with|gives|when|where|that|this|from|by|for|a|an|and|or|maximum|minimum|counterexample)\b/.test(c)) return false;
   if (c.length > 24) return false;
-  if (!/^[a-z0-9\s^\-/.°%²³µΩ()]+$/.test(c)) return false;
+  if (!/^[a-z0-9\s^\-/.°%()]+$/.test(c)) return false;
   return true;
 }
 function stripValueText(tex) {
-  const quals = [], units = [];
+  const quals = [];
   let out = '', i = 0;
   const s = String(tex || '');
   while (i < s.length) {
@@ -707,16 +667,11 @@ function stripValueText(tex) {
           const content = g.content.trim();
           const unit = isUnitText(content);
           if (!unit) quals.push(content);
-          else if (content) units.push(content);
           let end = g.end;
           if (unit) {
             const rest = s.slice(end);
             const em = /^\s*\^\s*(?:\{[^{}]*\}|[^\s,;]+)/.exec(rest);
             if (em) end += em[0].length;
-          } else {
-            const rest = s.slice(end);
-            const bm = /^\s*\\(?:mathbf|vec|hat)\s*\{[^{}]*\}/.exec(rest);
-            if (bm) end += bm[0].length;
           }
           out += ' '; i = end; continue;
         }
@@ -724,7 +679,7 @@ function stripValueText(tex) {
     }
     out += s[i]; i++;
   }
-  return { clean: cleanSpacing(out).replace(/[£€]/g, ''), quals: quals, units: units };
+  return { clean: cleanSpacing(out).replace(/[£€]/g, ''), quals: quals };
 }
 function unwrapOuter(s) {
   let t = s.trim();
@@ -748,24 +703,11 @@ function parseExprValue(seg, approx) {
   if (!t) return null;
   const ast = parseExprText(t);
   if (!ast) return null;
-  const v = { kind: 'expr', tex: t, ast: ast, approx: !!approx, decimals: decimalsOf(t) };
-  if (/\^\s*\{?\s*\\circ\s*\}?|°/.test(t)) v.units = ['°'];
-  return v;
+  return { kind: 'expr', tex: t, ast: ast, approx: !!approx, decimals: decimalsOf(t) };
 }
 function parseExpectedValue(tex, forceApprox) {
   let t = cleanSpacing(String(tex || '').replace(/\\left|\\right/g, '').replace(/\\[,;! ]/g, ' '));
   if (!t) return null;
-  const pm = splitTopOps(t, ['\\pm']);
-  if (pm.ops.length === 1) {
-    const l = cleanSpacing(pm.segs[0]), r = cleanSpacing(pm.segs[1]);
-    if (r) {
-      const plusTex = l ? '(' + l + ') + (' + r + ')' : r;
-      const minusTex = l ? '(' + l + ') - (' + r + ')' : '(-(' + r + '))';
-      const a = parseExprValue(plusTex, forceApprox), b = parseExprValue(minusTex, forceApprox);
-      if (a && b) return { kind: 'alt', alternatives: [a, b], both: true };
-    }
-    return null;
-  }
   let approx = !!forceApprox;
   const leadA = /^\\(?:approx|simeq)(?![a-zA-Z])/.exec(t);
   if (leadA) { approx = true; t = cleanSpacing(t.slice(leadA[0].length)); }
@@ -784,9 +726,8 @@ function parseExpectedValue(tex, forceApprox) {
     if (parts.length > 1) {
       const items = [];
       for (const pt of parts) {
-        let v = parseExprValue(pt.text, approx);
-        if (!v) v = parseExpectedValue(pt.text, approx);
-        if (!v || v.kind === 'tuple') return null;
+        const v = parseExprValue(pt.text, approx);
+        if (!v) return null;
         items.push(v);
       }
       return { kind: 'tuple', items: items, tex: t };
@@ -835,18 +776,7 @@ function parseClause(raw, sep) {
         if (!sv.clean) continue;
         let v = parseExpectedValue(sv.clean, isApprox && idx === 1);
         if (!v) { if (idx === 1) return { items: [], quals: quals }; continue; }
-        if (v.kind === 'relation' && relVars(v).size === 0) { quals.push(cleanSpacing(eq.segs[idx])); continue; }
-        if (sv.units && sv.units.length) v.units = (v.units || []).concat(sv.units);
         if (idx > 1) {
-          const opPrev = eq.ops[idx - 1] || '';
-          if (opPrev.indexOf('approx') >= 0 || opPrev.indexOf('simeq') >= 0) {
-            const prev = items[items.length - 1];
-            if (prev && prev.value && v && v.kind === 'expr') {
-              if (prev.value.kind === 'alt' && !prev.value.both) prev.value.alternatives.push(v);
-              else prev.value = { kind: 'alt', alternatives: [prev.value, v], both: false };
-              continue;
-            }
-          }
           const vars = collectVars(v.ast || (v.lhs && v.lhs.ast));
           if (v.kind !== 'expr' || vars.size > 0) continue;
         }
@@ -859,21 +789,14 @@ function parseClause(raw, sep) {
     Array.prototype.push.apply(quals, sv.quals);
     const v = parseExpectedValue(sv.clean, false);
     if (!v) return { items: [], quals: quals };
-    if (sv.units && sv.units.length) v.units = (v.units || []).concat(sv.units);
     return { items: [{ label: part ? partLabel() : null, value: v, raw: t, sep: sep }], quals: quals };
-  }
-  function statementQual(v, cleaned) {
-    return v && v.kind === 'relation' && relVars(v).size === 0 ? cleanSpacing(cleaned) : null;
   }
   // no equals: part marker or leading text label without equals
   if (part) {
     const sv = stripValueText(t);
     Array.prototype.push.apply(quals, sv.quals);
     const v = parseExpectedValue(sv.clean, false);
-    const st = statementQual(v, t);
-    if (st) return { items: [], quals: quals.concat([st]) };
     if (!v) return { items: [], quals: quals };
-    if (sv.units && sv.units.length) v.units = (v.units || []).concat(sv.units);
     return { items: [{ label: partLabel(), value: v, raw: t, sep: sep }], quals: quals };
   }
   const leadTxt = /^\\text\s*\{([^{}]*)\}\s*(.+)$/.exec(t);
@@ -883,11 +806,8 @@ function parseClause(raw, sep) {
       const sv = stripValueText(rest);
       Array.prototype.push.apply(quals, sv.quals);
       const v = parseExpectedValue(sv.clean, false);
-      const st = statementQual(v, rest);
-      if (st) return { items: [], quals: quals.concat([st]) };
       if (v) {
-        if (sv.units && sv.units.length) v.units = (v.units || []).concat(sv.units);
-        return { items: [{ label: { key: normLabelKey(content), text: content, tex: null, kind: 'text', raw: content }, value: v, raw: rest, sep: sep }], quals: quals };
+        return { items: [{ label: { key: normLabelKey(content), text: content, tex: null, kind: 'text', raw: t }, value: v, raw: rest, sep: sep }], quals: quals };
       }
     }
   }
@@ -897,7 +817,6 @@ function parseClause(raw, sep) {
     Array.prototype.push.apply(quals, sv.quals);
     const v = parseExpectedValue(sv.clean, false);
     if (v) {
-      if (sv.units && sv.units.length) v.units = (v.units || []).concat(sv.units);
       return { items: [{ label: { key: normLabelKey(col.segs[0]), text: null, tex: col.segs[0].trim(), kind: 'math', raw: col.segs[0] }, value: v, raw: col.segs[1], sep: sep }], quals: quals };
     }
   }
@@ -905,21 +824,14 @@ function parseClause(raw, sep) {
   Array.prototype.push.apply(quals, sv.quals);
   if (!sv.clean) return { items: [], quals: quals };
   const v = parseExpectedValue(sv.clean, false);
-  const st = statementQual(v, t);
-  if (st) return { items: [], quals: quals.concat([st]) };
   if (!v) return { items: [], quals: quals };
-  if (sv.units && sv.units.length) v.units = (v.units || []).concat(sv.units);
   return { items: [{ label: null, value: v, raw: t, sep: sep }], quals: quals };
 }
 
 // ---- turning a question answer into fields ------------------------------
 function isBlockedQuestion(q) {
   const p = String(q && q.prompt || '');
-  if (/\b(explain|describe|sketch|comment|interpret|interpretation|give a reason|give one reason|give one advantage|justify|discuss|write down one assumption|state one assumption|state what|why|how do you know|name this)\b/i.test(p)) return true;
-  if (/\b(prove|show that)\b/i.test(p)) {
-    // "show that ... then find/give/state ..." still has a checkable final answer
-    return !/\b(find|give|state|factorise|factorize|solve|calculate|work out|write down)\b/i.test(p);
-  }
+  if (/\b(prove|show that|explain|describe|sketch|comment|interpret|give a reason|justify|discuss|write down one assumption|state one assumption|why|how do you know)\b/i.test(p)) return true;
   return false;
 }
 function promptPrecision(prompt) {
@@ -936,35 +848,24 @@ function valueSample(v) {
   if (v.kind === 'relation') return v.tex;
   if (v.kind === 'tuple') return '(' + v.items.map(function (it) { return it.tex; }).join(', ') + ')';
   if (v.kind === 'equation') return v.lhs.tex + ' = ' + v.rhs.tex;
-  if (v.kind === 'alt') return v.both ? v.alternatives.map(valueSample).join(' or ') : valueSample(v.alternatives[0]);
+  if (v.kind === 'alt') return valueSample(v.alternatives[0]);
   return '';
 }
 function placeholderFor(f) {
-  if (f.mode === 'set' && f.values.length > 1) return 'Give all answers, separated by a comma or "or"';
+  if (f.mode === 'set' && f.values.length > 1) return 'Give all answers, separated by commas or "or"';
   if (f.mode === 'ordered') return 'Give every value in order, separated by commas';
   const v = f.values[0];
   if (v.kind === 'relation') return 'Like -2 < x < 0';
-  if (v.kind === 'tuple') return 'Like ' + valueSample(v);
+  if (v.kind === 'tuple') return 'Like (3, -2)';
   if (v.kind === 'equation') return 'Like y = 2x + 1';
   if (v.kind === 'alt') return 'Exact form or decimal';
   return 'Type 3/4, sqrt(5) or 2x + 1';
 }
 function makeField(label, items, mode, idx) {
-  let values = [];
-  items.forEach(function (it) {
-    if (it.value.kind === 'alt' && it.value.both) values = values.concat(it.value.alternatives);
-    else values.push(it.value);
-  });
-  if (mode === 'single' && values.length > 1) mode = 'set';
+  const values = items.map(function (it) { return it.value; });
   let lab = label ? { kind: label.kind, text: label.text, tex: label.tex, raw: label.raw } : null;
   if (!lab && mode === 'single' && values[0] && values[0].kind === 'tuple') {
-    const items = values[0].items;
-    if (items.every(function (it) { return it.kind === 'expr'; })) {
-      lab = { kind: 'coord', text: '(x, y)', tex: null, raw: '' };
-    } else if (items.every(function (it) { return it.kind === 'equation' && it.lhs.ast && it.lhs.ast.t === 'var'; })) {
-      // tuple of equations such as (r = 4, theta = 1)
-      lab = { kind: 'math', tex: '(' + items.map(function (it) { return it.lhs.tex; }).join(', ') + ')', text: null, raw: '' };
-    }
+    lab = { kind: 'coord', text: '(x, y)', tex: null, raw: '' };
   }
   const f = { key: 'f' + idx, label: lab, mode: mode, values: values };
   f.placeholder = placeholderFor(f);
@@ -1060,7 +961,7 @@ function analyze(q) {
   let spec = { checkable: false, fields: [], unchecked: [], precision: null };
   if (q && !isBlockedQuestion(q)) {
     let raw = String(getRawAnswer(q) || '').trim();
-    const blockedRaw = /\\\\|\\begin\{pmatrix\}|\\sum|\\mid|\\Rightarrow|\\longrightarrow/.test(raw);
+    const blockedRaw = /\\\\|\\begin\{pmatrix\}|\\sum|\\mid|\\pm|\\Rightarrow|\\longrightarrow/.test(raw);
     if (raw && !blockedRaw) {
       spec = analyzeRaw(raw, q.prompt);
       if (!spec.checkable && Array.isArray(q.altAnswers)) {
@@ -1116,6 +1017,9 @@ function numCompare(E, U, expVal, precision) {
     } else if (precision.type === 'dp') {
       rtol = 0.5 * Math.pow(10, -precision.n);
     }
+  }
+  if (expVal && expVal.decimals !== null && expVal.decimals !== undefined) {
+    rtol = Math.max(rtol, 0.5 * Math.pow(10, -expVal.decimals) + 1e-9);
   }
   if (rtol > 0 && diff <= rtol + 1e-9 * scale) return { level: 'right' };
   const closeTol = Math.max(0.05, 0.02 * Math.max(Math.abs(E), Math.abs(U))) + 1e-9;
@@ -1190,14 +1094,13 @@ function compareEquation(expEq, usrEq, precision) {
   if (maxErr <= 0.02) return { level: 'close', reason: 'value' };
   return { level: 'wrong' };
 }
-function compareTuple(expVal, usrVal, precision, ctx) {
+function compareTuple(expVal, usrVal) {
   if (!usrVal || usrVal.kind !== 'tuple') return { level: 'wrong' };
   if (expVal.items.length !== usrVal.items.length) return { level: 'wrong' };
   let worst = 'right';
   for (let i = 0; i < expVal.items.length; i++) {
-    if (expVal.items[i].kind !== usrVal.items[i].kind) return { level: 'wrong' };
-    const c = compareOne(expVal.items[i], usrVal.items[i], precision, ctx);
-    if (c.level === 'wrong' || c.level === 'incomplete') return { level: 'wrong' };
+    const c = compareExprNodes(expVal.items[i].ast, usrVal.items[i].ast, expVal.items[i], null);
+    if (c.level === 'wrong') return { level: 'wrong' };
     if (c.level === 'close') worst = 'close';
   }
   return worst === 'close' ? { level: 'close', reason: 'value' } : { level: 'right' };
@@ -1313,7 +1216,7 @@ function compareOne(expVal, usrVal, precision, ctx) {
     return { level: 'wrong' };
   }
   if (expVal.kind === 'relation') return compareRelation(expVal, usrVal);
-  if (expVal.kind === 'tuple') return compareTuple(expVal, usrVal, precision, ctx);
+  if (expVal.kind === 'tuple') return compareTuple(expVal, usrVal);
   return { level: 'wrong' };
 }
 
@@ -1321,7 +1224,6 @@ function compareOne(expVal, usrVal, precision, ctx) {
 function userMathString(raw) {
   let s = String(raw || '');
   s = s.replace(/\\text\s*\{\s*(or|and)\s*\}/gi, ' $1 ');
-  s = s.replace(/\$/g, ' ');
   return texToExpr(s);
 }
 function parseRelationChainString(t) {
@@ -1366,13 +1268,9 @@ function parseUserValue(raw) {
     if (parts.length > 1) {
       const items = [];
       for (const pt of parts) {
-        let v = parseUserValue(pt.text);
-        if (!v || v.kind === 'tuple' || v.kind === 'relation' || v.kind === 'alt') {
-          const ast = parseExprText(pt.text);
-          if (!ast) return null;
-          v = { kind: 'expr', ast: ast, tex: pt.text, approx: false, decimals: null };
-        }
-        items.push(v);
+        const ast = parseExprText(pt.text);
+        if (!ast) return null;
+        items.push({ kind: 'expr', ast: ast, tex: pt.text, approx: false, decimals: null });
       }
       return { kind: 'tuple', items: items, tex: clean };
     }
@@ -1402,20 +1300,9 @@ function stripLeadingLabel(text, label) {
 }
 
 // ---- grading ------------------------------------------------------------
-function valueVars(v, set) {
-  set = set || new Set();
-  if (!v) return set;
-  if (v.kind === 'expr') collectVars(v.ast, set);
-  else if (v.kind === 'equation') { collectVars(v.lhs.ast, set); collectVars(v.rhs.ast, set); }
-  else if (v.kind === 'relation') { relVars(v).forEach(function (x) { set.add(x); }); }
-  else if (v.kind === 'tuple') v.items.forEach(function (it) { valueVars(it, set); });
-  else if (v.kind === 'alt') v.alternatives.forEach(function (it) { valueVars(it, set); });
-  return set;
-}
 function gradeRequirement(field, raw, spec) {
-  let rawT = String(raw === undefined || raw === null ? '' : raw).trim();
+  const rawT = String(raw === undefined || raw === null ? '' : raw).trim();
   if (!rawT) return { status: 'empty' };
-  rawT = rawT.replace(/(\d),(?=\d{3}(?:\D|$))/g, '$1');
   const expVals = field.values, mode = field.mode, precision = spec.precision;
   if (mode === 'single' && expVals.length === 1 && expVals[0].kind === 'relation') {
     const t = cleanSpacing(stripLeadingLabel(rawT, field.label));
@@ -1425,59 +1312,12 @@ function gradeRequirement(field, raw, spec) {
     const cmp = compareOne(expVals[0], uv, precision, { label: field.label });
     return { status: cmp.level === 'right' || cmp.level === 'close' || cmp.level === 'incomplete' ? cmp.level : 'wrong', reason: cmp.reason };
   }
-  const expVars = new Set();
-  const expUnitWords = [];
-  let expDegrees = false;
-  expVals.forEach(function (v) {
-    valueVars(v, expVars);
-    (v.units || []).forEach(function (u) {
-      const t = String(u).toLowerCase();
-      if (t.indexOf('°') >= 0) expDegrees = true;
-      t.split(/[^a-z0-9]+/).forEach(function (w) { if (w) expUnitWords.push(w); });
-    });
-  });
-  const expHasUnits = expVals.some(function (v) { return v.units && v.units.length > 0; });
-  const allowUnitStrip = expHasUnits && expVars.size === 0;
-  function looksLikeTypedUnit(rest, before) {
-    const r = rest.toLowerCase();
-    if (expDegrees && /^(?:°|deg(?:ree)?s?\b)/.test(r)) return true;
-    for (const w of expUnitWords) {
-      if (r.indexOf(w) !== 0) continue;
-      const nx = r[w.length] || '';
-      if (!/[a-z]/.test(nx) || w.length === 1) return true;
-    }
-    return false;
-  }
-  function hasExtraVars(uv) {
-    if (!uv) return true;
-    const uvVars = valueVars(uv);
-    return uvVars.size > 0 && Array.from(uvVars).some(function (x) { return !expVars.has(x); });
-  }
-  function readUser(t) {
-    let uv = parseUserValue(t);
-    if (allowUnitStrip && hasExtraVars(uv)) {
-      // drop a typed unit at the latest point where the part before it still parses cleanly
-      for (let i = t.length - 1; i >= 1; i--) {
-        const c = t[i];
-        if (!/[a-zA-Z°µΩ]/.test(c)) continue;
-        const before = t.slice(0, i).trim();
-        const rest = t.slice(i).trim();
-        if (!before || !rest) continue;
-        if (/[=<>]/.test(rest)) continue;
-        if (!/^[a-zA-Z°µΩ][a-zA-Z0-9°µΩ% \t\/\^\*·\.\-\{\}\(\)]*$/.test(rest)) continue;
-        if (!looksLikeTypedUnit(rest, before)) continue;
-        const uv2 = parseUserValue(before);
-        if (uv2 && !hasExtraVars(uv2)) { uv = uv2; break; }
-      }
-    }
-    return uv;
-  }
   const pieces = splitTop(rawT, { comma: true, semi: true, words: true });
   const usr = [];
   for (const p of pieces) {
     const t = cleanSpacing(stripLeadingLabel(p.text, field.label));
     if (!t) continue;
-    const uv = readUser(t);
+    const uv = parseUserValue(t);
     if (!uv) usr.push({ unparsed: true, raw: p.text });
     else usr.push(uv);
   }
@@ -1552,9 +1392,14 @@ function grade(q, values) {
   if (!any) return { status: 'empty', message: 'Type something first, then press Check.' };
   const results = spec.fields.map(function (f) { return gradeRequirement(f, vals[f.key], spec); });
   const statuses = results.map(function (r) { return r.status; });
+  const details = results.map(function (r, i) {
+    const f = spec.fields[i];
+    return { label: labelName(f), field: f.key, status: r.status, reason: r.reason || '', missing: !!r.missing };
+  });
+  function out(obj) { obj.details = details; return obj; }
   if (statuses.every(function (s) { return s === 'right'; })) {
-    if (spec.unchecked.length) return { status: 'partial', message: 'Your checked parts match. This answer also has a written part, so reveal it to compare.' };
-    return { status: 'right', message: 'Correct! That matches the answer. Reveal to see the full working.' };
+    if (spec.unchecked.length) return out({ status: 'partial', message: 'Your checked parts match. This answer also has a written part, so reveal it to compare.' });
+    return out({ status: 'right', message: 'Correct! That matches the answer. Reveal to see the full working.' });
   }
   const missing = [], incomplete = [], close = [], partial = [], wrong = [];
   results.forEach(function (r, i) {
@@ -1565,22 +1410,22 @@ function grade(q, values) {
     else if (r.status === 'partial') partial.push(labelName(f));
     else if (r.status === 'wrong') wrong.push(labelName(f));
   });
-  if (wrong.length) return { status: 'wrong', message: 'Not quite. Check your working and try again, or reveal the answer.' };
-  if (partial.length) return { status: 'partial', message: 'Partly right. Some parts match, but something is still wrong. Check your working and try again.' };
+  if (wrong.length) return out({ status: 'wrong', message: 'Not quite. Check your working and try again, or reveal the answer.' });
+  if (partial.length) return out({ status: 'partial', message: 'Partly right. Some parts match, but something is still wrong. Check your working and try again.' });
   if (close.length) {
-    if (missing.length || incomplete.length) return { status: 'incomplete', message: 'Almost there. Some values are close, but parts of the answer are still missing.' };
+    if (missing.length || incomplete.length) return out({ status: 'incomplete', message: 'Almost there. Some values are close, but parts of the answer are still missing.' });
     const sign = close.some(function (r) { return r.reason === 'sign'; });
-    if (close.some(function (r) { return r.missing; })) return { status: 'close', message: 'Close! Check your rounding and give all the values, separated by commas or "or".' };
-    if (sign) return { status: 'close', message: 'Close! The size is right, but check the sign.' };
-    return { status: 'close', message: 'Close! Check your rounding or arithmetic, then try again.' };
+    if (close.some(function (r) { return r.missing; })) return out({ status: 'close', message: 'Close! Check your rounding and give all the values, separated by commas or "or".' });
+    if (sign) return out({ status: 'close', message: 'Close! The size is right, but check the sign.' });
+    return out({ status: 'close', message: 'Close! Check your rounding or arithmetic, then try again.' });
   }
   if (incomplete.length || missing.length) {
     const labels = incomplete.concat(missing);
     let msg = 'Incomplete. You have part of the answer, but some values or parts are missing.';
     if (labels.length === 1 && labels[0] && labels[0] !== 'answer') msg = 'Incomplete. You still need to give ' + labels[0] + '.';
-    return { status: 'incomplete', message: msg };
+    return out({ status: 'incomplete', message: msg });
   }
-  return { status: 'wrong', message: 'Not quite. Check your working and try again, or reveal the answer.' };
+  return out({ status: 'wrong', message: 'Not quite. Check your working and try again, or reveal the answer.' });
 }
 
 // ---- live preview: typed text to latex ----------------------------------

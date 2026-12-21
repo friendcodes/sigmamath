@@ -15,7 +15,7 @@ There are no separately maintained release branches at this time.
 ## Reporting a Vulnerability
 
 Please do **not** report security vulnerabilities through public GitHub issues,
-discussions, or pull requests.
+discussions, pull requests or the in-site question report form. The in-site form is for problems with questions and website content, not security issues.
 
 The preferred way to report a vulnerability is through
 [GitHub's private vulnerability reporting](https://github.com/friendcodes/sigmamath/security/advisories/new),

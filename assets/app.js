@@ -47,8 +47,8 @@ function svgIcon(name) {
     calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.8" width="14" height="18.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="8" y="6" width="8" height="3.4" rx="1" fill="currentColor"/><circle cx="9" cy="13" r="1.1" fill="currentColor"/><circle cx="12" cy="13" r="1.1" fill="currentColor"/><circle cx="15" cy="13" r="1.1" fill="currentColor"/><circle cx="9" cy="16.8" r="1.1" fill="currentColor"/><circle cx="12" cy="16.8" r="1.1" fill="currentColor"/><circle cx="15" cy="16.8" r="1.1" fill="currentColor"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    puzzle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5h5v3.2a1.8 1.8 0 1 0 3.6 0h1.4v5h-3.2a1.8 1.8 0 1 0 0 3.6V20h-5v-3.2a1.8 1.8 0 1 1-3.6 0H4.5v-5h3.2a1.8 1.8 0 1 0 0-3.6H4.5v-5h5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    puzzle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5h5v3.2a1.8 1.8 0 1 0 3.6 0h1.4v5h-3.2a1.8 1.8 0 1 0 0 3.6V20h-5v-3.2a1.8 1.8 0 1 1-3.6 0H4.5v-5h3.2a1.8 1.8 0 1 0 0-3.6H4.5v-5h5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   };
   return icons[name] || '';
 }
@@ -190,6 +190,7 @@ const state = {
     best: Math.max(0, Number(saved.stats && saved.stats.best) || 0),
   },
   mastery: (saved.mastery && typeof saved.mastery === 'object') ? saved.mastery : {},
+  adaptiveMap: (saved.adaptiveMap && typeof saved.adaptiveMap === 'object') ? saved.adaptiveMap : {},
   theme: saved.theme === 'dark' ? 'dark' : saved.theme === 'light' ? 'light' : (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'),
   filters: {
     diff: savedDiff.length ? Array.from(new Set(savedDiff)).sort() : [1, 2, 3],
@@ -200,7 +201,7 @@ const state = {
   customTopics: (Array.isArray(saved.customTopics) ? saved.customTopics : []).filter(id => TOPIC_BY_ID[id]),
   customEditing: true,
   customPick: null,
-  adaptiveStep: 0,
+  adaptiveLevel: 1,
   sessionStreak: 0,
   current: null,
   test: null,
@@ -217,7 +218,7 @@ function save() {
   try {
     localStorage.setItem(STORE, JSON.stringify({
       view: state.view, revisit: state.revisit, stats: state.stats, theme: state.theme,
-      mastery: state.mastery, filters: state.filters, customTopics: state.customTopics,
+      mastery: state.mastery, adaptiveMap: state.adaptiveMap, filters: state.filters, customTopics: state.customTopics,
       sidebarOpen: state.sidebarOpen, sidebarWidth: state.sidebarWidth,
     }));
   } catch (e) { /* storage can be blocked by the browser */ }
@@ -241,12 +242,16 @@ TOPICS.forEach(t => {
 
 // topic pools and question generation
 function sortedAllowedDiffs() { return [1, 2, 3].filter(d => state.filters.diff.includes(d)); }
+function nearestAllowed(level, allowed) {
+  let best = allowed[0], gap = 9;
+  allowed.forEach(d => { const g = Math.abs(d - level); if (g < gap) { gap = g; best = d; } });
+  return best;
+}
 function targetDifficulty() {
   const allowed = sortedAllowedDiffs();
   if (!allowed.length) return null;
   if (!state.filters.adaptive) return null;
-  const step = Math.max(0, Math.min(allowed.length - 1, state.adaptiveStep));
-  return allowed[step];
+  return allowed.includes(state.adaptiveLevel) ? state.adaptiveLevel : nearestAllowed(state.adaptiveLevel, allowed);
 }
 function poolFor(view) {
   let ids;
@@ -263,6 +268,12 @@ function signature(q) {
   return [q.prompt, q.tex, q.answerTex].join('|');
 }
 function randomSeed() { return ((Math.random() * 0xFFFFFFFF) >>> 0) || 1; }
+function newCurrentState(q, extra) {
+  return Object.assign({
+    q: q, revealed: false, hintLevel: 0, marked: null, route: 0, stage: 0, adaptiveMove: '',
+    exampleOpen: false, example: null, fromRevisit: false, typed: '', marks: estimateMarks(q),
+  }, extra || {});
+}
 function generateFromPool(pool, avoidSig) {
   if (!pool.length) return null;
   const allowed = sortedAllowedDiffs();
@@ -310,6 +321,30 @@ const LOAD_TIPS = [
   'Why did the negative number feel left out? It was told it was not real.',
   'A statistician is someone who is good with numbers but lacks the personality to be an accountant.',
 ];
+// adaptive progression: start from past accuracy, then step up or down with each answer
+function poolAccuracy(view) {
+  let r = 0, w = 0;
+  poolFor(view).forEach(id => { const m = state.mastery[id]; if (m) { r += Number(m.r) || 0; w += Number(m.w) || 0; } });
+  return { r: r, w: w, n: r + w, acc: (r + w) ? r / (r + w) : 0 };
+}
+function recommendedLevel(view) {
+  if (view === 'revisit' || view === 'test' || view === 'progress' || view === 'home' || view === 'problem') return 1;
+  const m = poolAccuracy(view);
+  if (m.n >= 8 && m.acc >= 0.85) return 3;
+  if (m.n >= 4 && m.acc >= 0.7) return 2;
+  return 1;
+}
+function loadAdaptiveForView(view) {
+  const rec = state.adaptiveMap[view];
+  const savedLevel = rec && [1, 2, 3].includes(Number(rec.level)) ? Number(rec.level) : null;
+  state.adaptiveLevel = savedLevel || recommendedLevel(view);
+  state.sessionStreak = savedLevel ? Math.max(0, Math.min(1, Number(rec.streak) || 0)) : 0;
+}
+function saveAdaptiveForView() {
+  const view = state.view;
+  if (!view || view === 'test' || view === 'revisit' || view === 'progress' || view === 'home' || view === 'problem') return;
+  state.adaptiveMap[view] = { level: state.adaptiveLevel, streak: state.sessionStreak };
+}
 function loadingHtml(label) {
   const tip = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
   return '<div class="loading-card" role="status" aria-live="polite"><div class="loading-sigma" aria-hidden="true">∑</div><div class="loading-copy"><strong>' + esc(label || 'Making your next question...') + '</strong><span class="loading-tip">Maths tip while you wait: ' + esc(tip) + '</span></div><div class="loading-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>';
@@ -325,7 +360,7 @@ function nextQuestion(scroll) {
   setTimeout(() => {
     if (token !== loadToken) return;
     const q = generateFromPool(poolFor(state.view), prev);
-    state.current = q ? { q, revealed: false, hinted: false, marked: null, route: 0, fromRevisit: false, typed: '', marks: estimateMarks(q) } : null;
+    state.current = q ? newCurrentState(q) : null;
     renderQuestion();
     if (scroll) scrollToCard();
   }, 320);
@@ -337,6 +372,14 @@ function scrollToCard() {
   window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
 }
 function scrollTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+let announceTimer = 0;
+function announce(message) {
+  const el = $('#srAnnounce');
+  if (!el || !message) return;
+  el.textContent = '';
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { el.textContent = message; }, 40);
+}
 
 // page shell rendering
 function viewInfo() {
@@ -506,11 +549,18 @@ function renderControls() {
   host.hidden = false;
   const allowed = sortedAllowedDiffs();
   const target = targetDifficulty();
-  const adaptive = state.filters.adaptive && allowed.length > 1;
   let stepInfo = '';
-  if (state.filters.adaptive && target) {
+  if (state.filters.adaptive && allowed.length === 1) {
+    stepInfo = '<div class="step-info"><span class="step-meter">Level ' + DIFF_NAME[allowed[0]] + ' <b>only level ticked</b></span><span class="step-clue">Tick another difficulty above so Step up can move you between levels.</span></div>';
+  } else if (state.filters.adaptive && target) {
     const idx = Math.max(0, allowed.indexOf(target));
-    stepInfo = '<div class="step-info"><span class="step-meter">Level ' + DIFF_NAME[target] + ' <b>' + (idx + 1) + ' of ' + allowed.length + '</b></span><span class="step-clue">Steps up after two right answers in a row, and down after a wrong one.</span></div>';
+    const nextLvl = idx < allowed.length - 1 ? allowed[idx + 1] : null;
+    const dots = '<span class="level-track" aria-hidden="true">' + allowed.map((d, i) => '<i class="' + (i < idx ? 'done' : i === idx ? 'now' : '') + '"></i>').join('') + '</span>';
+    let clue;
+    if (!nextLvl) clue = 'You are at your highest selected level. A wrong answer steps back down for practice.';
+    else if (state.sessionStreak >= 1) clue = 'One more right answer in a row moves you up to ' + DIFF_NAME[nextLvl] + '.';
+    else clue = 'Two right answers in a row moves you up to ' + DIFF_NAME[nextLvl] + '. A wrong answer steps down.';
+    stepInfo = '<div class="step-info"><span class="step-meter">' + dots + 'Level ' + DIFF_NAME[target] + ' <b>' + (idx + 1) + ' of ' + allowed.length + '</b></span><span class="step-clue">' + clue + '</span></div>';
   }
   host.innerHTML =
     '<div class="controls-row">' +
@@ -518,7 +568,7 @@ function renderControls() {
       '<div class="control-group"><span class="control-label">Year</span><div class="chip-row">' + [1, 2].map(yearChip).join('') + '</div></div>' +
       '<div class="control-group"><span class="control-label">Pace</span><div class="chip-row"><button type="button" class="chip adaptive-chip' + (state.filters.adaptive ? ' on' : '') + '" data-act="adaptive" aria-pressed="' + !!state.filters.adaptive + '">' + (state.filters.adaptive ? 'Step up on' : 'Step up off') + '</button></div></div>' +
       '<div class="control-group sort-group"><label class="control-label" for="sortSelect">Sort topics</label><select id="sortSelect" class="sort-select">' + SORT_OPTIONS.map(o => '<option value="' + o[0] + '"' + (state.filters.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
-    '</div>' + (adaptive ? stepInfo : (state.filters.adaptive ? '' : '<p class="controls-note">Step up is off, so questions use every difficulty you have ticked.</p>'));
+    '</div>' + (stepInfo || (state.filters.adaptive ? '' : '<p class="controls-note">Step up is off, so questions use every difficulty you have ticked.</p>'));
 }
 function toggleDiff(d) {
   d = Number(d);
@@ -526,8 +576,10 @@ function toggleDiff(d) {
   const idx = cur.indexOf(d);
   if (idx >= 0) { if (cur.length === 1) return; cur.splice(idx, 1); } else cur.push(d);
   state.filters.diff = cur.sort();
-  state.adaptiveStep = Math.min(state.adaptiveStep, state.filters.diff.length - 1);
+  const allowed = sortedAllowedDiffs();
+  if (!allowed.includes(state.adaptiveLevel)) state.adaptiveLevel = nearestAllowed(state.adaptiveLevel, allowed);
   state.sessionStreak = 0;
+  saveAdaptiveForView();
   save(); afterFilterChange();
 }
 function toggleYear(y) {
@@ -588,6 +640,7 @@ function selectView(view) {
   }
   loadToken++; probToken++;
   state.view = view; state.current = null;
+  loadAdaptiveForView(view);
   if (view === 'problem') state.problem = null;
   save(); closeOverlay();
   renderView(); scrollTop();
@@ -624,43 +677,130 @@ function renderLegacyTemplate(t) {
   }
   return h + '</div>';
 }
-function legacySolutionHtml(c) {
-  const q = c.q, sol = q.sol;
-  let ri = Number(c.route) || 0; if (!sol[ri]) ri = 0;
-  const r = sol[ri];
-  let h = '<section class="answer-panel" aria-label="Answer"><div class="ans-label">Answer</div><div class="answer">' + K('\\frac{dy}{dx} = ' + r.finTex, true) + '</div></section>';
-  const badge = r.template ? 'Highlighted method' : r.inverse ? 'Full reasoning' : 'Step by step';
-  h += '<section class="solution"><div class="sol-head"><h2>Worked solution</h2><span class="sol-badge">' + badge + '</span></div>';
-  if (sol.length > 1) {
-    h += '<div class="routes" role="tablist" aria-label="Method">' + sol.map((rt, j) =>
-      '<button type="button" role="tab" data-route="' + j + '" aria-selected="' + (j === ri) + '">' + esc(ROUTE_NAME[rt.route] || rt.route) + '</button>').join('') + '</div>';
-  }
-  if (r.inverse) {
-    const inv = r.inverse;
-    h += '<div class="part"><span class="pnum">1</span><div class="pbody">' + (inv.setup || []).map(t => '<div class="mline">' + K(t, true) + '</div>').join('') + '</div></div>';
-    h += '<div class="part"><span class="pnum">2</span><div class="pbody"><div class="mline inv">' + K(inv.aligned, true) + '</div><div class="rnote">' + (inv.noteLines || []).map(l => '<div>' + K(l, false) + '</div>').join('') + '</div></div></div>';
-  } else if (r.implicit) {
-    h += '<div class="legacy-note">Differentiate both sides with respect to x, then collect the terms with dy/dx on one side.</div><div class="mline imp">' + K(r.implicit.aligned, true) + '</div>';
-  } else if (r.template) {
-    h += renderLegacyTemplate(r.template);
-  } else {
-    h += '<ol class="steps">' + (r.steps || []).map(stepLi).join('') + '</ol>';
-  }
-  h += '</section>';
-  return h;
-}
 function altAnswerHtml(q) {
   const list = (q.altAnswers || []).filter(Boolean);
   if (!list.length) return '';
   return '<div class="alt-answers"><span class="alt-label">Also accepted in unsimplified form:</span> ' + list.map(t => '<span class="alt-tex">' + K(t, false) + '</span>').join(' ') + '</div>';
 }
-function solutionHtml(c) {
+const ALIGNED_DOUBLE_BS = String.fromCharCode(92, 92);
+function splitAlignedRows(aligned) {
+  const s = String(aligned || '');
+  const open = String.fromCharCode(92) + 'begin{aligned}';
+  const close = String.fromCharCode(92) + 'end{aligned}';
+  if (!s.startsWith(open) || !s.endsWith(close)) return [s];
+  const body = s.slice(open.length, s.length - close.length);
+  const rows = body.split(ALIGNED_DOUBLE_BS).map(x => {
+    x = x.trim();
+    if (x.charAt(0) === '[') { const j = x.indexOf(']'); if (j > 0) x = x.slice(j + 1).trim(); }
+    return x;
+  }).filter(Boolean);
+  if (rows.length <= 2) return [s];
+  const stages = [];
+  for (let i = 0; i < rows.length; i += 3) stages.push(open + rows.slice(i, i + 3).join(' ' + ALIGNED_DOUBLE_BS + '[6pt] ') + close);
+  return stages;
+}
+function renderLegacyTemplateSetup(t) {
+  const b = t.main || {};
+  let h = '';
+  (b.before || []).forEach(x => { h += '<div class="mline">' + K(x, true) + '</div>'; });
+  if (b.title) h += '<div class="rule-title">' + esc(b.title) + '</div>';
+  if (b.head) h += '<div class="mline">' + K(b.head + (b.let ? ', \\quad \\text{Let } ' + b.let : ''), true) + '</div>';
+  else if (b.let) h += '<div class="mline">' + K('\\text{Let } ' + b.let, true) + '</div>';
+  (b.after || []).forEach(x => { h += '<div class="mline">' + K(x, true) + '</div>'; });
+  return h;
+}
+function renderLegacyTemplateWork(t) {
+  const two = t.sides && t.sides.length > 0;
+  let h = '<div class="work' + (two ? ' two' : '') + '"><div class="col col-main"><div class="mline">' + K(t.main.aligned, true) + '</div></div>';
+  if (two) {
+    h += '<div class="col col-side"><p class="sidehead">Side working for each red box</p>' + t.sides.map(sd =>
+      '<details class="side" open><summary>Working for ' + K(sd.summary, false) + '</summary>' + renderLegacyBlock(sd) + '</details>').join('') + '</div>';
+  }
+  return h + '</div>';
+}
+function legacyStageModel(r) {
+  if (r.inverse) {
+    const inv = r.inverse;
+    return { kind: 'blocks', stages: [
+      '<div class="part"><span class="pnum">1</span><div class="pbody">' + (inv.setup || []).map(t => '<div class="mline">' + K(t, true) + '</div>').join('') + '</div></div>',
+      '<div class="part"><span class="pnum">2</span><div class="pbody"><div class="mline inv">' + K(inv.aligned, true) + '</div><div class="rnote">' + (inv.noteLines || []).map(l => '<div>' + K(l, false) + '</div>').join('') + '</div></div></div>',
+    ] };
+  }
+  if (r.implicit) {
+    const stages = splitAlignedRows(r.implicit.aligned).map((chunk, i) =>
+      (i === 0 ? '<div class="legacy-note">Differentiate both sides with respect to x, then collect the terms with dy/dx on one side.</div>' : '') +
+      '<div class="mline imp">' + K(chunk, true) + '</div>');
+    return { kind: 'blocks', stages: stages };
+  }
+  if (r.template) return { kind: 'blocks', stages: [renderLegacyTemplateSetup(r.template), renderLegacyTemplateWork(r.template)] };
+  return { kind: 'steps', stages: r.steps || [] };
+}
+function solutionModel(c) {
   const q = c.q;
-  if (q.legacy) return legacySolutionHtml(c);
-  let h = '<section class="answer-panel" aria-label="Answer"><div class="ans-label">Answer</div><div class="answer">' + K(q.answerTex, true) + '</div>' + altAnswerHtml(q) + '</section>';
-  h += '<section class="solution"><div class="sol-head"><h2>Worked solution</h2><span class="sol-badge">Step by step</span></div>';
-  h += '<ol class="steps">' + (q.steps || []).map(stepLi).join('') + '</ol>';
-  if (q.solutionGraph && q.solutionGraph !== q.questionGraph) h += graphFig(q.solutionGraph, 'Graph');
+  if (q.legacy) {
+    const sol = q.sol || [];
+    let ri = Number(c.route) || 0;
+    if (!sol[ri]) ri = 0;
+    const r = sol[ri] || {};
+    const lm = legacyStageModel(r);
+    const badge = r.template ? 'Highlighted method' : r.inverse ? 'Full reasoning' : 'Step by step';
+    return { legacy: true, ri: ri, r: r, kind: lm.kind, stages: lm.stages, answerTex: '\\frac{dy}{dx} = ' + (r.finTex || ''), badge: badge, routes: sol.length > 1 ? sol : null };
+  }
+  return { legacy: false, kind: 'steps', stages: q.steps || [], answerTex: q.answerTex || '', badge: 'Step by step', routes: null };
+}
+function legacyStageCount(r) {
+  if (!r) return 0;
+  if (r.inverse) return 2;
+  if (r.implicit) return splitAlignedRows(r.implicit.aligned).length;
+  if (r.template) return 2;
+  return (r.steps || []).length;
+}
+function solutionStepCount(q, route) {
+  if (q.legacy) {
+    const sol = q.sol || [];
+    let ri = Number(route) || 0;
+    if (!sol[ri]) ri = 0;
+    return legacyStageCount(sol[ri]);
+  }
+  return (q.steps || []).length;
+}
+function solutionDone(c, model) {
+  if (!c || !c.q) return true;
+  if (c.marked !== null) return true;
+  const total = model ? model.stages.length : solutionStepCount(c.q, c.route);
+  return (Number(c.stage) || 0) >= total;
+}
+function solutionHtml(c, opts) {
+  const q = c.q;
+  const m = (opts && opts.model) || solutionModel(c);
+  const total = m.stages.length;
+  const full = !!(opts && opts.full) || total === 0;
+  const cap = full || c.marked !== null ? total : (Number(c.stage) || 0);
+  const shown = Math.max(0, Math.min(total, cap));
+  const done = full || shown >= total;
+  let h = '';
+  if (done) {
+    h += '<section class="answer-panel" aria-label="Answer"><div class="ans-label">Answer</div><div class="answer">' + K(m.answerTex, true) + '</div>' + (m.legacy ? '' : altAnswerHtml(q)) + '</section>';
+  }
+  const badge = !done && m.badge === 'Step by step' ? 'Step ' + (shown + 1) + ' of ' + total : m.badge;
+  h += '<section class="solution' + (done ? '' : ' stepping') + '" aria-label="Worked solution"><div class="sol-head"><h2>Worked solution</h2><span class="sol-badge">' + esc(badge) + '</span></div>';
+  if (m.routes && m.routes.length > 1) {
+    h += '<div class="routes" role="tablist" aria-label="Method">' + m.routes.map((rt, j) =>
+      '<button type="button" role="tab" data-route="' + j + '" aria-selected="' + (j === m.ri) + '">' + esc(ROUTE_NAME[rt.route] || rt.route) + '</button>').join('') + '</div>';
+  }
+  if (shown > 0) {
+    if (m.kind === 'steps') h += '<ol class="steps">' + m.stages.slice(0, shown).map(stepLi).join('') + '</ol>';
+    else h += '<div class="stage-blocks">' + m.stages.slice(0, shown).join('') + '</div>';
+  } else if (!done) {
+    h += '<div class="step-intro"><strong>' + (total === 1 ? 'This solution has one step.' : 'This solution has ' + total + ' steps.') + '</strong><span>Reveal one stage at a time. Try the next bit yourself before you open it.</span></div>';
+  }
+  if (!done) {
+    const dots = '<span class="step-dots" aria-hidden="true">' + m.stages.map((_, i) => '<i class="' + (i < shown ? 'on' : i === shown ? 'now' : '') + '"></i>').join('') + '</span>';
+    h += '<div class="step-controls">' +
+      '<div class="step-controls-copy">' + dots + '<span class="step-count">' + shown + ' of ' + total + ' step' + (total === 1 ? '' : 's') + ' shown</span><span class="step-tip">' + (shown === 0 ? 'Start with the first stage when you are ready.' : 'Try the next stage yourself before you reveal it.') + '</span></div>' +
+      '<div class="step-controls-btns"><button type="button" class="btn primary" data-act="nextstep" title="Reveal the next stage. Key: S">' + (shown === 0 ? 'Show first step' : 'Show next step') + ' ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="allsteps" title="Reveal every step and the final answer. Key: A">Show full solution</button></div></div>';
+  }
+  if (done && !m.legacy && q.solutionGraph && q.solutionGraph !== q.questionGraph) h += graphFig(q.solutionGraph, 'Graph');
   h += '</section>';
   return h;
 }
@@ -683,7 +823,9 @@ function markHtml(c, isTest) {
     }
     else if (isTest) { title = 'Marked as needs practice.'; text = 'No marks for this question. You can try it again later.'; }
     else { title = 'Saved for review.'; text = 'This question is now in your review list, so you can try it again later.'; }
+    if (c.adaptiveMove === 'down' && targetDifficulty()) text += ' You stepped back to ' + DIFF_NAME[targetDifficulty()] + ' for extra practice.';
   }
+  if (c.marked === 'right' && c.adaptiveMove === 'up' && targetDifficulty()) text += ' Step up: your next questions move to ' + DIFF_NAME[targetDifficulty()] + '.';
   const icon = c.marked === 'right' ? '✓' : '↻';
   let btns = '';
   if (isTest) {
@@ -695,9 +837,132 @@ function markHtml(c, isTest) {
   } else {
     btns += '<button type="button" class="btn primary" data-act="next">Next question <kbd>N</kbd></button>';
   }
+  let mistake = '';
+  if (c.marked === 'wrong') {
+    const prior = resultShowsMistake(c.checkResult) ? c.checkResult : null;
+    mistake = mistakeBoxHtml(c.q, prior, true);
+  }
   return '<div class="mark-panel marked">' +
     '<div class="status ' + cls + '"><span class="status-ico" aria-hidden="true">' + icon + '</span><div class="status-copy"><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div></div>' +
+    mistake +
     '<div class="next-row">' + btns + '</div></div>';
+}
+function resultShowsMistake(res) {
+  if (!res) return false;
+  if (res.status === 'wrong' || res.status === 'close' || res.status === 'incomplete') return true;
+  if (res.status === 'partial') return Array.isArray(res.details) && res.details.some(d => d.status === 'wrong' || d.status === 'partial');
+  return false;
+}
+function topicTrap(q) {
+  return (q && q.misconception) || (q && MC.TOPIC_MISCONCEPTIONS && MC.TOPIC_MISCONCEPTIONS[q.topicId]) || 'A common slip is to rush the last line. Compare each line of your working with the steps in the solution.';
+}
+function mistakeExplanation(q, result, selfMarked) {
+  const status = result && result.status;
+  const details = (result && Array.isArray(result.details)) ? result.details : [];
+  const reasons = details.map(d => d.reason).filter(Boolean);
+  const missing = details.some(d => d.status === 'empty' || d.status === 'incomplete' || d.missing);
+  let title = 'Likely misunderstanding', lead = '', fix = '';
+  if (reasons.includes('sign')) {
+    title = 'Sign slip';
+    lead = 'The size of your answer is close, but the sign does not match. A sign error usually comes from the order of a subtraction, or from choosing the wrong positive direction.';
+    fix = 'Check every substitution with its sign. For motion, fix one positive direction at the start and keep it for every value.';
+  } else if (reasons.includes('value') || status === 'close') {
+    title = 'Rounding or arithmetic slip';
+    lead = 'Your value is close, but not close enough. Small errors often come from rounding in the middle of the working.';
+    fix = 'Keep full accuracy until the final line, then round to the precision the question asks for. Check the arithmetic on the last step.';
+  } else if (missing || reasons.includes('solutions') || status === 'incomplete') {
+    title = 'Incomplete answer';
+    lead = 'You have part of the answer, but some values or parts are missing. This often happens when a quadratic or a trig equation has more than one solution.';
+    fix = 'Re-read the question and count how many answers it needs. Check for extra roots, extra values in the range and every part of a multi-part question.';
+  } else if (reasons.includes('extra')) {
+    title = 'Extra value';
+    lead = 'You gave more values than the question needs. One of them probably comes from a step that does not apply, or from a root outside the range.';
+    fix = 'Substitute each value back into the original question. Remove any value that does not fit the range, the domain or the context.';
+  } else if (status === 'partial') {
+    title = 'Partly right';
+    lead = 'Some parts match, but something in your method or final answer is still wrong. Check each part separately so a slip in one part does not hide the rest.';
+    fix = 'Compare your working with the first line of the solution, then check the next line. Mark each part of your answer against the question.';
+  } else if (selfMarked) {
+    title = 'Compare your method';
+    lead = 'Your answer did not match. Do not just change the final line. Find the first line where your working differs from the solution.';
+    fix = 'Read the first step of the worked solution, cover the rest, and try that step again on your own.';
+  } else {
+    title = 'Likely misunderstanding';
+    lead = 'Your answer does not match yet. Start by checking the setup: the values you wrote down, the formula you chose and the sign of each term.';
+    fix = 'Compare your first line with the first step of the worked solution. Fix the earliest difference before you redo the rest.';
+  }
+  return { title: title, lead: lead, trap: topicTrap(q), fix: fix };
+}
+function mistakeBoxHtml(q, result, selfMarked) {
+  const ex = mistakeExplanation(q, result, selfMarked);
+  return '<div class="mistake-box" role="note" tabindex="-1"><div class="mistake-head"><span class="mistake-tag">Explain my mistake</span><span class="mistake-kind">' + esc(ex.title) + '</span></div>' +
+    '<p class="mistake-lead">' + esc(ex.lead) + '</p>' +
+    '<p class="mistake-trap"><strong>Common trap in ' + esc(q.topicName || 'this topic') + ':</strong> ' + inline(ex.trap) + '</p>' +
+    '<p class="mistake-fix"><strong>How to fix it:</strong> ' + esc(ex.fix) + '</p></div>';
+}
+function hintLevels(q) {
+  const gentle = String(q.hint || '').trim() || 'Re-read the question and write down what you need to find.';
+  let strong = String(q.hintStrong || '').trim();
+  if (!strong) {
+    const first = (Array.isArray(q.steps) ? q.steps : [])[0];
+    const lead = first && first.lead ? String(first.lead).trim() : '';
+    const weakLead = /^(pattern|model answer|here|this|write down|state|identify|look for|recall|note|in this|let\b)/i.test(lead) || lead.length < 12;
+    if (lead && !weakLead) strong = 'Start with this step: ' + lead.replace(/[.\s]+$/, '') + '. Use the values from the question and check each line.';
+    else if (q.legacy) strong = 'Look at the structure of the expression. Write down the rule you need, then apply it to each part in turn.';
+    else strong = 'Break the problem into small steps. Write down what you know, substitute carefully, then check the units and rounding.';
+  }
+  return { gentle: gentle, strong: strong };
+}
+function promptSkeleton(q) {
+  let s = String(q && q.prompt || '').toLowerCase();
+  s = s.replace(/\$[^$]*\$/g, ' # ');
+  s = s.replace(/\d+(?:\.\d+)?/g, '#');
+  return s.replace(/[^a-z#]+/g, ' ').trim();
+}
+function skeletonSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 2;
+  const A = new Set(a.split(' ').filter(Boolean)), B = new Set(b.split(' ').filter(Boolean));
+  if (!A.size || !B.size) return 0;
+  let hits = 0;
+  A.forEach(w => { if (B.has(w)) hits++; });
+  return hits / Math.max(1, A.size + B.size - hits);
+}
+function buildExample(q) {
+  if (!q || !q.topicId) return null;
+  const lvl = q.difficulty || 2;
+  const sig = signature(q);
+  const base = Number(q.seed) || 0;
+  const targetSkel = promptSkeleton(q);
+  const targetType = q.legacy && q.item ? q.item.type : '';
+  let best = null, bestScore = -1;
+  for (let i = 1; i <= 24; i++) {
+    const seed = ((base + Math.imul(i, 2654435761)) >>> 0) || i;
+    let ex = null;
+    try { ex = MC.generate(q.topicId, seed, lvl); } catch (e) { ex = null; }
+    if (!ex || signature(ex) === sig) continue;
+    if (q.legacy) {
+      if (!ex.legacy) continue;
+      if (targetType && ex.item && ex.item.type === targetType) return ex;
+      if (!best) best = ex;
+      continue;
+    }
+    if (!ex.steps || !ex.steps.length) continue;
+    const score = skeletonSimilarity(targetSkel, promptSkeleton(ex));
+    if (score >= 2) return ex;
+    if (score > bestScore) { best = ex; bestScore = score; }
+  }
+  return best;
+}
+function workedExampleHtml(c) {
+  if (!c.exampleOpen) return '';
+  if (!c.example) c.example = buildExample(c.q);
+  const ex = c.example;
+  if (!ex) return '<div class="example-box" role="note"><div class="example-head"><span class="example-tag">Worked example</span><button type="button" class="btn ghost small" data-act="example">Hide example</button></div><p class="example-missing">A similar example is not available for this question. Press Hint for a nudge instead.</p></div>';
+  let h = '<div class="example-box" role="note"><div class="example-head"><div><span class="example-tag">Worked example</span><span class="example-sub">A similar question, fully solved, so you can see the method before you try yours.</span></div><button type="button" class="btn ghost small" data-act="example">Hide example</button></div>';
+  h += '<div class="example-q"><span class="example-label">Example question</span><p class="qprompt solo">' + inline(ex.prompt) + '</p>' + (ex.tex ? '<div class="qplate">' + K(ex.tex, true) + '</div>' : '') + (ex.questionGraph ? graphFig(ex.questionGraph, 'Diagram') : '') + '</div>';
+  h += '<div class="example-solution">' + solutionHtml({ q: ex, route: 0, marked: null }, { full: true }) + '</div></div>';
+  return h;
 }
 function hintFormulaHtml(q) {
   const list = Array.isArray(q.formula) ? q.formula : (q.formula ? [q.formula] : []);
@@ -733,14 +998,23 @@ function questionCardHtml(c, opts) {
   h += '<p class="qprompt' + (noMath ? ' solo' : '') + '">' + inline(q.prompt) + '</p>';
   if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
   if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
-  if (!c.revealed && c.hinted && q.hint) {
-    h += '<div class="hint-box" role="note"><div class="hint-head"><span class="hint-tag">Hint</span></div><p class="hint-text">' + inline(q.hint) + '</p>' + hintFormulaHtml(q) + '</div>';
+  const hintLv = Number(c.hintLevel) || 0;
+  if (!c.revealed) h += workedExampleHtml(c);
+  if (!c.revealed && hintLv > 0) {
+    const hl = hintLevels(q);
+    h += '<div class="hint-box" role="note"><div class="hint-head"><span class="hint-tag">Hint 1 · Gentle nudge</span><span class="hint-step">1 of 2</span></div><p class="hint-text">' + inline(hl.gentle) + '</p>';
+    if (hintLv >= 2) {
+      h += '<div class="hint-strong"><div class="hint-head"><span class="hint-tag">Hint 2 · Stronger hint</span><span class="hint-step">2 of 2</span></div><p class="hint-text">' + inline(hl.strong) + '</p>' + hintFormulaHtml(q) + '</div>';
+    }
+    h += '</div>';
   }
   if (!c.revealed && checkable(q)) h += answerBoxHtml(c);
   if (!c.revealed) {
+    const stepTotal = solutionStepCount(q, c.route);
     h += '<div class="qactions">';
-    if (q.hint && !c.hinted) h += '<button type="button" class="btn ghost hint-btn" data-act="hint" title="Show a hint and the formula for this question.">' + svgIcon('bulb') + 'Hint</button>';
-    h += '<button type="button" class="btn primary lg" data-act="reveal">Reveal answer ' + svgIcon('arrow') + '<kbd>Space</kbd></button>';
+    if (hintLv < 2) h += '<button type="button" class="btn ghost hint-btn" data-act="hint" title="' + (hintLv === 0 ? 'Show a small hint. Hints do not affect your score.' : 'Still stuck? Show a stronger hint and the formula.') + '">' + svgIcon('bulb') + (hintLv === 0 ? 'Hint' : 'Stronger hint') + '</button>';
+    h += '<button type="button" class="btn ghost example-btn' + (c.exampleOpen ? ' on' : '') + '" data-act="example" aria-expanded="' + (!!c.exampleOpen) + '" title="Show a similar question with full working before you try this one.">' + svgIcon('pen') + (c.exampleOpen ? 'Hide example' : 'Worked example') + '</button>';
+    h += '<button type="button" class="btn primary lg" data-act="reveal">' + (stepTotal > 0 ? 'Reveal step by step' : 'Reveal answer') + ' ' + svgIcon('arrow') + '<kbd>Space</kbd></button>';
     if (isTest) {
       if (idx > 0) h += '<button type="button" class="btn ghost" data-act="testprev">Previous</button>';
       h += last ? '<button type="button" class="btn ghost" data-act="endtest">Finish test</button>' : '<button type="button" class="btn ghost" data-act="testnext">Skip question</button>';
@@ -748,17 +1022,18 @@ function questionCardHtml(c, opts) {
       h += '<button type="button" class="btn ghost" data-act="skip">Skip</button>';
     }
     h += '</div>';
-    if (!isTest) h += '<div class="kbd-hints" aria-hidden="true"><span><kbd>H</kbd> hint</span><span><kbd>Space</kbd> reveal</span><span><kbd>1</kbd> got it right</span><span><kbd>2</kbd> needs practice</span><span><kbd>N</kbd> next</span></div>';
+    if (!isTest) h += '<div class="kbd-hints" aria-hidden="true"><span><kbd>H</kbd> hint</span><span><kbd>E</kbd> example</span><span><kbd>Space</kbd> reveal</span><span><kbd>1</kbd> got it right</span><span><kbd>2</kbd> needs practice</span><span><kbd>N</kbd> next</span></div>';
   } else {
-    h += solutionHtml(c);
-    h += markHtml(c, isTest);
+    const model = solutionModel(c);
+    h += solutionHtml(c, { model: model });
+    if (solutionDone(c, model)) h += markHtml(c, isTest);
   }
   h += '</article>';
   return h;
 }
-function focusFirst(sel) {
+function focusFirst(sel, allowScroll) {
   const el = $(sel);
-  if (el && el.focus) el.focus({ preventScroll: true });
+  if (el && el.focus) el.focus(allowScroll ? {} : { preventScroll: true });
 }
 function renderQuestion() {
   const c = state.current;
@@ -774,13 +1049,57 @@ function renderQuestion() {
   host.innerHTML = questionCardHtml(c);
 }
 
-// hints and the calculator modal
+// hints, worked examples and step controls
+function currentCardRoot() {
+  if (state.view === 'test') return '#testQuestionHost';
+  if (state.view === 'revisit' && state.current && state.current.fromRevisit) return '#revisitCardHost';
+  return '#qcard';
+}
 function showHint() {
   const c = state.current;
-  if (!c || !c.q || c.revealed || c.hinted) return;
-  c.hinted = true;
+  if (!c || !c.q || c.revealed) return;
+  const lv = Number(c.hintLevel) || 0;
+  if (lv >= 2) return;
+  c.hintLevel = lv + 1;
   renderCurrentQuestion();
-  focusFirst(state.view === 'test' ? '#testQuestionHost [data-act="reveal"]' : '#qcard [data-act="reveal"]');
+  const root = currentCardRoot();
+  announce(c.hintLevel >= 2 ? 'Stronger hint and formula shown above.' : 'Small hint shown above. Ask for a stronger hint if you are still stuck.');
+  focusFirst(root + (c.hintLevel >= 2 ? ' [data-act="reveal"]' : ' [data-act="hint"]'));
+}
+function toggleExample() {
+  const c = state.current;
+  if (!c || !c.q || c.revealed) return;
+  c.exampleOpen = !c.exampleOpen;
+  renderCurrentQuestion();
+  const root = currentCardRoot();
+  announce(c.exampleOpen ? 'Worked example shown above. It is a similar solved question.' : 'Worked example hidden.');
+  focusFirst(root + (c.exampleOpen ? ' [data-act="example"]' : ' [data-act="reveal"]'));
+}
+function showNextStep() {
+  const c = state.current;
+  if (!c || !c.q || !c.revealed) return;
+  const total = solutionStepCount(c.q, c.route);
+  const cur = Math.max(0, Number(c.stage) || 0);
+  if (cur >= total) return;
+  c.stage = cur + 1;
+  renderCurrentQuestion();
+  const root = currentCardRoot();
+  if (c.stage >= total) {
+    announce('All ' + total + ' steps shown. Final answer and marking buttons are now available.');
+    focusFirst(root + ' [data-act="right"]');
+  } else {
+    announce('Step ' + c.stage + ' of ' + total + ' shown.');
+    focusFirst(root + ' [data-act="nextstep"]');
+  }
+}
+function showAllSteps() {
+  const c = state.current;
+  if (!c || !c.q || !c.revealed) return;
+  const total = solutionStepCount(c.q, c.route);
+  c.stage = total;
+  renderCurrentQuestion();
+  announce('Full solution shown. Final answer and marking buttons are now available.');
+  focusFirst(currentCardRoot() + ' [data-act="right"]');
 }
 let calcLoaded = false;
 function openCalc() {
@@ -866,7 +1185,8 @@ function answerBoxHtml(c) {
   return '<div class="answer-box' + (st ? ' ' + st : '') + '" data-answer-box><div class="answer-label">Check your answer</div>' +
     '<div class="answer-fields">' + fields + '</div>' + answerToolsHtml() +
     '<div class="answer-row"><button type="button" class="btn check" data-act="checkanswer">Check</button><span class="answer-tip">Fractions and powers show as you type.</span></div>' +
-    '<p class="answer-note' + (st ? ' ' + st : '') + '" role="status">' + esc(note) + '</p></div>';
+    '<p class="answer-note' + (st ? ' ' + st : '') + '" role="status">' + esc(note) + '</p>' +
+    (resultShowsMistake(res) ? mistakeBoxHtml(c.q, res, false) : '') + '</div>';
 }
 function updateAnswerPreview(input) {
   const fieldEl = input.closest('.answer-field');
@@ -898,6 +1218,7 @@ function clearAnswerResultUI(input) {
   const box = input.closest('.answer-box');
   if (!box) return;
   box.classList.remove('st-right', 'st-close', 'st-incomplete', 'st-partial', 'st-wrong', 'st-empty');
+  box.querySelectorAll('.mistake-box').forEach(el => el.remove());
   const note = box.querySelector('.answer-note');
   if (note) {
     note.classList.remove('st-right', 'st-close', 'st-incomplete', 'st-partial', 'st-wrong', 'st-empty');
@@ -920,6 +1241,7 @@ function checkAnswer() {
   c.checkResult = res;
   c.checkMsg = res.message || '';
   renderCurrentQuestion();
+  announce('Answer checked. ' + (res.message || '') + (resultShowsMistake(res) ? ' Explain my mistake is shown below.' : ''));
   const next = document.querySelectorAll('.answer-box .answer-input');
   if (next.length) {
     let target = next[0];
@@ -933,8 +1255,12 @@ function revealCurrent() {
   const c = state.current;
   if (!c || !c.q || c.revealed) return;
   c.revealed = true;
+  c.stage = 0;
+  c.exampleOpen = false;
   renderCurrentQuestion();
-  focusFirst(state.view === 'test' ? '#testQuestionHost [data-act="right"]' : '#qcard [data-act="right"]');
+  const root = currentCardRoot();
+  if (solutionDone(c)) focusFirst(root + ' [data-act="right"]');
+  else focusFirst(root + ' [data-act="nextstep"]');
 }
 function renderCurrentQuestion() {
   if (state.view === 'test') { renderTest(); return; }
@@ -958,27 +1284,44 @@ function applyMark(q, result) {
   } else if (idx >= 0) state.revisit.splice(idx, 1);
 }
 function bumpAdaptive(result) {
-  if (state.view === 'test' || state.view === 'revisit') return;
+  if (state.view === 'test' || state.view === 'revisit') return '';
   const allowed = sortedAllowedDiffs();
-  if (!state.filters.adaptive || allowed.length < 2) return;
+  if (!state.filters.adaptive || allowed.length < 2) return '';
+  const target = targetDifficulty();
+  const idx = Math.max(0, allowed.indexOf(target));
+  let move = '';
   if (result === 'right') {
     state.sessionStreak++;
-    if (state.sessionStreak >= 2) { state.adaptiveStep = Math.min(allowed.length - 1, state.adaptiveStep + 1); state.sessionStreak = 0; }
+    if (state.sessionStreak >= 2) {
+      if (idx < allowed.length - 1) { state.adaptiveLevel = allowed[idx + 1]; move = 'up'; }
+      state.sessionStreak = 0;
+    }
   } else {
     state.sessionStreak = 0;
-    state.adaptiveStep = Math.max(0, state.adaptiveStep - 1);
+    if (idx > 0) { state.adaptiveLevel = allowed[idx - 1]; move = 'down'; }
   }
+  saveAdaptiveForView();
+  return move;
 }
 function mark(result, opts) {
   const c = state.current;
   if (!c || !c.q || c.marked !== null) return;
   c.revealed = true;
   c.marked = result;
-  applyStats(result); applyMark(c.q, result); bumpAdaptive(result);
+  applyStats(result); applyMark(c.q, result); c.adaptiveMove = bumpAdaptive(result);
   save(); renderStats(); renderSidebar();
-  if (state.view === 'test') { renderTest(); focusFirst('#testQuestionHost [data-act="testnext"], #testQuestionHost [data-act="endtest"]'); }
-  else if (state.view === 'revisit') { renderRevisit(); focusFirst('#revisitCardHost [data-act="backlist"]'); }
-  else { renderStrip(); renderControls(); renderQuestion(); focusFirst('#qcard [data-act="next"]'); }
+  if (result === 'wrong') announce('Marked as needs practice. Explain my mistake is shown below.');
+  else announce('Marked right.');
+  if (state.view === 'test') {
+    renderTest();
+    focusFirst(result === 'wrong' ? '#testQuestionHost .mistake-box' : '#testQuestionHost [data-act="testnext"], #testQuestionHost [data-act="endtest"]', result === 'wrong');
+  } else if (state.view === 'revisit') {
+    renderRevisit();
+    focusFirst(result === 'wrong' ? '#revisitCardHost .mistake-box' : '#revisitCardHost [data-act="backlist"]', result === 'wrong');
+  } else {
+    renderStrip(); renderControls(); renderQuestion();
+    focusFirst(result === 'wrong' ? '#qcard .mistake-box' : '#qcard [data-act="next"]', result === 'wrong');
+  }
 }
 
 // review list
@@ -1021,7 +1364,7 @@ function retryReview(id) {
   let q = null;
   try { q = MC.generate(rec.topicId, rec.seed, rec.level || 2); } catch (e) { q = null; }
   if (!q) { alert('This question could not be loaded.'); return; }
-  state.current = { q, revealed: false, hinted: false, marked: null, route: 0, fromRevisit: true, typed: '', marks: estimateMarks(q) };
+  state.current = newCurrentState(q, { fromRevisit: true });
   renderRevisit();
   scrollTop();
 }
@@ -1099,6 +1442,7 @@ function startCustom() {
   state.customTopics = usable;
   state.customEditing = false;
   state.current = null;
+  loadAdaptiveForView('custom');
   save(); renderView(); scrollTop();
 }
 
@@ -1138,7 +1482,7 @@ function buildTest() {
       if (!got) continue;
       sigs.add(got.sig);
       const q = got.q;
-      items.push({ q, revealed: false, hinted: false, marked: null, route: 0, typed: '', marks: estimateMarks(q), auto: false, fromTest: true });
+      items.push(newCurrentState(q, { fromTest: true, auto: false }));
     }
     if (!items.length) { state.builderMsg = 'Could not build questions from that choice. Pick more topics and try again.'; renderTest(); return; }
     if (!infinite) items.sort((a, b) => (a.q.difficulty - b.q.difficulty));
@@ -1230,7 +1574,7 @@ function testNext() {
     const got = genForTestLevel(t.pool, lvl, t.sigs);
     if (!got) { endTest(); return; }
     t.sigs.add(got.sig);
-    t.items.push({ q: got.q, revealed: false, hinted: false, marked: null, route: 0, typed: '', marks: estimateMarks(got.q), auto: false, fromTest: true });
+    t.items.push(newCurrentState(got.q, { fromTest: true, auto: false }));
   }
   state.current = t.items[t.index];
   renderTest(); scrollToCard();
@@ -1279,10 +1623,13 @@ function renderProgress() {
     areasHtml + '</div>';
 }
 function resetProgress() {
-  if (!confirm('Reset your stats, topic colours and review list?')) return;
+  if (!confirm('Reset your stats, topic colours, review list and difficulty levels?')) return;
   state.stats = { right: 0, wrong: 0, streak: 0, best: 0 };
   state.mastery = {};
   state.revisit = [];
+  state.adaptiveMap = {};
+  state.sessionStreak = 0;
+  state.adaptiveLevel = 1;
   save(); renderView();
 }
 
@@ -1311,13 +1658,13 @@ function renderHome() {
       '<h3 class="home-h">What you can do</h3>' +
       '<div class="feature-grid">' +
         '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('bolt') + '</div><h4>Quickfire practice</h4><p>Warm up, standard and challenge questions for every topic. Questions change every time, so you never run out of practice.</p></article>' +
-        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('bulb') + '</div><h4>Hints and full working</h4><p>Stuck? Take a short hint. After you reveal the answer, the worked solution shows every step in clear maths notation.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('bulb') + '</div><h4>Step-by-step learning</h4><p>Take a small hint first, then a stronger one with the formula. Open a worked example to see a similar solved question, then reveal your solution one step at a time.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-mechanics">' + svgIcon('check') + '</div><h4>Exact answers</h4><p>Answers are in their simplest form. Where the working simplifies a fraction or surd, the unsimplified form is listed as an alternative too.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('calc') + '</div><h4>Calculator or no calculator</h4><p>Each question tells you whether a calculator is allowed. Non-calculator questions have exact answers you can get by hand. A calculator button opens the NumWorks simulator when you need it.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('puzzle') + '</div><h4>Problem solving</h4><p>Linked problems that join two topics, spot the mistake challenges, and which answer is wrong puzzles. They test your reasoning, not just the final number.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-mechanics">' + svgIcon('pen') + '</div><h4>Test maker</h4><p>Build a paper from any mix of topics. Pick 5, 10, 15 or 20 questions, or choose Infinite to keep getting new questions until you stop.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('grid') + '</div><h4>Topic mix</h4><p>Choose exactly the topics you want to practise and switch between them in one set.</p></article>' +
-        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('review') + '</div><h4>Review list and progress</h4><p>Questions you mark as needs practice go to your review list. Topic colours show your accuracy so you can see what needs work. Progress is saved in this browser.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('review') + '</div><h4>Learn from mistakes</h4><p>After a wrong answer, Explain my mistake points to the likely misunderstanding. Step up moves you to a harder level as you improve, and a wrong answer steps back down. Progress is saved in this browser.</p></article>' +
       '</div>' +
     '</section>' +
     '<section class="home-topics" id="home-topics" aria-label="Topics">' +
@@ -1332,8 +1679,8 @@ function renderHome() {
       '<h3 class="home-h">How it works</h3>' +
       '<ol class="home-steps">' +
         '<li><span>1</span><div><b>Pick a topic or mixed practice</b><p>Use the side panel to choose a single topic, an area or everything mixed together.</p></div></li>' +
-        '<li><span>2</span><div><b>Try the question without peeking</b><p>Use the hint if you need a nudge. You can open the calculator on questions that allow it.</p></div></li>' +
-        '<li><span>3</span><div><b>Reveal the answer and mark yourself</b><p>Compare your working with the full solution, then tap Yes or No. Your review list and progress update straight away.</p></div></li>' +
+        '<li><span>2</span><div><b>See the method, then try it yourself</b><p>Open a worked example for a similar solved question. Take a small hint first, then a stronger one if you are stuck. You can open the calculator on questions that allow it.</p></div></li>' +
+        '<li><span>3</span><div><b>Reveal step by step and mark yourself</b><p>Reveal the solution one stage at a time, or show it all at once. Then tap Yes or No. If you get it wrong, Explain my mistake helps you find the slip. Your review list and progress update straight away.</p></div></li>' +
       '</ol>' +
       '<div class="home-note"><strong>Your progress lives in this browser only.</strong> There is no account and no server. Clearing browser data will reset your progress.</div>' +
     '</section>' +
@@ -1394,8 +1741,17 @@ function problemMarkPanel(s) {
   }
   const right = s.marked === 'right';
   const title = right ? 'Marked right.' : 'Marked as needs practice.';
-  const text = right ? 'Your streak is now ' + state.stats.streak + '.' : 'Questions like this can go to your review list from normal practice.';
-  return '<div class="mark-panel marked"><div class="status ' + (right ? 'ok' : 'practice') + '"><span class="status-ico" aria-hidden="true">' + (right ? '✓' : '↻') + '</span><div class="status-copy"><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div></div>' +
+  const text = right ? 'Your streak is now ' + state.stats.streak + '.' : 'Read the worked solution, then try a new problem to check the method again.';
+  let mistake = '';
+  if (!right) {
+    const p = s.p;
+    let q = null;
+    if (p.format === 'spot') q = p.q;
+    else if (p.format === 'multipart') q = (p.parts || [])[0];
+    else if (p.options) q = (p.options.find(o => o.wrong) || p.options[0] || {}).q;
+    if (q) mistake = mistakeBoxHtml(q, null, true);
+  }
+  return '<div class="mark-panel marked"><div class="status ' + (right ? 'ok' : 'practice') + '"><span class="status-ico" aria-hidden="true">' + (right ? '✓' : '↻') + '</span><div class="status-copy"><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div></div>' + mistake +
     '<div class="next-row"><button type="button" class="btn primary" data-act="probnext">New problem ' + svgIcon('arrow') + '</button></div></div>';
 }
 function problemApply(result) {
@@ -1440,8 +1796,7 @@ function problemMultipartHtml(s) {
   let h = '<article class="qcard prob-card area-' + area + '" id="probCard" data-glyph="∞">';
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Linked problem</span>' + probMarkPills(p) +
     '<span class="qstat-chip marks-chip">' + marks + ' marks</span><span class="qstat-chip time-chip">' + estimateTime(marks) + '</span>' +
-    (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') +
-    '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
+    (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">' + esc(p.lead || 'Part (b) uses the result from part (a).') + '</p>';
   p.parts.forEach((q, i) => {
     const letter = i === 0 ? 'a' : 'b';
@@ -1451,7 +1806,7 @@ function problemMultipartHtml(s) {
     h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
     if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
     if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
-    if (s.revealed) h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }) + '</div>';
+    if (s.revealed) h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }, { full: true }) + '</div>';
     h += '</section>';
   });
   if (!s.revealed) h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probreveal">Reveal answer ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probnext">New problem</button></div>';
@@ -1465,8 +1820,7 @@ function problemSpotHtml(s) {
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Spot the mistake</span>' +
     '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + (t ? pillYear(t.year) : '') + pillArea(q.area) +
     '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' +
-    (q.needsCalc ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') +
-    '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
+    (q.needsCalc ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">One line of this worked solution has been changed so that it is wrong. Pick the wrong line, then reveal the answer.</p>';
   h += '<p class="qprompt">' + inline(q.prompt) + '</p>' + (q.tex ? '<div class="qplate">' + K(q.tex, true) + '</div>' : '');
   h += '<ol class="steps spot-steps">';
@@ -1478,7 +1832,7 @@ function problemSpotHtml(s) {
   h += '</ol>';
   if (s.revealed) {
     h += '<div class="answer-panel"><div class="ans-label">The wrong line was line ' + (p.wrongIndex + 1) + '</div><div class="answer">' + K(p.correctTex, true) + '</div><div class="prob-correct-note">Correct version: ' + K(p.correctTex, false) + '</div></div>';
-    h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }) + '</div>';
+        h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }, { full: true }) + '</div>';
     h += problemMarkPanel(s);
   } else {
     h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probreveal">Reveal answer ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probnext">New problem</button></div>';
@@ -1799,6 +2153,7 @@ function submitReport() {
   });
 }
 
+
 // theme and mobile sidebar
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme;
@@ -1900,7 +2255,7 @@ document.addEventListener('click', e => {
   const probFmtBtn = t.closest('[data-probformat]');
   if (probFmtBtn) { state.problemFormat = probFmtBtn.getAttribute('data-probformat'); state.problem = null; probToken++; renderProblem(); return; }
   const routeBtn = t.closest('[data-route]');
-  if (routeBtn && state.current) { state.current.route = Number(routeBtn.getAttribute('data-route')) || 0; renderCurrentQuestion(); return; }
+  if (routeBtn && state.current) { state.current.route = Number(routeBtn.getAttribute('data-route')) || 0; state.current.stage = 0; renderCurrentQuestion(); return; }
   const insertBtn = t.closest('[data-insert]');
   if (insertBtn) {
     const box = insertBtn.closest('.answer-box');
@@ -1914,6 +2269,9 @@ document.addEventListener('click', e => {
   const act = actBtn.getAttribute('data-act');
   switch (act) {
     case 'hint': showHint(); break;
+    case 'example': toggleExample(); break;
+    case 'nextstep': showNextStep(); break;
+    case 'allsteps': showAllSteps(); break;
     case 'calc': openCalc(); break;
     case 'closecalc': closeCalc(); break;
     case 'reveal': revealCurrent(); break;
@@ -1925,7 +2283,7 @@ document.addEventListener('click', e => {
     case 'retry': retryReview(actBtn.getAttribute('data-id')); break;
     case 'remove': removeReview(actBtn.getAttribute('data-id')); break;
     case 'clear': clearReview(); break;
-    case 'adaptive': state.filters.adaptive = !state.filters.adaptive; state.adaptiveStep = 0; state.sessionStreak = 0; save(); renderControls(); break;
+    case 'adaptive': state.filters.adaptive = !state.filters.adaptive; state.sessionStreak = 0; if (state.filters.adaptive) state.adaptiveLevel = recommendedLevel(state.view); saveAdaptiveForView(); save(); renderControls(); break;
     case 'editchoose': state.customEditing = true; state.customPick = new Set(state.customTopics); state.current = null; renderView(); scrollTop(); break;
     case 'pickall': pickAll(actBtn.getAttribute('data-mode'), true); break;
     case 'picknone': pickAll(actBtn.getAttribute('data-mode'), false); break;
@@ -1988,19 +2346,17 @@ document.addEventListener('keydown', e => {
     return;
   }
   const target = e.target;
-  if (reportState) {
-    if (e.key === 'Tab') {
-      const dialog = $('#reportDialog');
-      const items = dialog ? Array.from(dialog.querySelectorAll('button, input, textarea, select, a[href], cap-widget')).filter(el => !el.disabled && !el.hidden && el.getClientRects().length) : [];
-      if (items.length) {
-        const first = items[0], last = items[items.length - 1];
-        const active = document.activeElement;
-        if (e.shiftKey && (active === first || active === dialog)) { e.preventDefault(); last.focus(); return; }
-        if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); return; }
-      }
+  if (reportState && e.key === 'Tab') {
+    const dialog = $('#reportDialog');
+    const items = dialog ? Array.from(dialog.querySelectorAll('button, input, textarea, select, a[href], cap-widget')).filter(el => !el.disabled && !el.hidden && el.getClientRects().length) : [];
+    if (items.length) {
+      const first = items[0], last = items[items.length - 1], active = document.activeElement;
+      if (e.shiftKey && (active === first || active === dialog)) { e.preventDefault(); last.focus(); return; }
+      if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); return; }
     }
     return;
   }
+  if (reportState) return;
   if (document.body.classList.contains('calc-open') && e.key === 'Tab') {
     // keep keyboard focus inside the calculator modal
     const modal = $('#calcModal');
@@ -2029,8 +2385,14 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Enter' && !onControl && !c.revealed) { e.preventDefault(); revealCurrent(); return; }
   if (!c.revealed && !isInput && e.key.toLowerCase() === 'h') { e.preventDefault(); showHint(); return; }
+  if (!c.revealed && !isInput && e.key.toLowerCase() === 'e') { e.preventDefault(); toggleExample(); return; }
   if (!c.revealed) return;
   const k = e.key.toLowerCase();
+  if (!solutionDone(c)) {
+    if (k === 's' || k === 'arrowright') { e.preventDefault(); showNextStep(); return; }
+    if (k === 'a') { e.preventDefault(); showAllSteps(); return; }
+    return;
+  }
   if (k === '1' && c.marked === null) { e.preventDefault(); mark('right'); }
   else if ((k === '2' || k === 'x') && c.marked === null) { e.preventDefault(); mark('wrong'); }
   else if (k === 'n' && c.marked !== null) {
@@ -2049,5 +2411,6 @@ window.addEventListener('resize', () => {
 applyTheme();
 applySidebar();
 initSidebarResize();
+loadAdaptiveForView(state.view);
 renderView();
 })();

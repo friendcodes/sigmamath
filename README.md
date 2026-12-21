@@ -3,7 +3,7 @@
 
 # SigmaMath
 
-A free website for A Level Maths revision. No account or login is needed for this, since everything runs on your device fully locally! No revision bloat, just the content, not locked behind accounts or paywalls! No ads either!
+A free website I made for A Level Maths revision. You do not need an account or login to practise. The questions, progress and saved questions mostly run or stay in your browser. I do use a small separate backend for the report form, so reports can be checked and sent to me. The main revision features are still free to use, with no ads or paywall.
 
 I made this website since I'm an A Level Maths student myself. Sometimes it might be hard understanding whether you truly understand a topic or not, and hence I made this tool to generate questions on the fly across the 3 math modules. It generates quickfire, math-only questions! Note, this does not simulate real exam question practice, since it would be impossible to generate those without depending on tools such as generative AI, so this simply generates infinite questions on topics, focusing only on the core math skills needed for A-level math! Please do continue doing real exam past papers, and textbook practice papers alongside this. 
 
@@ -64,14 +64,18 @@ You can choose from 67 topics across the A Level Maths course. Each topic is ali
 * Distance-time and displacement-time graphs
 <img width="1120" height="251" alt="image" src="https://github.com/user-attachments/assets/a79d9cc1-930b-4a22-9629-dc02db99cdcd" />
 
-### Get worked solutions and hints
+### Learn with hints, examples and step-by-step solutions
 
-When you answer a question, you can view a worked solution to help you understand the method. 
-You can even open a hint before you reveal the answer. The hint explains the method, and when a formula is needed for the question, the formula is shown underneath the hint. Hints don't reduce your streak or affect your score. Try not to use too many though!
+Practice helps most when it also helps you learn from mistakes.
+
+* **Two-stage hints.** Open a small hint first. If you are still stuck, ask for a stronger hint. The stronger hint gives more specific guidance and shows the formula for the question. Hints do not affect your score or streak.
+* **Worked examples.** Before you try a question, open a similar solved question. It uses the same topic and difficulty, and picks the same question style when it can, so you can see the full working before you start your own attempt.
+* **Step-by-step solutions.** When you reveal a solution, it shows one stage at a time. Try the next stage yourself, then reveal it. You can also press Show full solution to see everything at once.
+* **Explain my mistake.** If your checked answer is wrong, the site explains the likely misunderstanding. You also get an explanation after you mark an attempt as needs practice. It names the likely slip, a common trap for that topic and a way to fix it.
 
 The aim is not just to help you get the right answer. It is also to help you understand why that answer is correct.
 
-### Choose your difficulty
+### Difficulty that grows with you
 
 You can choose between three difficulty levels:
 
@@ -79,7 +83,7 @@ You can choose between three difficulty levels:
 * Standard (medium)
 * Challenge (hard)
 
-This lets you start with easier questions and work your way up when you feel ready.
+With Step up on, the site uses your past accuracy on the topic as a starting point. It moves up one level after two right answers in a row, and steps back down one level after a wrong answer. Each topic, mixed set and topic mix keeps its own level, so you can make progress at your own pace.
 
 ### Check your answers
 
@@ -127,12 +131,13 @@ You can switch between light and dark mode. On a desktop screen you can resize t
 1. Open the website.
 2. Choose Pure Maths, Statistics, Mechanics or mixed practice.
 3. Pick a topic.
-4. Choose your difficulty.
-5. Answer the question.
-6. Open a hint if you want one.
-7. Reveal the answer and read the solution.
-8. Mark yourself right or wrong.
-9. Keep practising and track your progress.
+4. Choose your difficulty. With Step up on, the site raises the level as you get questions right.
+5. Open a worked example if you want to see a similar solved question first.
+6. Answer the question.
+7. Open a small hint if you want one. Ask for a stronger hint if you are still stuck.
+8. Reveal the solution one step at a time, or show the full solution.
+9. Mark yourself right or wrong. If you get it wrong, read Explain my mistake.
+10. Keep practising and track your progress.
 
 You do NOT need to create an account to use the website.
 
@@ -140,7 +145,7 @@ You do NOT need to create an account to use the website.
 
 ### Tools and structure
 
-The website is a static site with no build step and no framework. It uses plain HTML, CSS and JavaScript. KaTeX is bundled in `assets/katex.js` and `assets/katex.css` for maths notation. The NumWorks calculator is loaded in an iframe from NumWorks. Progress is stored locally in the browser.
+The main website is a static site with no build step and no framework. It uses plain HTML, CSS and JavaScript. KaTeX is bundled in `assets/katex.js` and `assets/katex.css` for maths notation. The NumWorks calculator is loaded in an iframe from NumWorks. Progress is stored locally in the browser. The report form is the exception: it sends reports to a separate Cloudflare Worker.
 
 The main files are:
 
@@ -155,8 +160,9 @@ The main files are:
 * `assets/legacy.js`: the expression tree and differentiation engine used by the legacy differentiation topics.
 * `assets/graph.js`: small SVG graph renderer for questions and solutions that include a diagram.
 * `assets/problem.js`: the problem solving generator for linked problems, spot the mistake and which answer is wrong.
-* `assets/app.js`: all interface logic, including views, question rendering, answer revealing, self-marking, infinite tests, progress, review list, loading cards, sidebar controls and specification code display.
+* `assets/app.js`: all interface logic, including views, question rendering, answer revealing, self-marking, infinite tests, progress, review list, loading cards, sidebar controls, specification code display and the report form.
 * `assets/styles.css`: all layout, colour, animation and responsive styles.
+* `workers/reports/`: the separate Cloudflare Worker for report submissions. It checks CAPTCHA responses, stores report records in D1 and sends report notifications by email.
 
 ### How a question is generated
 
@@ -189,13 +195,21 @@ A generator can choose different question types or harder numbers for each level
 
 ### Hints, formulas and calculator tags
 
-Every topic has a short method hint in `engine.js`. A topic can also have a list of formulas in `TOPIC_FORMULAS`. The formula list is attached to each generated question as `formula`, and `app.js` renders it under the hint text. A question can override the topic hint or formula if it needs its own version.
+Every topic has a small method hint in `engine.js`, plus a list of formulas in `TOPIC_FORMULAS`. `app.js` shows the small hint first. A stronger hint comes from the first step of the question or an optional `hintStrong` field, and the formula list is attached to each generated question as `formula`. A question can override the topic hint or formula if it needs its own version.
+
+Each topic also has a common misunderstanding in `TOPIC_MISCONCEPTIONS`. `app.js` uses this, together with the result from `answer-check.js`, to build the Explain my mistake box after a wrong answer.
 
 Calculator tagging uses two layers. A question can set `calc: true` or `calc: false`. If it does not set a value, `needsCalculator` checks the topic against the `NO_CALC_TOPICS` set. This lets individual questions override the topic default.
 
-### Worked solutions
+### Worked solutions and worked examples
 
 Topic generators build the solution steps at the same time as the question. Each step has an optional `lead` sentence and a LaTeX line in `tex`. The answer is calculated first, then the steps show the method using the same values. Some questions also include a solution graph generated by `graph.js`.
+
+In the app, the answer stays hidden until the last step is shown. Each click on Show next step reveals one more stage, and Show full solution reveals everything. Worked examples use the same topic and difficulty with a different seed, choose the closest matching question style, and show the full solution before the student tries their own question.
+
+### Difficulty progression
+
+With Step up on, each practice view keeps its own target level and right-answer streak in `adaptiveMap` inside `localStorage`. A new view starts from the student's past accuracy: Warm up by default, Standard after at least 4 answers with 70% right, and Challenge after at least 8 answers with 85% right. Two right answers in a row move the target up one allowed level, and a wrong answer moves it down one level.
 
 ### Large data set questions
 
@@ -238,31 +252,6 @@ python3 -m http.server 8000
 ```
 
 Then open `http://localhost:8000/` in a browser.
-
-## Problem reports and human check
-
-The report button on each question needs a small server. It serves the site, issues and checks [Cap](https://trycap.dev) challenges, and sends reports to the developer. The Cap widget is pinned to `cap-widget@0.1.69` in `index.html`.
-
-1. Install the server dependency:
-
-```bash
-cd server && npm install
-```
-
-2. Copy `server/.env.example` to `server/.env` and fill in:
-
-* `CAP_SECRET`: at least 16 random bytes, for example `openssl rand -hex 32`. The secret stays on the server.
-* At least one report delivery channel: `GITHUB_TOKEN` (opens an issue in `friendcodes/sigmamath`), `REPORT_WEBHOOK_URL`, or `RESEND_API_KEY` with `REPORT_EMAIL_TO`.
-
-3. Start the server from the `server` folder:
-
-```bash
-npm start
-```
-
-Then open `http://localhost:3000/`. Reports are also saved to `server/data/reports.jsonl`, and every token is checked once on the server before a report is saved or sent.
-
-The pages call the same-origin endpoints `/cap/` and `/api/report` by default. To keep the site on static hosting and run the server elsewhere, set `window.SIGMAMATH_CONFIG` in `index.html` to the server's full HTTPS URLs and set `ALLOWED_ORIGINS` in `server/.env` to the site's origin.
 
 ## Contributing
 

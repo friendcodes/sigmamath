@@ -13,7 +13,7 @@ function ratCombo(items) {
   return list.map((it, i) => {
     const sgn = it.k.n < 0 ? (i === 0 ? '-' : ' - ') : (i === 0 ? '' : ' + ');
     const a = Math.abs(it.k.n);
-    let coef = (it.k.d === 1 && a === 1) ? '' : (it.k.d === 1 ? String(a) : '\\frac{' + a + '}{' + it.k.d + '}');
+    let coef = (it.k.d === 1 && a === 1) ? '' : (it.k.d === 1 ? String(a) : '\\\\frac{' + a + '}{' + it.k.d + '}');
     return sgn + ((coef + it.body) || '1');
   }).join('');
 }
@@ -40,7 +40,7 @@ topic({
           prompt: 'Find the gradient of the curve $y = ' + fx + '$ at the point $(' + x0 + ', ' + y0 + ')$. Give your answer as an exact integer.',
           tex: '', answerTex: 'm = ' + m, difficulty: 1,
           steps: [
-            step('Differentiate the cubic term by term', '\\frac{dy}{dx} = ' + dfx),
+            step('Differentiate the cubic term by term', '\\\\frac{dy}{dx} = ' + dfx),
             step('Substitute x = ' + x0 + ' into the gradient function', 'm = ' + dfx.replace(/x/g, '(' + x0 + ')') + ' = ' + m),
           ],
         });
@@ -52,9 +52,9 @@ topic({
         prompt: 'The tangent to the curve $y = ' + fx + '$ at the point where $x = p$ is parallel to the line $' + line + '$. Find the value of $p$.',
         tex: '', answerTex: 'p = ' + x0, difficulty: 1,
         steps: [
-          step('Differentiate the curve', '\\frac{dy}{dx} = ' + polyTex([[2 * a, 1], [b, 0]])),
+          step('Differentiate the curve', '\\\\frac{dy}{dx} = ' + polyTex([[2 * a, 1], [b, 0]])),
           step('Parallel lines have equal gradients', polyTex([[2 * a, 1], [b, 0]]) + ' = ' + m),
-          step('Solve for p', (2 * a) + 'p = ' + (m - b) + ' \\\\;\\Rightarrow\\\\; p = ' + x0),
+          step('Solve for p', (2 * a) + 'p = ' + (m - b) + ' \\\\;\\\\Rightarrow\\\\; p = ' + x0),
         ],
       });
     }
@@ -69,7 +69,7 @@ topic({
           prompt: 'Find the equation of the tangent to the curve $y = ' + fx + '$ at the point where $x = ' + x0 + '$. Give your answer in the form $y = mx + c$.',
           tex: '', answerTex: eq, difficulty: 2,
           steps: [
-            step('Differentiate', '\\frac{dy}{dx} = ' + polyTex([[3 * a, 2], [2 * b, 1], [c, 0]])),
+            step('Differentiate', '\\\\frac{dy}{dx} = ' + polyTex([[3 * a, 2], [2 * b, 1], [c, 0]])),
             step('Find the gradient at x = ' + x0, 'm = ' + m),
             step('Find the y-coordinate', 'y = ' + fx.replace(/x/g, '(' + x0 + ')') + ' = ' + y0),
             step('Use y − y₁ = m(x − x₁)', 'y ' + (y0 < 0 ? '+ ' + (-y0) : '- ' + y0) + ' = ' + m + '(x ' + (x0 < 0 ? '+ ' + (-x0) : '- ' + x0) + ')'),
@@ -86,10 +86,10 @@ topic({
         prompt: 'Find the equation of the normal to the curve $y = ' + fx + '$ at the point where $x = ' + x0 + '$. Give your answer in the form $y = mx + c$, with fractions in simplest form.',
         tex: '', answerTex: eq, difficulty: 2,
         steps: [
-          step('Differentiate', '\\frac{dy}{dx} = ' + polyTex([[2 * a, 1], [b, 0]])),
+          step('Differentiate', '\\\\frac{dy}{dx} = ' + polyTex([[2 * a, 1], [b, 0]])),
           step('Find the tangent gradient at x = ' + x0, 'm_T = ' + m),
-          step('The normal gradient is the negative reciprocal', 'm_N = -\\frac{1}{' + m + '} = ' + ratTex(mn)),
-          step('Find the point on the curve', 'y = ' + y0 + ' \\\\;\\Rightarrow\\\\; (' + x0 + ', ' + y0 + ')'),
+          step('The normal gradient is the negative reciprocal', 'm_N = -\\\\frac{1}{' + m + '} = ' + ratTex(mn)),
+          step('Find the point on the curve', 'y = ' + y0 + ' \\\\;\\\\Rightarrow\\\\; (' + x0 + ', ' + y0 + ')'),
           step('Use y − y₁ = m(x − x₁) and simplify', eq),
         ],
       });
@@ -104,10 +104,10 @@ topic({
       const mn = rat(-1, m), eqN = lineFromPoint(mn, x0, y0), eqT = lineFromPoint(rat(m, 1), x0, y0);
       return mk({
         prompt: 'The tangent to the curve $y = ' + fx + '$ at the point $P$ where $x = ' + x0 + '$ meets the $y$-axis at $Q$. Find the equation of the normal at $P$, and the $y$-coordinate of $Q$.',
-        tex: '', answerTex: '\\text{Normal: } ' + eqN + '; \\qquad Q = (0, ' + (y0 - m * x0) + ')', difficulty: 3,
+        tex: '', answerTex: '\\\\text{Normal: } ' + eqN + '; \\\\qquad Q = (0, ' + (y0 - m * x0) + ')', difficulty: 3,
         steps: [
           step('Differentiate and evaluate the tangent gradient at x = ' + x0, 'm_T = ' + m),
-          step('Find the coordinates of P', 'y = ' + y0 + ' \\\\;\\Rightarrow\\\\; P(' + x0 + ', ' + y0 + ')'),
+          step('Find the coordinates of P', 'y = ' + y0 + ' \\\\;\\\\Rightarrow\\\\; P(' + x0 + ', ' + y0 + ')'),
           step('Find the tangent equation to locate Q', eqT + ', so Q = (0, ' + (y0 - m * x0) + ')'),
           step('Normal gradient: m_N = −1/m_T', 'm_N = ' + ratTex(mn)),
           step('Use the point P to find the normal', eqN),
@@ -127,11 +127,11 @@ topic({
     const m0 = 3 * k * k + 2 * a * k + b;
     return mk({
       prompt: 'The tangent to the curve $y = ' + fx + '$ at the point where $x = k$ ($k \\ne 0$) passes through the origin. Find the value of $k$, and the equation of this tangent.',
-      tex: '', answerTex: 'k = ' + k + ', \\qquad y = ' + m0 + 'x', difficulty: 3,
+      tex: '', answerTex: 'k = ' + k + ', \\\\qquad y = ' + m0 + 'x', difficulty: 3,
       steps: [
         step('Write the condition for the tangent at x = k to pass through (0, 0)', "y(k) = k\\\\,f'(k)"),
-        step('Differentiate and substitute the curve', 'k^{3} + ' + a + 'k^{2} + ' + (b === 0 ? '' : b + 'k') + ' = k\\left(3k^{2} + ' + (2 * a) + 'k' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '\\right)'),
-        step('Expand and cancel like terms', 'k^{3} + ' + a + 'k^{2} = 3k^{3} + ' + (2 * a) + 'k^{2} \\\\;\\Rightarrow\\\\; 2k^{2}(k + ' + (a / 2) + ') = 0'),
+        step('Differentiate and substitute the curve', 'k^{3} + ' + a + 'k^{2} + ' + (b === 0 ? '' : b + 'k') + ' = k\\\\left(3k^{2} + ' + (2 * a) + 'k' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '\\\\right)'),
+        step('Expand and cancel like terms', 'k^{3} + ' + a + 'k^{2} = 3k^{3} + ' + (2 * a) + 'k^{2} \\\\;\\\\Rightarrow\\\\; 2k^{2}(k + ' + (a / 2) + ') = 0'),
         step('Since k ≠ 0, solve for k', 'k = ' + k),
         step('Substitute k into the gradient', 'm = 3(' + k + ')^{2} + ' + (2 * a) + '(' + k + ')' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + ' = ' + m0),
         step('The tangent through the origin has equation y = mx', 'y = ' + m0 + 'x'),
@@ -155,12 +155,12 @@ topic({
         const y0 = d, y1 = f(2 * a);
         return mk({
           prompt: 'Find the coordinates of both stationary points of the curve $y = ' + fx + '$, and classify each one.',
-          tex: '', answerTex: '(0, ' + y0 + ') \\text{ is a local maximum}; \\quad (' + (2 * a) + ', ' + y1 + ') \\text{ is a local minimum}', difficulty: 1,
+          tex: '', answerTex: '(0, ' + y0 + ') \\\\text{ is a local maximum}; \\\\quad (' + (2 * a) + ', ' + y1 + ') \\\\text{ is a local minimum}', difficulty: 1,
           steps: [
-            step('Differentiate', '\\frac{dy}{dx} = 3x^{2} - ' + (6 * a) + 'x = 3x(x - ' + (2 * a) + ')'),
-            step('Set dy/dx = 0', 'x = 0 \\quad \\text{or} \\quad x = ' + (2 * a)),
-            step('Substitute to find y', 'x = 0: y = ' + y0 + '; \\qquad x = ' + (2 * a) + ': y = ' + y1),
-            step('Use the second derivative', '\\frac{d^{2}y}{dx^{2}} = 6x - ' + (6 * a) + '; \\quad x = 0 \\Rightarrow -' + (6 * a) + ' < 0, \\quad x = ' + (2 * a) + ' \\Rightarrow ' + (6 * a) + ' > 0'),
+            step('Differentiate', '\\\\frac{dy}{dx} = 3x^{2} - ' + (6 * a) + 'x = 3x(x - ' + (2 * a) + ')'),
+            step('Set dy/dx = 0', 'x = 0 \\\\quad \\\\text{or} \\\\quad x = ' + (2 * a)),
+            step('Substitute to find y', 'x = 0: y = ' + y0 + '; \\\\qquad x = ' + (2 * a) + ': y = ' + y1),
+            step('Use the second derivative', '\\\\frac{d^{2}y}{dx^{2}} = 6x - ' + (6 * a) + '; \\\\quad x = 0 \\\\Rightarrow -' + (6 * a) + ' < 0, \\\\quad x = ' + (2 * a) + ' \\\\Rightarrow ' + (6 * a) + ' > 0'),
             step('State the conclusion', 'local maximum at (0, ' + y0 + '), local minimum at (' + (2 * a) + ', ' + y1 + ')'),
           ],
           solutionGraph: { type: 'plot', xmin: -1, xmax: 2 * a + 1, ymin: y1 - 5, ymax: y0 + 5, aria: 'Cubic with stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], points: [{ x: 0, y: y0, cls: 2, label: 'max' }, { x: 2 * a, y: y1, cls: 3, label: 'min' }] },
@@ -171,12 +171,12 @@ topic({
       const yMin = c - k ** 4;
       return mk({
         prompt: 'The curve $y = ' + fx + '$ has three stationary points. Find their coordinates and determine the nature of each one.',
-        tex: '', answerTex: '(0, ' + c + ') \\text{ is a maximum}; \\quad (\\pm ' + k + ', ' + yMin + ') \\text{ are minima}', difficulty: 1,
+        tex: '', answerTex: '(0, ' + c + ') \\\\text{ is a maximum}; \\\\quad (\\pm ' + k + ', ' + yMin + ') \\\\text{ are minima}', difficulty: 1,
         steps: [
-          step('Differentiate', '\\frac{dy}{dx} = 4x^{3} - ' + (4 * k * k) + 'x = 4x(x^{2} - ' + (k * k) + ')'),
-          step('Set dy/dx = 0', 'x = 0 \\quad \\text{or} \\quad x = \\pm ' + k),
-          step('Find the y-coordinates', 'x = 0 \\Rightarrow y = ' + c + '; \\qquad x = \\pm ' + k + ' \\Rightarrow y = ' + yMin),
-          step('Use the second derivative', '\\frac{d^{2}y}{dx^{2}} = 12x^{2} - ' + (4 * k * k) + '; \\quad x = 0 \\Rightarrow -' + (4 * k * k) + ' < 0; \\quad x = \\pm ' + k + ' \\Rightarrow ' + (8 * k * k) + ' > 0'),
+          step('Differentiate', '\\\\frac{dy}{dx} = 4x^{3} - ' + (4 * k * k) + 'x = 4x(x^{2} - ' + (k * k) + ')'),
+          step('Set dy/dx = 0', 'x = 0 \\\\quad \\\\text{or} \\\\quad x = \\\\pm ' + k),
+          step('Find the y-coordinates', 'x = 0 \\\\Rightarrow y = ' + c + '; \\\\qquad x = \\\\pm ' + k + ' \\\\Rightarrow y = ' + yMin),
+          step('Use the second derivative', '\\\\frac{d^{2}y}{dx^{2}} = 12x^{2} - ' + (4 * k * k) + '; \\\\quad x = 0 \\\\Rightarrow -' + (4 * k * k) + ' < 0; \\\\quad x = \\\\pm ' + k + ' \\\\Rightarrow ' + (8 * k * k) + ' > 0'),
           step('State the conclusion', '(0, ' + c + ') is a maximum; (' + k + ', ' + yMin + ') and (-' + k + ', ' + yMin + ') are minima'),
         ],
         solutionGraph: { type: 'plot', xmin: -k - 1.5, xmax: k + 1.5, ymin: yMin - 4, ymax: c + 4, aria: 'Quartic with stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], points: [{ x: 0, y: c, cls: 2, label: 'max' }, { x: k, y: yMin, cls: 3, label: 'min' }, { x: -k, y: yMin, cls: 3 }] },
@@ -194,26 +194,26 @@ topic({
         const xs = [p1 - 2, p1, p2, p2 + 2].map(f);
         return mk({
           prompt: 'Find the coordinates of both stationary points of the curve $y = ' + fx + '$ and determine their nature. Give each $x$-coordinate as an integer.',
-          tex: '', answerTex: '(' + p1 + ', ' + y1 + ') \\text{ is a local ' + n1 + '}; \\quad (' + p2 + ', ' + y2 + ') \\text{ is a local ' + n2 + '}', difficulty: 2,
+          tex: '', answerTex: '(' + p1 + ', ' + y1 + ') \\\\text{ is a local ' + n1 + '}; \\\\quad (' + p2 + ', ' + y2 + ') \\\\text{ is a local ' + n2 + '}', difficulty: 2,
           steps: [
-            step('Differentiate', '\\frac{dy}{dx} = ' + polyTex([[3 * a, 2], [2 * b, 1], [c, 0]]) + ' = ' + (3 * a === 1 ? '' : 3 * a) + linFactor(p1) + linFactor(p2)),
-            step('Set dy/dx = 0', 'x = ' + p1 + ' \\quad \\text{or} \\quad x = ' + p2),
-            step('Substitute to find y', 'y(' + p1 + ') = ' + y1 + '; \\qquad y(' + p2 + ') = ' + y2),
-            step('Find the second derivative', '\\frac{d^{2}y}{dx^{2}} = ' + polyTex([[6 * a, 1], [2 * b, 0]])),
-            step('Classify each point', 'x = ' + p1 + ': ' + (6 * a * p1 + 2 * b) + ' \\Rightarrow \\text{' + n1 + '}; \\qquad x = ' + p2 + ': ' + (6 * a * p2 + 2 * b) + ' \\Rightarrow \\text{' + n2 + '}'),
+            step('Differentiate', '\\\\frac{dy}{dx} = ' + polyTex([[3 * a, 2], [2 * b, 1], [c, 0]]) + ' = ' + (3 * a === 1 ? '' : 3 * a) + linFactor(p1) + linFactor(p2)),
+            step('Set dy/dx = 0', 'x = ' + p1 + ' \\\\quad \\\\text{or} \\\\quad x = ' + p2),
+            step('Substitute to find y', 'y(' + p1 + ') = ' + y1 + '; \\\\qquad y(' + p2 + ') = ' + y2),
+            step('Find the second derivative', '\\\\frac{d^{2}y}{dx^{2}} = ' + polyTex([[6 * a, 1], [2 * b, 0]])),
+            step('Classify each point', 'x = ' + p1 + ': ' + (6 * a * p1 + 2 * b) + ' \\\\Rightarrow \\\\text{' + n1 + '}; \\\\qquad x = ' + p2 + ': ' + (6 * a * p2 + 2 * b) + ' \\\\Rightarrow \\\\text{' + n2 + '}'),
           ],
           solutionGraph: { type: 'plot', xmin: p1 - 3, xmax: p2 + 3, ymin: Math.min.apply(null, xs) - 3, ymax: Math.max.apply(null, xs) + 3, aria: 'Cubic with stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], points: [{ x: p1, y: y1, cls: 2, label: n1 }, { x: p2, y: y2, cls: 3, label: n2 }] },
         });
       }
-      const a = pick(r, [1, 2, 3, 4]), f = x => x + a * a / x, fx = 'x + \\frac{' + (a * a) + '}{x}';
+      const a = pick(r, [1, 2, 3, 4]), f = x => x + a * a / x, fx = 'x + \\\\frac{' + (a * a) + '}{x}';
       return mk({
         prompt: 'The curve $y = ' + fx + '$ is defined for $x \\ne 0$. Find the coordinates of its two stationary points and determine their nature.',
-        tex: '', answerTex: '(' + a + ', ' + (2 * a) + ') \\text{ is a local minimum}; \\quad (-' + a + ', -' + (2 * a) + ') \\text{ is a local maximum}', difficulty: 2,
+        tex: '', answerTex: '(' + a + ', ' + (2 * a) + ') \\\\text{ is a local minimum}; \\\\quad (-' + a + ', -' + (2 * a) + ') \\\\text{ is a local maximum}', difficulty: 2,
         steps: [
-          step('Rewrite and differentiate', 'y = x + ' + (a * a) + 'x^{-1} \\\\;\\Rightarrow\\\\; \\frac{dy}{dx} = 1 - \\frac{' + (a * a) + '}{x^{2}}'),
-          step('Set dy/dx = 0', 'x^{2} = ' + (a * a) + ' \\\\;\\Rightarrow\\\\; x = \\pm ' + a),
-          step('Find the y-coordinates', 'x = ' + a + ': y = ' + (2 * a) + '; \\qquad x = -' + a + ': y = -' + (2 * a)),
-          step('Use the second derivative', '\\frac{d^{2}y}{dx^{2}} = \\frac{' + (2 * a * a) + '}{x^{3}}; \\quad x = ' + a + ' \\Rightarrow > 0 \\text{ (minimum)}; \\quad x = -' + a + ' \\Rightarrow < 0 \\text{ (maximum)}'),
+          step('Rewrite and differentiate', 'y = x + ' + (a * a) + 'x^{-1} \\\\;\\\\Rightarrow\\\\; \\\\frac{dy}{dx} = 1 - \\\\frac{' + (a * a) + '}{x^{2}}'),
+          step('Set dy/dx = 0', 'x^{2} = ' + (a * a) + ' \\\\;\\\\Rightarrow\\\\; x = \\\\pm ' + a),
+          step('Find the y-coordinates', 'x = ' + a + ': y = ' + (2 * a) + '; \\\\qquad x = -' + a + ': y = -' + (2 * a)),
+          step('Use the second derivative', '\\\\frac{d^{2}y}{dx^{2}} = \\\\frac{' + (2 * a * a) + '}{x^{3}}; \\\\quad x = ' + a + ' \\\\Rightarrow > 0 \\\\text{ (minimum)}; \\\\quad x = -' + a + ' \\\\Rightarrow < 0 \\\\text{ (maximum)}'),
         ],
         solutionGraph: { type: 'plot', xmin: -3 * a, xmax: 3 * a, ymin: -3 * 2 * a, ymax: 3 * 2 * a, aria: 'Reciprocal curve with stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx, from: -3 * a, to: -0.2 }, { fn: f, cls: 1, from: 0.2, to: 3 * a }], points: [{ x: a, y: 2 * a, cls: 3, label: 'min' }, { x: -a, y: -2 * a, cls: 2, label: 'max' }] },
       });
@@ -229,13 +229,13 @@ topic({
       const xs = [P - 2, P, Q, Q + 2].map(f);
       return mk({
         prompt: 'The curve $y = ' + fx + '$ has a stationary point where $x = ' + P + '$. Find the coordinates of the other stationary point and determine its nature.',
-        tex: '', answerTex: '(' + Q + ', ' + y2 + ') \\text{ is a local ' + n2 + '}', difficulty: 3,
+        tex: '', answerTex: '(' + Q + ', ' + y2 + ') \\\\text{ is a local ' + n2 + '}', difficulty: 3,
         steps: [
-          step('Differentiate', '\\frac{dy}{dx} = ' + polyTex([[3, 2], [2 * B, 1], [C, 0]])),
-          step('Since x = ' + P + ' is a stationary point, (x − ' + P + ') is a factor', '\\frac{dy}{dx} = 3' + linFactor(P) + linFactor(Q)),
-          step('Solve dy/dx = 0', 'x = ' + P + ' \\quad \\text{or} \\quad x = ' + Q),
+          step('Differentiate', '\\\\frac{dy}{dx} = ' + polyTex([[3, 2], [2 * B, 1], [C, 0]])),
+          step('Since x = ' + P + ' is a stationary point, (x − ' + P + ') is a factor', '\\\\frac{dy}{dx} = 3' + linFactor(P) + linFactor(Q)),
+          step('Solve dy/dx = 0', 'x = ' + P + ' \\\\quad \\\\text{or} \\\\quad x = ' + Q),
           step('Find the y-coordinate at x = ' + Q, 'y = ' + y2),
-          step('Use the second derivative', '\\frac{d^{2}y}{dx^{2}} = ' + polyTex([[6, 1], [2 * B, 0]]) + '; \\quad x = ' + Q + ' \\Rightarrow ' + sd2 + ' \\\\;\\Rightarrow\\\\; \\text{' + n2 + '}'),
+          step('Use the second derivative', '\\\\frac{d^{2}y}{dx^{2}} = ' + polyTex([[6, 1], [2 * B, 0]]) + '; \\\\quad x = ' + Q + ' \\\\Rightarrow ' + sd2 + ' \\\\;\\\\Rightarrow\\\\; \\\\text{' + n2 + '}'),
         ],
         solutionGraph: { type: 'plot', xmin: P - 3, xmax: Q + 3, ymin: Math.min.apply(null, xs) - 3, ymax: Math.max.apply(null, xs) + 3, aria: 'Cubic with both stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], points: [{ x: P, y: f(P), cls: 2, label: 'given' }, { x: Q, y: y2, cls: 3, label: n2 }] },
       });
@@ -247,13 +247,13 @@ topic({
     const yP = f(p), yQ = f(q), nP = 6 * p + 2 * a > 0 ? 'minimum' : 'maximum', nQ = 6 * q + 2 * a > 0 ? 'minimum' : 'maximum';
     return mk({
       prompt: 'The curve $y = ' + fx + '$ has stationary points at $x = ' + p + '$ and $x = ' + q + '$, and passes through the point $(0, ' + c + ')$. Find the constants $a$, $b$ and $c$, and determine the nature of each stationary point.',
-      tex: '', answerTex: 'a = ' + a + ', \\\\; b = ' + b + ', \\\\; c = ' + c + '; \\quad x = ' + p + ' \\text{ is a ' + nP + '}, \\\\; x = ' + q + ' \\text{ is a ' + nQ + '}', difficulty: 3,
+      tex: '', answerTex: 'a = ' + a + ', \\\\; b = ' + b + ', \\\\; c = ' + c + '; \\\\quad x = ' + p + ' \\\\text{ is a ' + nP + '}, \\\\; x = ' + q + ' \\\\text{ is a ' + nQ + '}', difficulty: 3,
       steps: [
-        step('Differentiate', '\\frac{dy}{dx} = 3x^{2} + 2ax + b'),
+        step('Differentiate', '\\\\frac{dy}{dx} = 3x^{2} + 2ax + b'),
         step('The stationary x-values are roots of the derivative', '3x^{2} + 2ax + b = 3(x - ' + p + ')(x - ' + q + ')'),
-        step('Expand and compare coefficients', '3x^{2} - ' + (3 * sum) + 'x + ' + (3 * p * q) + ' \\\\;\\Rightarrow\\\\; a = ' + a + ', \\\\; b = ' + b),
+        step('Expand and compare coefficients', '3x^{2} - ' + (3 * sum) + 'x + ' + (3 * p * q) + ' \\\\;\\\\Rightarrow\\\\; a = ' + a + ', \\\\; b = ' + b),
         step('The curve passes through (0, ' + c + ')', 'c = ' + c),
-        step('Find the second derivative and classify', '\\frac{d^{2}y}{dx^{2}} = 6x + 2a; \\quad x = ' + p + ': ' + (6 * p + 2 * a) + ' \\Rightarrow ' + nP + '; \\quad x = ' + q + ': ' + (6 * q + 2 * a) + ' \\Rightarrow ' + nQ),
+        step('Find the second derivative and classify', '\\\\frac{d^{2}y}{dx^{2}} = 6x + 2a; \\\\quad x = ' + p + ': ' + (6 * p + 2 * a) + ' \\\\Rightarrow ' + nP + '; \\\\quad x = ' + q + ': ' + (6 * q + 2 * a) + ' \\\\Rightarrow ' + nQ),
       ],
       solutionGraph: { type: 'plot', xmin: p - 2, xmax: q + 2, ymin: Math.min(yP, yQ) - 5, ymax: Math.max(yP, yQ) + 5, aria: 'Cubic with the two stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], points: [{ x: p, y: yP, cls: 2, label: nP }, { x: q, y: yQ, cls: 3, label: nQ }] },
     });
@@ -272,25 +272,25 @@ topic({
         const S = pick(r, [12, 16, 20, 24, 30]), x0 = S / 2, P = S * S / 4;
         return mk({
           prompt: 'Two positive numbers have sum ' + S + '. One number is $x$. The product of the two numbers is $P$. Show that $P$ is a maximum when the two numbers are equal, and state that maximum product.',
-          tex: '', answerTex: 'x = ' + x0 + ', \\qquad P_{\\max} = ' + P, difficulty: 1,
+          tex: '', answerTex: 'x = ' + x0 + ', \\\\qquad P_{\\\\max} = ' + P, difficulty: 1,
           steps: [
             step('Write the product in terms of x', 'P = x(' + S + ' - x) = ' + S + 'x - x^{2}'),
-            step('Differentiate and set dP/dx = 0', '\\frac{dP}{dx} = ' + S + ' - 2x = 0 \\\\;\\Rightarrow\\\\; x = ' + x0),
-            step('Justify the maximum', '\\frac{d^{2}P}{dx^{2}} = -2 < 0 \\\\;\\Rightarrow\\\\; \\text{maximum}'),
-            step('Find the other number and the product', '\\text{other number} = ' + (S - x0) + ', \\quad P_{\\max} = ' + x0 + ' \\times ' + (S - x0) + ' = ' + P),
+            step('Differentiate and set dP/dx = 0', '\\\\frac{dP}{dx} = ' + S + ' - 2x = 0 \\\\;\\\\Rightarrow\\\\; x = ' + x0),
+            step('Justify the maximum', '\\\\frac{d^{2}P}{dx^{2}} = -2 < 0 \\\\;\\\\Rightarrow\\\\; \\\\text{maximum}'),
+            step('Find the other number and the product', '\\\\text{other number} = ' + (S - x0) + ', \\\\quad P_{\\\\max} = ' + x0 + ' \\\\times ' + (S - x0) + ' = ' + P),
           ],
         });
       }
       const A = pick(r, [16, 36, 64, 100]), x0 = Math.sqrt(A), P = 4 * x0;
       return mk({
         prompt: 'A rectangle has area ' + A + ' cm². Its width is $x$ cm. Find the value of $x$ that minimises the perimeter, and state the minimum perimeter.',
-        tex: '', answerTex: 'x = ' + x0 + '\\text{ cm}, \\qquad P_{\\min} = ' + P + '\\text{ cm}', difficulty: 1,
+        tex: '', answerTex: 'x = ' + x0 + '\\\\text{ cm}, \\\\qquad P_{\\\\min} = ' + P + '\\\\text{ cm}', difficulty: 1,
         steps: [
-          step('Let the height be h. The area gives h in terms of x', 'h = \\frac{' + A + '}{x}'),
-          step('Write the perimeter', 'P = 2x + 2h = 2x + \\frac{' + (2 * A) + '}{x}'),
-          step('Differentiate and set dP/dx = 0', '\\frac{dP}{dx} = 2 - \\frac{' + (2 * A) + '}{x^{2}} = 0 \\\\;\\Rightarrow\\\\; x^{2} = ' + A + ' \\\\;\\Rightarrow\\\\; x = ' + x0),
-          step('Justify the minimum', '\\frac{d^{2}P}{dx^{2}} = \\frac{' + (4 * A) + '}{x^{3}} > 0 \\\\;\\Rightarrow\\\\; \\text{minimum}'),
-          step('Find the minimum perimeter', 'h = ' + x0 + ', \\quad P_{\\min} = 4(' + x0 + ') = ' + P + '\\text{ cm}'),
+          step('Let the height be h. The area gives h in terms of x', 'h = \\\\frac{' + A + '}{x}'),
+          step('Write the perimeter', 'P = 2x + 2h = 2x + \\\\frac{' + (2 * A) + '}{x}'),
+          step('Differentiate and set dP/dx = 0', '\\\\frac{dP}{dx} = 2 - \\\\frac{' + (2 * A) + '}{x^{2}} = 0 \\\\;\\\\Rightarrow\\\\; x^{2} = ' + A + ' \\\\;\\\\Rightarrow\\\\; x = ' + x0),
+          step('Justify the minimum', '\\\\frac{d^{2}P}{dx^{2}} = \\\\frac{' + (4 * A) + '}{x^{3}} > 0 \\\\;\\\\Rightarrow\\\\; \\\\text{minimum}'),
+          step('Find the minimum perimeter', 'h = ' + x0 + ', \\\\quad P_{\\\\min} = 4(' + x0 + ') = ' + P + '\\\\text{ cm}'),
         ],
       });
     }
@@ -300,13 +300,13 @@ topic({
         const S = x => x * x + 4 * V / x;
         return mk({
           prompt: 'An open-topped box has a square base of side $x$ cm and volume ' + fmt(V, 2) + ' cm³. The base and four sides are made from thin card. Find the value of $x$ that minimises the card used, and state the minimum area.',
-          tex: '', answerTex: 'x = ' + x0 + '\\text{ cm}, \\qquad S_{\\min} = ' + Smin + '\\text{ cm}^{2}', difficulty: 2,
+          tex: '', answerTex: 'x = ' + x0 + '\\\\text{ cm}, \\\\qquad S_{\\\\min} = ' + Smin + '\\\\text{ cm}^{2}', difficulty: 2,
           steps: [
-            step('Let the height be h. Use the volume', 'x^{2}h = ' + fmt(V, 2) + ' \\\\;\\Rightarrow\\\\; h = \\frac{' + fmt(V, 2) + '}{x^{2}}'),
-            step('Write the surface area', 'S = x^{2} + 4xh = x^{2} + \\frac{' + fmt(4 * V, 2) + '}{x}'),
-            step('Differentiate and set dS/dx = 0', '\\frac{dS}{dx} = 2x - \\frac{' + fmt(4 * V, 2) + '}{x^{2}} = 0 \\\\;\\Rightarrow\\\\; x^{3} = ' + fmt(2 * V, 2) + ' \\\\;\\Rightarrow\\\\; x = ' + x0),
-            step('Justify the minimum', '\\frac{d^{2}S}{dx^{2}} = 2 + \\frac{' + fmt(8 * V, 2) + '}{x^{3}} > 0 \\\\;\\Rightarrow\\\\; \\text{minimum}'),
-            step('Evaluate the minimum area', 'S_{\\min} = ' + x0 + '^{2} + \\frac{' + fmt(4 * V, 2) + '}{' + x0 + '} = ' + Smin + '\\text{ cm}^{2}'),
+            step('Let the height be h. Use the volume', 'x^{2}h = ' + fmt(V, 2) + ' \\\\;\\\\Rightarrow\\\\; h = \\\\frac{' + fmt(V, 2) + '}{x^{2}}'),
+            step('Write the surface area', 'S = x^{2} + 4xh = x^{2} + \\\\frac{' + fmt(4 * V, 2) + '}{x}'),
+            step('Differentiate and set dS/dx = 0', '\\\\frac{dS}{dx} = 2x - \\\\frac{' + fmt(4 * V, 2) + '}{x^{2}} = 0 \\\\;\\\\Rightarrow\\\\; x^{3} = ' + fmt(2 * V, 2) + ' \\\\;\\\\Rightarrow\\\\; x = ' + x0),
+            step('Justify the minimum', '\\\\frac{d^{2}S}{dx^{2}} = 2 + \\\\frac{' + fmt(8 * V, 2) + '}{x^{3}} > 0 \\\\;\\\\Rightarrow\\\\; \\\\text{minimum}'),
+            step('Evaluate the minimum area', 'S_{\\\\min} = ' + x0 + '^{2} + \\\\frac{' + fmt(4 * V, 2) + '}{' + x0 + '} = ' + Smin + '\\\\text{ cm}^{2}'),
           ],
           solutionGraph: { type: 'plot', xmin: 1, xmax: x0 * 2 + 3, ymin: 0, ymax: Smin * 2, aria: 'Surface area against x', xlabel: 'x (cm)', ylabel: 'S (cm²)', curves: [{ fn: S, cls: 1, label: 'S(x)', from: 1, to: x0 * 2 + 3 }], points: [{ x: x0, y: Smin, cls: 2, label: 'minimum' }] },
         });
@@ -315,13 +315,13 @@ topic({
       const A = x => x * (L - 2 * x);
       return mk({
         prompt: 'A rectangular enclosure is built against a straight wall. The wall forms one side, and ' + L + ' metres of fencing form the other three sides. The two sides perpendicular to the wall each have length $x$ metres. Find the value of $x$ that maximises the enclosed area, and state that maximum area.',
-        tex: '', answerTex: 'x = ' + x0 + '\\text{ m}, \\qquad A_{\\max} = ' + Amax + '\\text{ m}^{2}', difficulty: 2,
+        tex: '', answerTex: 'x = ' + x0 + '\\\\text{ m}, \\\\qquad A_{\\\\max} = ' + Amax + '\\\\text{ m}^{2}', difficulty: 2,
         steps: [
-          step('Let the side parallel to the wall be y. The fencing gives', '2x + y = ' + L + ' \\\\;\\Rightarrow\\\\; y = ' + L + ' - 2x'),
+          step('Let the side parallel to the wall be y. The fencing gives', '2x + y = ' + L + ' \\\\;\\\\Rightarrow\\\\; y = ' + L + ' - 2x'),
           step('Write the area', 'A = x(' + L + ' - 2x) = ' + L + 'x - 2x^{2}'),
-          step('Differentiate and set dA/dx = 0', '\\frac{dA}{dx} = ' + L + ' - 4x = 0 \\\\;\\Rightarrow\\\\; x = ' + x0),
-          step('Justify the maximum', '\\frac{d^{2}A}{dx^{2}} = -4 < 0 \\\\;\\Rightarrow\\\\; \\text{maximum}'),
-          step('Find y and the maximum area', 'y = ' + y0 + '\\text{ m}, \\quad A_{\\max} = ' + x0 + ' \\times ' + y0 + ' = ' + Amax + '\\text{ m}^{2}'),
+          step('Differentiate and set dA/dx = 0', '\\\\frac{dA}{dx} = ' + L + ' - 4x = 0 \\\\;\\\\Rightarrow\\\\; x = ' + x0),
+          step('Justify the maximum', '\\\\frac{d^{2}A}{dx^{2}} = -4 < 0 \\\\;\\\\Rightarrow\\\\; \\\\text{maximum}'),
+          step('Find y and the maximum area', 'y = ' + y0 + '\\\\text{ m}, \\\\quad A_{\\\\max} = ' + x0 + ' \\\\times ' + y0 + ' = ' + Amax + '\\\\text{ m}^{2}'),
         ],
         solutionGraph: { type: 'plot', xmin: 1, xmax: L / 2 - 1, ymin: 0, ymax: Amax * 1.4, aria: 'Area against x', xlabel: 'x (m)', ylabel: 'A (m²)', curves: [{ fn: A, cls: 1, label: 'A(x)', from: 1, to: L / 2 - 1 }], points: [{ x: x0, y: Amax, cls: 2, label: 'maximum' }] },
       });
@@ -332,13 +332,13 @@ topic({
       const S = x => 2 * x * x + 2 * V / x;
       return mk({
         prompt: 'A closed cylinder has radius $r$ cm and volume ' + V + 'π cm³. Find the exact radius that minimises its total surface area, show that this is a minimum, and state the minimum surface area in terms of π.',
-        tex: '', answerTex: 'r = ' + r0 + '\\text{ cm}, \\qquad S_{\\min} = ' + Smin + '\\pi\\text{ cm}^{2}', difficulty: 3, calc: false,
+        tex: '', answerTex: 'r = ' + r0 + '\\\\text{ cm}, \\\\qquad S_{\\\\min} = ' + Smin + '\\\\pi\\\\text{ cm}^{2}', difficulty: 3, calc: false,
         steps: [
-          step('Use V = πr²h to write h in terms of r', 'h = \\frac{' + V + '}{r^{2}}'),
-          step('Total surface area: two circular ends and the curved surface', 'S = 2\\pi r^{2} + 2\\pi rh = \\pi\\left(2r^{2} + \\frac{' + (2 * V) + '}{r}\\right)'),
-          step('Differentiate and set dS/dr = 0', '\\frac{dS}{dr} = \\pi\\left(4r - \\frac{' + (2 * V) + '}{r^{2}}\\right) = 0 \\\\;\\Rightarrow\\\\; r^{3} = ' + r0 ** 3 + ' \\\\;\\Rightarrow\\\\; r = ' + r0),
-          step('Justify the minimum', '\\frac{d^{2}S}{dr^{2}} = \\pi\\left(4 + \\frac{' + (4 * V) + '}{r^{3}}\\right) > 0 \\\\;\\Rightarrow\\\\; \\text{minimum}'),
-          step('State the radius and minimum surface area', 'r = ' + r0 + '\\text{ cm}, \\quad h = ' + (2 * r0) + '\\text{ cm}, \\quad S_{\\min} = ' + Smin + '\\pi\\text{ cm}^{2}'),
+          step('Use V = πr²h to write h in terms of r', 'h = \\\\frac{' + V + '}{r^{2}}'),
+          step('Total surface area: two circular ends and the curved surface', 'S = 2\\\\pi r^{2} + 2\\\\pi rh = \\\\pi\\\\left(2r^{2} + \\\\frac{' + (2 * V) + '}{r}\\\\right)'),
+          step('Differentiate and set dS/dr = 0', '\\\\frac{dS}{dr} = \\\\pi\\\\left(4r - \\\\frac{' + (2 * V) + '}{r^{2}}\\\\right) = 0 \\\\;\\\\Rightarrow\\\\; r^{3} = ' + r0 ** 3 + ' \\\\;\\\\Rightarrow\\\\; r = ' + r0),
+          step('Justify the minimum', '\\\\frac{d^{2}S}{dr^{2}} = \\\\pi\\\\left(4 + \\\\frac{' + (4 * V) + '}{r^{3}}\\\\right) > 0 \\\\;\\\\Rightarrow\\\\; \\\\text{minimum}'),
+          step('State the radius and minimum surface area', 'r = ' + r0 + '\\\\text{ cm}, \\\\quad h = ' + (2 * r0) + '\\\\text{ cm}, \\\\quad S_{\\\\min} = ' + Smin + '\\\\pi\\\\text{ cm}^{2}'),
         ],
         solutionGraph: { type: 'plot', xmin: 0.6, xmax: r0 * 2.2, ymin: 0, ymax: Smin * 1.8, aria: 'Surface area against radius', xlabel: 'r (cm)', ylabel: 'S/π (cm²)', curves: [{ fn: x => 2 * x * x + 2 * V / x, cls: 1, label: 'S/π', from: 0.6, to: r0 * 2.2 }], points: [{ x: r0, y: Smin, cls: 2, label: 'minimum' }] },
       });
@@ -346,13 +346,13 @@ topic({
     const k = pick(r, [2, 4]), V = 5 * k ** 3 / 2, h = 5 * k / 2, Cmin = 15 * k * k;
     return mk({
       prompt: 'A closed box has a square base of side $x$ cm and volume ' + V + ' cm³. The base costs 4 pence per cm² and the four sides and top together cost 1 penny per cm². Show that the cost is minimised when the base side is ' + k + ' cm, and state the minimum cost.',
-      tex: '', answerTex: 'x = ' + k + '\\text{ cm}, \\qquad C_{\\min} = ' + Cmin + '\\text{ pence}', difficulty: 3, calc: false,
+      tex: '', answerTex: 'x = ' + k + '\\\\text{ cm}, \\\\qquad C_{\\\\min} = ' + Cmin + '\\\\text{ pence}', difficulty: 3, calc: false,
       steps: [
-        step('Let the height be h. Use the volume', 'x^{2}h = ' + V + ' \\\\;\\Rightarrow\\\\; h = \\frac{' + V + '}{x^{2}}'),
-        step('Write the cost: 4x² pence for the base, and 4xh + x² pence at 1 penny per cm²', 'C = 4x^{2} + (4xh + x^{2}) = 5x^{2} + \\frac{' + (4 * V) + '}{x}'),
-        step('Differentiate and set dC/dx = 0', '\\frac{dC}{dx} = 10x - \\frac{' + (4 * V) + '}{x^{2}} = 0 \\\\;\\Rightarrow\\\\; x^{3} = ' + (4 * V / 10) + ' = ' + k ** 3 + ' \\\\;\\Rightarrow\\\\; x = ' + k),
-        step('Justify the minimum', '\\frac{d^{2}C}{dx^{2}} = 10 + \\frac{' + (8 * V) + '}{x^{3}} > 0 \\\\;\\Rightarrow\\\\; \\text{minimum}'),
-        step('Evaluate h and the minimum cost', 'h = ' + h + '\\text{ cm}, \\quad C_{\\min} = 5(' + k + ')^{2} + \\frac{' + (4 * V) + '}{' + k + '} = ' + Cmin + '\\text{ pence}'),
+        step('Let the height be h. Use the volume', 'x^{2}h = ' + V + ' \\\\;\\\\Rightarrow\\\\; h = \\\\frac{' + V + '}{x^{2}}'),
+        step('Write the cost: 4x² pence for the base, and 4xh + x² pence at 1 penny per cm²', 'C = 4x^{2} + (4xh + x^{2}) = 5x^{2} + \\\\frac{' + (4 * V) + '}{x}'),
+        step('Differentiate and set dC/dx = 0', '\\\\frac{dC}{dx} = 10x - \\\\frac{' + (4 * V) + '}{x^{2}} = 0 \\\\;\\\\Rightarrow\\\\; x^{3} = ' + (4 * V / 10) + ' = ' + k ** 3 + ' \\\\;\\\\Rightarrow\\\\; x = ' + k),
+        step('Justify the minimum', '\\\\frac{d^{2}C}{dx^{2}} = 10 + \\\\frac{' + (8 * V) + '}{x^{3}} > 0 \\\\;\\\\Rightarrow\\\\; \\\\text{minimum}'),
+        step('Evaluate h and the minimum cost', 'h = ' + h + '\\\\text{ cm}, \\\\quad C_{\\\\min} = 5(' + k + ')^{2} + \\\\frac{' + (4 * V) + '}{' + k + '} = ' + Cmin + '\\\\text{ pence}'),
       ],
     });
   },
@@ -371,23 +371,23 @@ topic({
         const grad = (3 * x0 * x0 + a) * k;
         return mk({
           prompt: 'A particle moves along the $x$-axis so that $y = x^{3} + ' + a + 'x' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '$. Given that $x$ is increasing at ' + k + ' units per second, find the rate of increase of $y$ when $x = ' + x0 + '$.',
-          tex: '', answerTex: '\\frac{dy}{dt} = ' + grad + ' \\text{ units s}^{-1}', difficulty: 1,
+          tex: '', answerTex: '\\\\frac{dy}{dt} = ' + grad + ' \\\\text{ units s}^{-1}', difficulty: 1,
           steps: [
-            step('Differentiate y with respect to x', '\\frac{dy}{dx} = 3x^{2} + ' + a),
-            step('Evaluate at x = ' + x0, '\\frac{dy}{dx} = 3(' + x0 + ')^{2} + ' + a + ' = ' + (3 * x0 * x0 + a)),
-            step('Apply the chain rule', '\\frac{dy}{dt} = \\frac{dy}{dx} \\times \\frac{dx}{dt} = ' + (3 * x0 * x0 + a) + ' \\times ' + k + ' = ' + grad),
+            step('Differentiate y with respect to x', '\\\\frac{dy}{dx} = 3x^{2} + ' + a),
+            step('Evaluate at x = ' + x0, '\\\\frac{dy}{dx} = 3(' + x0 + ')^{2} + ' + a + ' = ' + (3 * x0 * x0 + a)),
+            step('Apply the chain rule', '\\\\frac{dy}{dt} = \\\\frac{dy}{dx} \\\\times \\\\frac{dx}{dt} = ' + (3 * x0 * x0 + a) + ' \\\\times ' + k + ' = ' + grad),
           ],
         });
       }
       const r0 = int(r, 3, 9), k = pick(r, [2, 3, 4]);
       return mk({
-        prompt: 'The radius of a circular stain is decreasing at a constant rate of ' + k + ' cm/s. Find the rate at which the area is decreasing when the radius is ' + r0 + ' cm. Give your answer in terms of $\\pi$.',
-        tex: '', answerTex: '\\text{Area is decreasing at } ' + (2 * k * r0) + '\\pi\\text{ cm}^{2}\\text{s}^{-1}', difficulty: 1,
+        prompt: 'The radius of a circular stain is decreasing at a constant rate of ' + k + ' cm/s. Find the rate at which the area is decreasing when the radius is ' + r0 + ' cm. Give your answer in terms of $\\\\pi$.',
+        tex: '', answerTex: '\\\\text{Area is decreasing at } ' + (2 * k * r0) + '\\\\pi\\\\text{ cm}^{2}\\\\text{s}^{-1}', difficulty: 1,
         steps: [
-          step('Write the area in terms of the radius', 'A = \\pi r^{2} \\\\;\\Rightarrow\\\\; \\frac{dA}{dr} = 2\\pi r'),
-          step('Evaluate dA/dr at r = ' + r0, '\\frac{dA}{dr} = ' + (2 * r0) + '\\pi'),
-          step('Use the chain rule with dr/dt = −' + k, '\\frac{dA}{dt} = ' + (2 * r0) + '\\pi \\times (-' + k + ') = -' + (2 * k * r0) + '\\pi'),
-          step('Interpret the sign', '\\text{the area is decreasing at } ' + (2 * k * r0) + '\\pi\\text{ cm}^{2}\\text{s}^{-1}'),
+          step('Write the area in terms of the radius', 'A = \\\\pi r^{2} \\\\;\\\\Rightarrow\\\\; \\\\frac{dA}{dr} = 2\\\\pi r'),
+          step('Evaluate dA/dr at r = ' + r0, '\\\\frac{dA}{dr} = ' + (2 * r0) + '\\\\pi'),
+          step('Use the chain rule with dr/dt = −' + k, '\\\\frac{dA}{dt} = ' + (2 * r0) + '\\\\pi \\\\times (-' + k + ') = -' + (2 * k * r0) + '\\\\pi'),
+          step('Interpret the sign', '\\\\text{the area is decreasing at } ' + (2 * k * r0) + '\\\\pi\\\\text{ cm}^{2}\\\\text{s}^{-1}'),
         ],
       });
     }
@@ -396,12 +396,12 @@ topic({
         const r0 = int(r, 3, 9), k = pick(r, [1, 2, 3]);
         const q = (4 * r0 * r0 * k);
         return mk({
-          prompt: 'The radius of a sphere is increasing at ' + k + ' cm/s. Find the rate of increase of the volume when the radius is ' + r0 + ' cm. Give your answer in terms of $\\pi$.',
-          tex: '', answerTex: '\\frac{dV}{dt} = ' + q + '\\pi\\text{ cm}^{3}\\text{s}^{-1}', difficulty: 2,
+          prompt: 'The radius of a sphere is increasing at ' + k + ' cm/s. Find the rate of increase of the volume when the radius is ' + r0 + ' cm. Give your answer in terms of $\\\\pi$.',
+          tex: '', answerTex: '\\\\frac{dV}{dt} = ' + q + '\\\\pi\\\\text{ cm}^{3}\\\\text{s}^{-1}', difficulty: 2,
           steps: [
-            step('Differentiate the volume formula', 'V = \\frac{4}{3}\\pi r^{3} \\\\;\\Rightarrow\\\\; \\frac{dV}{dr} = 4\\pi r^{2}'),
-            step('Evaluate at r = ' + r0, '\\frac{dV}{dr} = ' + (4 * r0 * r0) + '\\pi'),
-            step('Apply the chain rule', '\\frac{dV}{dt} = \\frac{dV}{dr}\\frac{dr}{dt} = ' + (4 * r0 * r0) + '\\pi \\times ' + k + ' = ' + q + '\\pi'),
+            step('Differentiate the volume formula', 'V = \\\\frac{4}{3}\\\\pi r^{3} \\\\;\\\\Rightarrow\\\\; \\\\frac{dV}{dr} = 4\\\\pi r^{2}'),
+            step('Evaluate at r = ' + r0, '\\\\frac{dV}{dr} = ' + (4 * r0 * r0) + '\\\\pi'),
+            step('Apply the chain rule', '\\\\frac{dV}{dt} = \\\\frac{dV}{dr}\\\\frac{dr}{dt} = ' + (4 * r0 * r0) + '\\\\pi \\\\times ' + k + ' = ' + q + '\\\\pi'),
           ],
         });
       }
@@ -409,42 +409,42 @@ topic({
       const ans = rat(-k, 3 * x0 * x0);
       return mk({
         prompt: 'The volume of a cube is decreasing at ' + k + ' cm³/s. Find the rate at which the edge length is decreasing when the edge length is ' + x0 + ' cm. Give your answer as an exact fraction.',
-        tex: '', answerTex: '\\frac{dx}{dt} = ' + ratTex(ans) + ' \\text{ cm/s}', difficulty: 2,
+        tex: '', answerTex: '\\\\frac{dx}{dt} = ' + ratTex(ans) + ' \\\\text{ cm/s}', difficulty: 2,
         steps: [
-          step('Write the volume in terms of the edge length x', 'V = x^{3} \\\\;\\Rightarrow\\\\; \\frac{dV}{dx} = 3x^{2}'),
-          step('Evaluate at x = ' + x0, '\\frac{dV}{dx} = 3(' + x0 + ')^{2} = ' + (3 * x0 * x0)),
-          step('Apply the chain rule with dV/dt = −' + k, '\\frac{dV}{dt} = \\frac{dV}{dx}\\frac{dx}{dt} \\\\;\\Rightarrow\\\\; -' + k + ' = ' + (3 * x0 * x0) + '\\frac{dx}{dt}'),
-          step('Solve and simplify', '\\frac{dx}{dt} = -' + ratTex(rat(k, 3 * x0 * x0)) + ' = ' + ratTex(ans) + ' \\text{ cm/s}'),
+          step('Write the volume in terms of the edge length x', 'V = x^{3} \\\\;\\\\Rightarrow\\\\; \\\\frac{dV}{dx} = 3x^{2}'),
+          step('Evaluate at x = ' + x0, '\\\\frac{dV}{dx} = 3(' + x0 + ')^{2} = ' + (3 * x0 * x0)),
+          step('Apply the chain rule with dV/dt = −' + k, '\\\\frac{dV}{dt} = \\\\frac{dV}{dx}\\\\frac{dx}{dt} \\\\;\\\\Rightarrow\\\\; -' + k + ' = ' + (3 * x0 * x0) + '\\\\frac{dx}{dt}'),
+          step('Solve and simplify', '\\\\frac{dx}{dt} = -' + ratTex(rat(k, 3 * x0 * x0)) + ' = ' + ratTex(ans) + ' \\\\text{ cm/s}'),
         ],
       });
     }
     // harder cases
     if (r() < 0.5) {
       const r0 = pick(r, [3, 4, 5, 6, 8, 10]), k = pick(r, [2, 3, 4, 5, 6]);
-      const red = rat(k, 2 * r0), raw = '\\frac{' + k + '}{' + (2 * r0) + '\\pi}';
+      const red = rat(k, 2 * r0), raw = '\\\\frac{' + k + '}{' + (2 * r0) + '\\\\pi}';
       return mk({
-        prompt: 'The area of a circular oil slick is increasing at a constant rate of ' + k + ' cm²/s. Find the exact rate of increase of the radius when the radius is ' + r0 + ' cm. Give your answer in the form $\\dfrac{a}{b\\pi}$.',
-        tex: '', answerTex: '\\frac{dr}{dt} = ' + ratTex(red) + '\\frac{1}{\\pi} \\text{ cm/s}', difficulty: 3,
-        altAnswers: [raw + ' \\text{ cm/s}'],
+        prompt: 'The area of a circular oil slick is increasing at a constant rate of ' + k + ' cm²/s. Find the exact rate of increase of the radius when the radius is ' + r0 + ' cm. Give your answer in the form $\\\\dfrac{a}{b\\\\pi}$.',
+        tex: '', answerTex: '\\\\frac{dr}{dt} = ' + ratTex(red) + '\\\\frac{1}{\\\\pi} \\\\text{ cm/s}', difficulty: 3,
+        altAnswers: [raw + ' \\\\text{ cm/s}'],
         steps: [
-          step('Differentiate the area with respect to r', 'A = \\pi r^{2} \\\\;\\Rightarrow\\\\; \\frac{dA}{dr} = 2\\pi r'),
-          step('Evaluate at r = ' + r0, '\\frac{dA}{dr} = ' + (2 * r0) + '\\pi'),
-          step('Apply the chain rule', k + ' = ' + (2 * r0) + '\\pi \\frac{dr}{dt}'),
-          step('Solve and simplify', '\\frac{dr}{dt} = ' + raw + ' = ' + ratTex(red) + '\\frac{1}{\\pi} \\text{ cm/s}'),
+          step('Differentiate the area with respect to r', 'A = \\\\pi r^{2} \\\\;\\\\Rightarrow\\\\; \\\\frac{dA}{dr} = 2\\\\pi r'),
+          step('Evaluate at r = ' + r0, '\\\\frac{dA}{dr} = ' + (2 * r0) + '\\\\pi'),
+          step('Apply the chain rule', k + ' = ' + (2 * r0) + '\\\\pi \\\\frac{dr}{dt}'),
+          step('Solve and simplify', '\\\\frac{dr}{dt} = ' + raw + ' = ' + ratTex(red) + '\\\\frac{1}{\\\\pi} \\\\text{ cm/s}'),
         ],
       });
     }
     const h0 = pick(r, [4, 6, 8, 10]), k = pick(r, [2, 4, 6, 8, 12]);
     const ans = rat(4 * k, h0 * h0);
     return mk({
-      prompt: 'Water flows into an inverted cone at ' + k + ' cm³/s. The cone has height equal to twice its radius, so at depth $h$ cm the volume is $V = \\frac{\\pi h^{3}}{12}$ cm³. Find the exact rate at which the water depth is rising when $h = ' + h0 + '$ cm.',
-      tex: '', answerTex: '\\frac{dh}{dt} = ' + ratTex(ans) + '\\frac{1}{\\pi} \\text{ cm/s}', difficulty: 3,
-      altAnswers: ['\\frac{' + (4 * k) + '}{' + (h0 * h0) + '\\pi} \\text{ cm/s}'],
+      prompt: 'Water flows into an inverted cone at ' + k + ' cm³/s. The cone has height equal to twice its radius, so at depth $h$ cm the volume is $V = \\\\frac{\\\\pi h^{3}}{12}$ cm³. Find the exact rate at which the water depth is rising when $h = ' + h0 + '$ cm.',
+      tex: '', answerTex: '\\\\frac{dh}{dt} = ' + ratTex(ans) + '\\\\frac{1}{\\\\pi} \\\\text{ cm/s}', difficulty: 3,
+      altAnswers: ['\\\\frac{' + (4 * k) + '}{' + (h0 * h0) + '\\\\pi} \\\\text{ cm/s}'],
       steps: [
-        step('Differentiate V with respect to h', '\\frac{dV}{dh} = \\frac{\\pi h^{2}}{4}'),
-        step('Evaluate at h = ' + h0, '\\frac{dV}{dh} = ' + (h0 * h0) + '\\frac{\\pi}{4}'),
-        step('Apply the chain rule', '\\frac{dV}{dt} = \\frac{dV}{dh}\\frac{dh}{dt} \\\\;\\Rightarrow\\\\; ' + k + ' = ' + (h0 * h0) + '\\frac{\\pi}{4} \\frac{dh}{dt}'),
-        step('Solve and simplify', '\\frac{dh}{dt} = \\frac{' + (4 * k) + '}{' + (h0 * h0) + '\\pi} = ' + ratTex(ans) + '\\frac{1}{\\pi} \\text{ cm/s}'),
+        step('Differentiate V with respect to h', '\\\\frac{dV}{dh} = \\\\frac{\\\\pi h^{2}}{4}'),
+        step('Evaluate at h = ' + h0, '\\\\frac{dV}{dh} = ' + (h0 * h0) + '\\\\frac{\\\\pi}{4}'),
+        step('Apply the chain rule', '\\\\frac{dV}{dt} = \\\\frac{dV}{dh}\\\\frac{dh}{dt} \\\\;\\\\Rightarrow\\\\; ' + k + ' = ' + (h0 * h0) + '\\\\frac{\\\\pi}{4} \\\\frac{dh}{dt}'),
+        step('Solve and simplify', '\\\\frac{dh}{dt} = \\\\frac{' + (4 * k) + '}{' + (h0 * h0) + '\\\\pi} = ' + ratTex(ans) + '\\\\frac{1}{\\\\pi} \\\\text{ cm/s}'),
       ],
     });
   },
@@ -464,13 +464,13 @@ topic({
         const ans = den === 0 ? null : rat(num, den);
         if (ans) {
           return mk({
-            prompt: 'A curve has parametric equations $x = t^{2} + ' + a + 't$ and $y = t^{3} + ' + b + 't$. Find the gradient $\\dfrac{dy}{dx}$ at the point where $t = ' + t0 + '$. Give your answer as an exact fraction.',
-            tex: '', answerTex: '\\frac{dy}{dx} = ' + ratTex(ans), difficulty: 1,
+            prompt: 'A curve has parametric equations $x = t^{2} + ' + a + 't$ and $y = t^{3} + ' + b + 't$. Find the gradient $\\\\dfrac{dy}{dx}$ at the point where $t = ' + t0 + '$. Give your answer as an exact fraction.',
+            tex: '', answerTex: '\\\\frac{dy}{dx} = ' + ratTex(ans), difficulty: 1,
             steps: [
-              step('Differentiate x with respect to t', '\\frac{dx}{dt} = 2t + ' + a),
-              step('Differentiate y with respect to t', '\\frac{dy}{dt} = 3t^{2} + ' + b),
-              step('Use dy/dx = (dy/dt)/(dx/dt)', '\\frac{dy}{dx} = \\frac{3t^{2} + ' + b + '}{2t + ' + a + '}'),
-              step('Substitute t = ' + t0, '\\frac{dy}{dx} = \\frac{' + (3 * t0 * t0 + b) + '}{' + (2 * t0 + a) + '} = ' + ratTex(ans)),
+              step('Differentiate x with respect to t', '\\\\frac{dx}{dt} = 2t + ' + a),
+              step('Differentiate y with respect to t', '\\\\frac{dy}{dt} = 3t^{2} + ' + b),
+              step('Use dy/dx = (dy/dt)/(dx/dt)', '\\\\frac{dy}{dx} = \\\\frac{3t^{2} + ' + b + '}{2t + ' + a + '}'),
+              step('Substitute t = ' + t0, '\\\\frac{dy}{dx} = \\\\frac{' + (3 * t0 * t0 + b) + '}{' + (2 * t0 + a) + '} = ' + ratTex(ans)),
             ],
           });
         }
@@ -478,13 +478,13 @@ topic({
       const t0 = pick(r, [2, 3, 4]), x = t0 + 1 / t0, y = t0 * t0;
       const grad = rat(2 * t0 ** 3, t0 * t0 - 1);
       return mk({
-        prompt: 'A curve is defined by $x = t + \\dfrac{1}{t}$ and $y = t^{2}$, where $t \\ne 0$. Find $\\dfrac{dy}{dx}$ at the point where $t = ' + t0 + '$.',
-        tex: '', answerTex: '\\frac{dy}{dx} = ' + ratTex(grad), difficulty: 1,
+        prompt: 'A curve is defined by $x = t + \\\\dfrac{1}{t}$ and $y = t^{2}$, where $t \\ne 0$. Find $\\\\dfrac{dy}{dx}$ at the point where $t = ' + t0 + '$.',
+        tex: '', answerTex: '\\\\frac{dy}{dx} = ' + ratTex(grad), difficulty: 1,
         steps: [
-          step('Differentiate x with respect to t', '\\frac{dx}{dt} = 1 - \\frac{1}{t^{2}} = \\frac{t^{2} - 1}{t^{2}}'),
-          step('Differentiate y with respect to t', '\\frac{dy}{dt} = 2t'),
-          step('Divide and simplify', '\\frac{dy}{dx} = \\frac{2t}{t^{2} - 1} \\times t^{2} = \\frac{2t^{3}}{t^{2} - 1}'),
-          step('Substitute t = ' + t0, '\\frac{dy}{dx} = \\frac{' + (2 * t0 ** 3) + '}{' + (t0 * t0 - 1) + '} = ' + ratTex(grad)),
+          step('Differentiate x with respect to t', '\\\\frac{dx}{dt} = 1 - \\\\frac{1}{t^{2}} = \\\\frac{t^{2} - 1}{t^{2}}'),
+          step('Differentiate y with respect to t', '\\\\frac{dy}{dt} = 2t'),
+          step('Divide and simplify', '\\\\frac{dy}{dx} = \\\\frac{2t}{t^{2} - 1} \\\\times t^{2} = \\\\frac{2t^{3}}{t^{2} - 1}'),
+          step('Substitute t = ' + t0, '\\\\frac{dy}{dx} = \\\\frac{' + (2 * t0 ** 3) + '}{' + (t0 * t0 - 1) + '} = ' + ratTex(grad)),
         ],
       });
     }
@@ -497,10 +497,10 @@ topic({
           prompt: 'The curve $x = t^{2} + ' + a + '$, $y = t^{3} - t$ passes through a point $P$ where $t = ' + t0 + '$. Find the equation of the tangent to the curve at $P$ in the form $y = mx + c$.',
           tex: '', answerTex: eq, difficulty: 2,
           steps: [
-            step('Differentiate both parametric equations', '\\frac{dx}{dt} = 2t, \\qquad \\frac{dy}{dt} = 3t^{2} - 1'),
-            step('Use dy/dx = (dy/dt)/(dx/dt)', '\\frac{dy}{dx} = \\frac{3t^{2} - 1}{2t}'),
+            step('Differentiate both parametric equations', '\\\\frac{dx}{dt} = 2t, \\\\qquad \\\\frac{dy}{dt} = 3t^{2} - 1'),
+            step('Use dy/dx = (dy/dt)/(dx/dt)', '\\\\frac{dy}{dx} = \\\\frac{3t^{2} - 1}{2t}'),
             step('Find the gradient at t = ' + t0, 'm = ' + ratTex(m)),
-            step('Find the coordinates of P', 'x = ' + x0 + ', \\quad y = ' + y0),
+            step('Find the coordinates of P', 'x = ' + x0 + ', \\\\quad y = ' + y0),
             step('Use y − y₁ = m(x − x₁) and simplify', eq),
           ],
         });
@@ -509,36 +509,36 @@ topic({
       const c = int(r, -4, 4), line = 'y = ' + m + 'x' + (c === 0 ? '' : c > 0 ? ' + ' + c : ' - ' + (-c));
       return mk({
         prompt: 'The curve has parametric equations $x = t^{2}$, $y = t^{3}$. Find the exact point on the curve where the tangent is parallel to the line $' + line + '$.',
-        tex: '', answerTex: 't = ' + t0 + ', \\qquad (' + x0 + ', ' + y0 + ')', difficulty: 2,
+        tex: '', answerTex: 't = ' + t0 + ', \\\\qquad (' + x0 + ', ' + y0 + ')', difficulty: 2,
         steps: [
-          step('Differentiate both equations', '\\frac{dx}{dt} = 2t, \\qquad \\frac{dy}{dt} = 3t^{2}'),
-          step('Find dy/dx', '\\frac{dy}{dx} = \\frac{3t^{2}}{2t} = \\frac{3t}{2}'),
-          step('Set the gradient equal to the line gradient', '\\frac{3t}{2} = ' + m + ' \\\\;\\Rightarrow\\\\; t = ' + t0),
-          step('Substitute into the parametric equations', 'x = (' + t0 + ')^{2} = ' + x0 + ', \\quad y = (' + t0 + ')^{3} = ' + y0),
+          step('Differentiate both equations', '\\\\frac{dx}{dt} = 2t, \\\\qquad \\\\frac{dy}{dt} = 3t^{2}'),
+          step('Find dy/dx', '\\\\frac{dy}{dx} = \\\\frac{3t^{2}}{2t} = \\\\frac{3t}{2}'),
+          step('Set the gradient equal to the line gradient', '\\\\frac{3t}{2} = ' + m + ' \\\\;\\\\Rightarrow\\\\; t = ' + t0),
+          step('Substitute into the parametric equations', 'x = (' + t0 + ')^{2} = ' + x0 + ', \\\\quad y = (' + t0 + ')^{3} = ' + y0),
         ],
       });
     }
     if (r() < 0.5) {
-      const k = pick(r, [1, 2, 3]), fx = 'x = t^{2}, \\quad y = t^{3} - ' + (3 * k * k) + 't';
+      const k = pick(r, [1, 2, 3]), fx = 'x = t^{2}, \\\\quad y = t^{3} - ' + (3 * k * k) + 't';
       const y1 = -2 * k ** 3, y2 = 2 * k ** 3;
       return mk({
         prompt: 'A curve has parametric equations $' + fx + '$. Find the coordinates of the points on the curve where the tangent is parallel to the $x$-axis.',
-        tex: '', answerTex: '(' + (k * k) + ', ' + y1 + ') \\text{ and } (' + (k * k) + ', ' + y2 + ')', difficulty: 3,
+        tex: '', answerTex: '(' + (k * k) + ', ' + y1 + ') \\\\text{ and } (' + (k * k) + ', ' + y2 + ')', difficulty: 3,
         steps: [
-          step('Differentiate x and y with respect to t', '\\frac{dx}{dt} = 2t, \\qquad \\frac{dy}{dt} = 3t^{2} - ' + (3 * k * k)),
-          step('A tangent parallel to the x-axis has dy/dt = 0 (and dx/dt ≠ 0)', '3t^{2} - ' + (3 * k * k) + ' = 0 \\\\;\\Rightarrow\\\\; t = \\pm ' + k),
-          step('Find the coordinates for t = ' + k, 'x = ' + (k * k) + ', \\quad y = ' + (k ** 3) + ' - ' + (3 * k ** 3) + ' = ' + y1),
-          step('Find the coordinates for t = −' + k, 'x = ' + (k * k) + ', \\quad y = -' + (k ** 3) + ' + ' + (3 * k ** 3) + ' = ' + y2),
+          step('Differentiate x and y with respect to t', '\\\\frac{dx}{dt} = 2t, \\\\qquad \\\\frac{dy}{dt} = 3t^{2} - ' + (3 * k * k)),
+          step('A tangent parallel to the x-axis has dy/dt = 0 (and dx/dt ≠ 0)', '3t^{2} - ' + (3 * k * k) + ' = 0 \\\\;\\\\Rightarrow\\\\; t = \\\\pm ' + k),
+          step('Find the coordinates for t = ' + k, 'x = ' + (k * k) + ', \\\\quad y = ' + (k ** 3) + ' - ' + (3 * k ** 3) + ' = ' + y1),
+          step('Find the coordinates for t = −' + k, 'x = ' + (k * k) + ', \\\\quad y = -' + (k ** 3) + ' + ' + (3 * k ** 3) + ' = ' + y2),
         ],
       });
     }
     return mk({
-      prompt: 'The curve $x = 2\\sin t$, $y = 3\\cos 2t$ is defined for $0 \\le t \\le \\pi$. Find the exact gradient $\\dfrac{dy}{dx}$ at the point where $t = \\dfrac{\\pi}{6}$.',
-      tex: '', answerTex: '\\frac{dy}{dx} = -3', difficulty: 3,
+      prompt: 'The curve $x = 2\\\\sin t$, $y = 3\\\\cos 2t$ is defined for $0 \\\\le t \\\\le \\\\pi$. Find the exact gradient $\\\\dfrac{dy}{dx}$ at the point where $t = \\\\dfrac{\\\\pi}{6}$.',
+      tex: '', answerTex: '\\\\frac{dy}{dx} = -3', difficulty: 3,
       steps: [
-        step('Differentiate both equations', '\\frac{dx}{dt} = 2\\cos t, \\qquad \\frac{dy}{dt} = -6\\sin 2t'),
-        step('Form dy/dx', '\\frac{dy}{dx} = \\frac{-6\\sin 2t}{2\\cos t}'),
-        step('Substitute t = π/6', '\\frac{dy}{dx} = \\frac{-6\\sin(\\pi/3)}{2\\cos(\\pi/6)} = \\frac{-6(\\sqrt{3}/2)}{2(\\sqrt{3}/2)} = -3'),
+        step('Differentiate both equations', '\\\\frac{dx}{dt} = 2\\\\cos t, \\\\qquad \\\\frac{dy}{dt} = -6\\\\sin 2t'),
+        step('Form dy/dx', '\\\\frac{dy}{dx} = \\\\frac{-6\\\\sin 2t}{2\\\\cos t}'),
+        step('Substitute t = π/6', '\\\\frac{dy}{dx} = \\\\frac{-6\\\\sin(\\\\pi/3)}{2\\\\cos(\\\\pi/6)} = \\\\frac{-6(\\\\sqrt{3}/2)}{2(\\\\sqrt{3}/2)} = -3'),
       ],
     });
   },
@@ -559,11 +559,11 @@ topic({
         const A = a * c, B = a * 2 + b * c, C = 2 * b;
         const ans = ratSum([{ n: A, d: 3, p: 3 }, { n: B, d: 2, p: 2 }, { n: C, d: 1, p: 1 }]) + ' + C';
         return mk({
-          prompt: 'Find $\\displaystyle\\int (' + f + ')(' + g + ')\\\\,dx$. Expand the brackets first.',
+          prompt: 'Find $\\\\displaystyle\\\\int (' + f + ')(' + g + ')\\\\,dx$. Expand the brackets first.',
           tex: '', answerTex: ans, difficulty: 1,
           steps: [
             step('Expand the brackets', '(' + f + ')(' + g + ') = ' + polyTex([[A, 2], [B, 1], [C, 0]])),
-            step('Integrate each power term', '\\int \\left(' + polyTex([[A, 2], [B, 1], [C, 0]]) + '\\right) dx = ' + ratSum([{ n: A, d: 3, p: 3 }, { n: B, d: 2, p: 2 }, { n: C, d: 1, p: 1 }])),
+            step('Integrate each power term', '\\\\int \\\\left(' + polyTex([[A, 2], [B, 1], [C, 0]]) + '\\\\right) dx = ' + ratSum([{ n: A, d: 3, p: 3 }, { n: B, d: 2, p: 2 }, { n: C, d: 1, p: 1 }])),
             step('Add the constant of integration', ans),
           ],
         });
@@ -574,69 +574,69 @@ topic({
       const k = rat(a, p + 1), ans = monoRat(k, p + 1) + ' - \\frac{2}{x} + C';
       const coefTex = a === 1 ? '' : a === -1 ? '-' : String(a);
       return mk({
-        prompt: 'Find $\\displaystyle\\int \\left(' + coefTex + 'x^{' + p + '} + \\frac{2}{x^{2}}\\right) dx$. Give each term in simplest form.',
+        prompt: 'Find $\\\\displaystyle\\\\int \\\\left(' + coefTex + 'x^{' + p + '} + \\\\frac{2}{x^{2}}\\\\right) dx$. Give each term in simplest form.',
         tex: '', answerTex: ans, difficulty: 1,
         steps: [
-          step('Write 1/x² as x⁻² and integrate term by term', '\\int \\left(' + coefTex + 'x^{' + p + '} + 2x^{-2}\\right) dx = ' + monoRat(k, p + 1) + ' - \\frac{2}{x}'),
-          step('Add the constant of integration', monoRat(k, p + 1) + ' - \\frac{2}{x} + C'),
+          step('Write 1/x² as x⁻² and integrate term by term', '\\\\int \\\\left(' + coefTex + 'x^{' + p + '} + 2x^{-2}\\\\right) dx = ' + monoRat(k, p + 1) + ' - \\\\frac{2}{x}'),
+          step('Add the constant of integration', monoRat(k, p + 1) + ' - \\\\frac{2}{x} + C'),
         ],
       });
     }
     if (level === 2) {
       if (r() < 0.5) {
         const A = pick(r, [2, 3, 4]), B = pick(r, [2, 3, 4]), C = pick(r, [2, 3, 4]);
-        const ans = ratCombo([{ n: A, d: 2, body: 'e^{2x}' }, { n: -B, d: 3, body: '\\cos 3x' }, { n: -C, d: 4, body: '\\sin 4x' }]) + ' + C';
+        const ans = ratCombo([{ n: A, d: 2, body: 'e^{2x}' }, { n: -B, d: 3, body: '\\\\cos 3x' }, { n: -C, d: 4, body: '\\\\sin 4x' }]) + ' + C';
         return mk({
-          prompt: 'Find $\\displaystyle\\int \\left(' + (2 * A) + 'e^{2x} + ' + (3 * B) + '\\sin 3x + ' + (4 * C) + '\\cos 4x\\right) dx$.',
+          prompt: 'Find $\\\\displaystyle\\\\int \\\\left(' + (2 * A) + 'e^{2x} + ' + (3 * B) + '\\\\sin 3x + ' + (4 * C) + '\\\\cos 4x\\\\right) dx$.',
           tex: '', answerTex: ans, difficulty: 2,
           steps: [
-            step('Integrate the exponential term', '\\int ' + (2 * A) + 'e^{2x}\\\\,dx = ' + A + 'e^{2x}'),
-            step('Integrate the sine term', '\\int ' + (3 * B) + '\\sin 3x\\\\,dx = -' + B + '\\cos 3x'),
-            step('Integrate the cosine term', '\\int ' + (4 * C) + '\\cos 4x\\\\,dx = ' + C + '\\sin 4x'),
+            step('Integrate the exponential term', '\\\\int ' + (2 * A) + 'e^{2x}\\\\,dx = ' + A + 'e^{2x}'),
+            step('Integrate the sine term', '\\\\int ' + (3 * B) + '\\\\sin 3x\\\\,dx = -' + B + '\\\\cos 3x'),
+            step('Integrate the cosine term', '\\\\int ' + (4 * C) + '\\\\cos 4x\\\\,dx = ' + C + '\\\\sin 4x'),
             step('Combine and add C', ans),
           ],
         });
       }
       return mk({
-        prompt: 'Use the identity $\\sin^{2}x = \\dfrac{1 - \\cos 2x}{2}$ to find $\\displaystyle\\int \\left(\\sin^{2}x + \\cos 2x\\right) dx$.',
-        tex: '', answerTex: '\\frac{x}{2} + \\frac{\\sin 2x}{4} + C', difficulty: 2,
+        prompt: 'Use the identity $\\\\sin^{2}x = \\\\dfrac{1 - \\\\cos 2x}{2}$ to find $\\\\displaystyle\\\\int \\\\left(\\\\sin^{2}x + \\\\cos 2x\\\\right) dx$.',
+        tex: '', answerTex: '\\\\frac{x}{2} + \\\\frac{\\\\sin 2x}{4} + C', difficulty: 2,
         steps: [
-          step('Substitute the identity', '\\sin^{2}x + \\cos 2x = \\frac{1}{2} - \\frac{1}{2}\\cos 2x + \\cos 2x = \\frac{1}{2} + \\frac{1}{2}\\cos 2x'),
-          step('Integrate each term', '\\int \\left(\\frac{1}{2} + \\frac{1}{2}\\cos 2x\\right) dx = \\frac{x}{2} + \\frac{\\sin 2x}{4}'),
-          step('Add the constant of integration', '\\frac{x}{2} + \\frac{\\sin 2x}{4} + C'),
+          step('Substitute the identity', '\\\\sin^{2}x + \\\\cos 2x = \\\\frac{1}{2} - \\\\frac{1}{2}\\\\cos 2x + \\\\cos 2x = \\\\frac{1}{2} + \\\\frac{1}{2}\\\\cos 2x'),
+          step('Integrate each term', '\\\\int \\\\left(\\\\frac{1}{2} + \\\\frac{1}{2}\\\\cos 2x\\\\right) dx = \\\\frac{x}{2} + \\\\frac{\\\\sin 2x}{4}'),
+          step('Add the constant of integration', '\\\\frac{x}{2} + \\\\frac{\\\\sin 2x}{4} + C'),
         ],
       });
     }
     const kind = pick(r, ['prod', 'tan', 'recognition']);
     if (kind === 'prod') {
       return mk({
-        prompt: 'Use the identity $\\sin 2x = 2\\sin x\\cos x$ to find $\\displaystyle\\int \\sin 4x\\cos 4x\\\\,dx$.',
-        tex: '', answerTex: '-\\frac{\\cos 8x}{16} + C', difficulty: 3,
+        prompt: 'Use the identity $\\\\sin 2x = 2\\\\sin x\\\\cos x$ to find $\\\\displaystyle\\\\int \\\\sin 4x\\\\cos 4x\\\\,dx$.',
+        tex: '', answerTex: '-\\\\frac{\\\\cos 8x}{16} + C', difficulty: 3,
         steps: [
-          step('Use sin 2A = 2 sin A cos A with A = 4x', '\\sin 4x\\cos 4x = \\frac{1}{2}\\sin 8x'),
-          step('Integrate', '\\int \\frac{1}{2}\\sin 8x\\\\,dx = -\\frac{\\cos 8x}{16}'),
-          step('Add the constant of integration', '-\\frac{\\cos 8x}{16} + C'),
+          step('Use sin 2A = 2 sin A cos A with A = 4x', '\\\\sin 4x\\\\cos 4x = \\\\frac{1}{2}\\\\sin 8x'),
+          step('Integrate', '\\\\int \\\\frac{1}{2}\\\\sin 8x\\\\,dx = -\\\\frac{\\\\cos 8x}{16}'),
+          step('Add the constant of integration', '-\\\\frac{\\\\cos 8x}{16} + C'),
         ],
       });
     }
     if (kind === 'tan') {
       return mk({
-        prompt: 'Use $\\tan^{2}3x = \\sec^{2}3x - 1$ to find $\\displaystyle\\int \\tan^{2}3x\\\\,dx$.',
-        tex: '', answerTex: '\\frac{1}{3}\\tan 3x - x + C', difficulty: 3,
+        prompt: 'Use $\\\\tan^{2}3x = \\\\sec^{2}3x - 1$ to find $\\\\displaystyle\\\\int \\\\tan^{2}3x\\\\,dx$.',
+        tex: '', answerTex: '\\\\frac{1}{3}\\\\tan 3x - x + C', difficulty: 3,
         steps: [
-          step('Use the Pythagorean identity', '\\tan^{2}3x = \\sec^{2}3x - 1'),
-          step('Integrate each term', '\\int \\sec^{2}3x\\\\,dx = \\frac{1}{3}\\tan 3x, \\qquad \\int 1\\\\,dx = x'),
-          step('Combine and add C', '\\frac{1}{3}\\tan 3x - x + C'),
+          step('Use the Pythagorean identity', '\\\\tan^{2}3x = \\\\sec^{2}3x - 1'),
+          step('Integrate each term', '\\\\int \\\\sec^{2}3x\\\\,dx = \\\\frac{1}{3}\\\\tan 3x, \\\\qquad \\\\int 1\\\\,dx = x'),
+          step('Combine and add C', '\\\\frac{1}{3}\\\\tan 3x - x + C'),
         ],
       });
     }
     return mk({
-      prompt: 'By recognising the derivative of $(x^{2} + 1)^{3/2}$, find $\\displaystyle\\int x\\sqrt{x^{2} + 1}\\\\,dx$.',
-      tex: '', answerTex: '\\frac{1}{3}(x^{2} + 1)^{3/2} + C', difficulty: 3,
+      prompt: 'By recognising the derivative of $(x^{2} + 1)^{3/2}$, find $\\\\displaystyle\\\\int x\\\\sqrt{x^{2} + 1}\\\\,dx$.',
+      tex: '', answerTex: '\\\\frac{1}{3}(x^{2} + 1)^{3/2} + C', difficulty: 3,
       steps: [
-        step('Differentiate (x² + 1)^(3/2) using the chain rule', '\\frac{d}{dx}\\left[(x^{2} + 1)^{3/2}\\right] = \\frac{3}{2}(x^{2} + 1)^{1/2} \\times 2x = 3x\\sqrt{x^{2} + 1}'),
-        step('Divide by 3 to match the integrand', '\\int x\\sqrt{x^{2} + 1}\\\\,dx = \\frac{1}{3}(x^{2} + 1)^{3/2}'),
-        step('Add the constant of integration', '\\frac{1}{3}(x^{2} + 1)^{3/2} + C'),
+        step('Differentiate (x² + 1)^(3/2) using the chain rule', '\\\\frac{d}{dx}\\\\left[(x^{2} + 1)^{3/2}\\\\right] = \\\\frac{3}{2}(x^{2} + 1)^{1/2} \\\\times 2x = 3x\\\\sqrt{x^{2} + 1}'),
+        step('Divide by 3 to match the integrand', '\\\\int x\\\\sqrt{x^{2} + 1}\\\\,dx = \\\\frac{1}{3}(x^{2} + 1)^{3/2}'),
+        step('Add the constant of integration', '\\\\frac{1}{3}(x^{2} + 1)^{3/2} + C'),
       ],
     });
   },
@@ -658,11 +658,11 @@ topic({
         const val = intPoly(terms, hi) - intPoly(terms, lo);
         const rv = rat(Math.round(val * 12), 12);
         return mk({
-          prompt: 'Evaluate $\\displaystyle\\int_{' + lo + '}^{' + hi + '} \\left(' + polyTex(terms) + '\\right) dx$, giving your answer as an exact fraction or integer.',
+          prompt: 'Evaluate $\\\\displaystyle\\\\int_{' + lo + '}^{' + hi + '} \\\\left(' + polyTex(terms) + '\\\\right) dx$, giving your answer as an exact fraction or integer.',
           tex: '', answerTex: ratTex(rv), difficulty: 1,
           steps: [
-            step('Integrate term by term', '\\int \\left(' + polyTex(terms) + '\\right) dx = ' + primTex(terms)),
-            step('Substitute the upper and lower limits', 'F(' + hi + ') - F(' + lo + ') = ' + ratTex(rat(Math.round(intPoly(terms, hi) * 6), 6)) + ' - \\left(' + ratTex(rat(Math.round(intPoly(terms, lo) * 6), 6)) + '\\right)'),
+            step('Integrate term by term', '\\\\int \\\\left(' + polyTex(terms) + '\\\\right) dx = ' + primTex(terms)),
+            step('Substitute the upper and lower limits', 'F(' + hi + ') - F(' + lo + ') = ' + ratTex(rat(Math.round(intPoly(terms, hi) * 6), 6)) + ' - \\\\left(' + ratTex(rat(Math.round(intPoly(terms, lo) * 6), 6)) + '\\\\right)'),
             step('Simplify', ratTex(rv)),
           ],
         });
@@ -672,11 +672,11 @@ topic({
       const rv = rat(Math.round(area * 6), 6);
       return mk({
         prompt: 'The curve $y = ' + fx + '$ crosses the $x$-axis at $x = ' + a + '$. Find the total area enclosed by the curve, the $x$-axis, the $y$-axis and the line $x = ' + (a + 1) + '$.',
-        tex: '', answerTex: '\\text{Area} = ' + ratTex(rv) + ' \\text{ square units}', difficulty: 1,
+        tex: '', answerTex: '\\\\text{Area} = ' + ratTex(rv) + ' \\\\text{ square units}', difficulty: 1,
         steps: [
-          step('The curve is below the x-axis on 0 ≤ x ≤ ' + a + ' and above it on ' + a + ' ≤ x ≤ ' + (a + 1), 'A = \\int_{0}^{' + a + '} (' + a * a + ' - x^{2})\\\\,dx + \\int_{' + a + '}^{' + (a + 1) + '} (x^{2} - ' + a * a + ')\\\\,dx'),
-          step('Integrate each part', '\\left[' + a * a + 'x - \\frac{x^{3}}{3}\\right]_{0}^{' + a + '} + \\left[\\frac{x^{3}}{3} - ' + a * a + 'x\\right]_{' + a + '}^{' + (a + 1) + '}'),
-          step('Evaluate', ratTex(rv) + ' \\text{ square units}'),
+          step('The curve is below the x-axis on 0 ≤ x ≤ ' + a + ' and above it on ' + a + ' ≤ x ≤ ' + (a + 1), 'A = \\\\int_{0}^{' + a + '} (' + a * a + ' - x^{2})\\\\,dx + \\\\int_{' + a + '}^{' + (a + 1) + '} (x^{2} - ' + a * a + ')\\\\,dx'),
+          step('Integrate each part', '\\\\left[' + a * a + 'x - \\\\frac{x^{3}}{3}\\\\right]_{0}^{' + a + '} + \\\\left[\\\\frac{x^{3}}{3} - ' + a * a + 'x\\\\right]_{' + a + '}^{' + (a + 1) + '}'),
+          step('Evaluate', ratTex(rv) + ' \\\\text{ square units}'),
         ],
         solutionGraph: { type: 'plot', xmin: -0.2, xmax: a + 1.4, ymin: -a * a - 1, ymax: 2 * a + 2, aria: 'Area between the curve and the x-axis', xlabel: 'x', ylabel: 'y', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], shaded: [{ fn: x => a * a - x * x, a: 0, b: a, cls: 's1', label: 'below axis' }, { fn: f, a: a, b: a + 1, cls: 's2', label: 'above axis' }], points: [{ x: a, y: 0, cls: 2, label: 'x = ' + a }, { x: a + 1, y: 0, cls: 2, label: 'x = ' + (a + 1) }] },
       });
@@ -689,12 +689,12 @@ topic({
         const ymin = Math.min(quad(p), quad(q)) - 2, ymax = Math.max(quad(p), quad(q)) + 3;
         return mk({
           prompt: 'Find the exact area of the finite region enclosed by the curve $y = x^{2}$ and the line $y = ' + polyTex([[m, 1], [c, 0]]) + '$.',
-          tex: '', answerTex: '\\text{Area} = ' + ratTex(area) + ' \\text{ square units}', difficulty: 2,
+          tex: '', answerTex: '\\\\text{Area} = ' + ratTex(area) + ' \\\\text{ square units}', difficulty: 2,
           steps: [
-            step('Find the intersections by solving x² = the line', 'x^{2} - ' + m + 'x' + (c === 0 ? '' : (c > 0 ? ' + ' + c : ' - ' + (-c))) + ' = 0 \\\\;\\Rightarrow\\\\; (x ' + (p > 0 ? '- ' + p : '+ ' + (-p)) + ')(x ' + (q > 0 ? '- ' + q : '+ ' + (-q)) + ') = 0'),
-            step('So the curves meet at x = ' + p + ' and x = ' + q, '\\text{area} = \\int_{' + p + '}^{' + q + '} \\left(' + polyTex([[m, 1], [c, 0]]) + ' - x^{2}\\right) dx'),
-            step('Integrate', '\\left[' + ratSum([{ n: m, d: 2, p: 2 }, { n: c, d: 1, p: 1 }, { n: -1, d: 3, p: 3 }]) + '\\right]_{' + p + '}^{' + q + '}'),
-            step('Substitute the limits and simplify', '\\text{Area} = ' + ratTex(area) + ' \\text{ square units}'),
+            step('Find the intersections by solving x² = the line', 'x^{2} - ' + m + 'x' + (c === 0 ? '' : (c > 0 ? ' + ' + c : ' - ' + (-c))) + ' = 0 \\\\;\\\\Rightarrow\\\\; (x ' + (p > 0 ? '- ' + p : '+ ' + (-p)) + ')(x ' + (q > 0 ? '- ' + q : '+ ' + (-q)) + ') = 0'),
+            step('So the curves meet at x = ' + p + ' and x = ' + q, '\\\\text{area} = \\\\int_{' + p + '}^{' + q + '} \\\\left(' + polyTex([[m, 1], [c, 0]]) + ' - x^{2}\\\\right) dx'),
+            step('Integrate', '\\\\left[' + ratSum([{ n: m, d: 2, p: 2 }, { n: c, d: 1, p: 1 }, { n: -1, d: 3, p: 3 }]) + '\\\\right]_{' + p + '}^{' + q + '}'),
+            step('Substitute the limits and simplify', '\\\\text{Area} = ' + ratTex(area) + ' \\\\text{ square units}'),
           ],
           solutionGraph: { type: 'plot', xmin: p - 1, xmax: q + 1, ymin, ymax, aria: 'Region enclosed by the parabola and the line', xlabel: 'x', ylabel: 'y', curves: [{ fn: quad, cls: 1, label: 'y = x²' }, { fn: line, cls: 2, label: 'line' }], shaded: [{ fn: line, g: quad, a: p, b: q, cls: 's1', label: 'Area' }], points: [{ x: p, y: quad(p), cls: 2, label: '(' + p + ', ' + quad(p) + ')' }, { x: q, y: quad(q), cls: 3, label: '(' + q + ', ' + quad(q) + ')' }] },
         });
@@ -703,12 +703,12 @@ topic({
       const value = a * 15 / 2 - 2 * c;
       const rv = rat(Math.round(value * 2), 2);
       return mk({
-        prompt: 'Evaluate $\\displaystyle\\int_{1}^{4} \\left(' + a + 'x - \\frac{' + c + '}{\\sqrt{x}}\\right) dx$, giving your answer as an exact fraction or integer.',
+        prompt: 'Evaluate $\\\\displaystyle\\\\int_{1}^{4} \\\\left(' + a + 'x - \\\\frac{' + c + '}{\\\\sqrt{x}}\\\\right) dx$, giving your answer as an exact fraction or integer.',
         tex: '', answerTex: ratTex(rv), difficulty: 2,
         steps: [
           step('Rewrite the integrand using x^(−1/2)', a + 'x - ' + c + 'x^{-1/2}'),
-          step('Integrate term by term', '\\left[' + ratTex(rat(a, 2)) + 'x^{2} - ' + (2 * c) + 'x^{1/2}\\right]_{1}^{4}'),
-          step('Substitute the limits', '\\left(' + ratTex(rat(a, 2)) + '(16) - ' + (2 * c) + '(2)\\right) - \\left(' + ratTex(rat(a, 2)) + ' - ' + (2 * c) + '\\right)'),
+          step('Integrate term by term', '\\\\left[' + ratTex(rat(a, 2)) + 'x^{2} - ' + (2 * c) + 'x^{1/2}\\\\right]_{1}^{4}'),
+          step('Substitute the limits', '\\\\left(' + ratTex(rat(a, 2)) + '(16) - ' + (2 * c) + '(2)\\\\right) - \\\\left(' + ratTex(rat(a, 2)) + ' - ' + (2 * c) + '\\\\right)'),
           step('Simplify', ratTex(rv)),
         ],
       });
@@ -720,12 +720,12 @@ topic({
       const ymax = Math.max(a ** 3, a * a * a) + 4;
       return mk({
         prompt: 'Find the total area of the region enclosed between the curve $y = x^{3}$ and the line $y = ' + (a * a) + 'x$.',
-        tex: '', answerTex: '\\text{Area} = ' + ratTex(area) + ' \\text{ square units}', difficulty: 3,
+        tex: '', answerTex: '\\\\text{Area} = ' + ratTex(area) + ' \\\\text{ square units}', difficulty: 3,
         steps: [
-          step('Find the intersections', 'x^{3} = ' + (a * a) + 'x \\\\;\\Rightarrow\\\\; x(x^{2} - ' + (a * a) + ') = 0 \\\\;\\Rightarrow\\\\; x = -' + a + ', 0, ' + a),
-          step('The enclosed region has two congruent parts, so double the area from 0 to ' + a, 'A = 2\\int_{0}^{' + a + '} \\left(' + (a * a) + 'x - x^{3}\\right) dx'),
-          step('Integrate', 'A = 2\\left[' + ratTex(rat(a * a, 2)) + 'x^{2} - \\frac{x^{4}}{4}\\right]_{0}^{' + a + '}'),
-          step('Evaluate', 'A = 2\\left(' + ratTex(rat(a ** 4, 2)) + ' - ' + ratTex(rat(a ** 4, 4)) + '\\right) = ' + ratTex(area)),
+          step('Find the intersections', 'x^{3} = ' + (a * a) + 'x \\\\;\\\\Rightarrow\\\\; x(x^{2} - ' + (a * a) + ') = 0 \\\\;\\\\Rightarrow\\\\; x = -' + a + ', 0, ' + a),
+          step('The enclosed region has two congruent parts, so double the area from 0 to ' + a, 'A = 2\\\\int_{0}^{' + a + '} \\\\left(' + (a * a) + 'x - x^{3}\\\\right) dx'),
+          step('Integrate', 'A = 2\\\\left[' + ratTex(rat(a * a, 2)) + 'x^{2} - \\\\frac{x^{4}}{4}\\\\right]_{0}^{' + a + '}'),
+          step('Evaluate', 'A = 2\\\\left(' + ratTex(rat(a ** 4, 2)) + ' - ' + ratTex(rat(a ** 4, 4)) + '\\\\right) = ' + ratTex(area)),
         ],
         solutionGraph: { type: 'plot', xmin: -a - 1, xmax: a + 1, ymin: -ymax, ymax, aria: 'Two enclosed regions between a cubic and a line', xlabel: 'x', ylabel: 'y', curves: [{ fn: f, cls: 1, label: 'y = x³' }, { fn: line, cls: 2, label: 'y = ' + (a * a) + 'x' }], shaded: [{ fn: line, g: f, a: -a, b: 0, cls: 's1', label: 'Area' }, { fn: f, g: line, a: 0, b: a, cls: 's2' }], points: [{ x: -a, y: -(a ** 3), cls: 2, label: '(-' + a + ', -' + (a ** 3) + ')' }, { x: a, y: a ** 3, cls: 3, label: '(' + a + ', ' + (a ** 3) + ')' }] },
       });
@@ -734,12 +734,12 @@ topic({
     const f = x => x * x, line = x => m * x;
     return mk({
       prompt: 'The line $y = mx$ intersects the curve $y = x^{2}$ at the origin $O$ and at a point $P$ with $x > 0$. The finite region between the line and the curve has area ' + area + '. Find the value of $m$ and the coordinates of $P$.',
-      tex: '', answerTex: 'm = ' + m + ', \\qquad P = (' + x0 + ', ' + (x0 * x0) + ')', difficulty: 3,
+      tex: '', answerTex: 'm = ' + m + ', \\\\qquad P = (' + x0 + ', ' + (x0 * x0) + ')', difficulty: 3,
       steps: [
-        step('Find the non-zero intersection', 'x^{2} = mx \\\\;\\Rightarrow\\\\; x = m'),
-        step('Set up the area integral', '\\int_{0}^{m} (mx - x^{2})\\\\,dx = \\left[' + '\\frac{m}{2}x^{2} - \\frac{x^{3}}{3}\\right]_{0}^{m}'),
-        step('Evaluate and equate to ' + area, '\\frac{m^{3}}{2} - \\frac{m^{3}}{3} = \\frac{m^{3}}{6} = ' + area),
-        step('Solve for m > 0', 'm^{3} = ' + (m ** 3) + ' \\\\;\\Rightarrow\\\\; m = ' + m),
+        step('Find the non-zero intersection', 'x^{2} = mx \\\\;\\\\Rightarrow\\\\; x = m'),
+        step('Set up the area integral', '\\\\int_{0}^{m} (mx - x^{2})\\\\,dx = \\\\left[' + '\\\\frac{m}{2}x^{2} - \\\\frac{x^{3}}{3}\\\\right]_{0}^{m}'),
+        step('Evaluate and equate to ' + area, '\\\\frac{m^{3}}{2} - \\\\frac{m^{3}}{3} = \\\\frac{m^{3}}{6} = ' + area),
+        step('Solve for m > 0', 'm^{3} = ' + (m ** 3) + ' \\\\;\\\\Rightarrow\\\\; m = ' + m),
         step('Find P', 'P = (' + x0 + ', ' + (x0 * x0) + ')'),
       ],
       solutionGraph: { type: 'plot', xmin: -0.5, xmax: x0 + 1, ymin: 0, ymax: x0 * x0 + 4, aria: 'Region between y = mx and y = x squared', xlabel: 'x', ylabel: 'y', curves: [{ fn: f, cls: 1, label: 'y = x²' }, { fn: line, cls: 2, label: 'y = ' + m + 'x' }], shaded: [{ fn: line, g: f, a: 0, b: x0, cls: 's1', label: 'Area = ' + area }], points: [{ x: x0, y: x0 * x0, cls: 3, label: 'P' }] },
