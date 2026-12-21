@@ -1,4 +1,4 @@
-/* A-Level Maths Practice: interface logic */
+/* main interface logic for sigmamath */
 (function () {
 'use strict';
 const MC = window.MC, G = window.MCGraph, katex = window.katex;
@@ -20,7 +20,7 @@ const SORT_OPTIONS = [
   ['year', 'Year 1 then Year 2'],
 ];
 
-// ---------- tiny helpers ----------
+// small helpers
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 function K(tex, display) {
   if (tex === undefined || tex === null || tex === '') return '';
@@ -72,7 +72,7 @@ function ragFor(topicId) {
   return 'amber';
 }
 
-// ---------- marks and time ----------
+// marks and time estimates
 function estimateMarks(q) {
   if (Number.isFinite(q.marks) && q.marks > 0) return q.marks;
   const d = Math.max(1, Math.min(3, Number(q.difficulty) || 1));
@@ -86,7 +86,7 @@ function estimateMarks(q) {
 }
 function estimateTime(m) { return m + (m === 1 ? ' minute' : ' minutes'); }
 
-// ---------- local answer checking ----------
+// local answer checking, used by the check answer box
 const NOT_AUTO = /prove|explain|describe|sketch|translation|stretch|reflection|contradiction|counterexample|Q\.E\.D|is even|is odd|multiple|positive|negative|cannot|both|parallel|perp|independent|accept|reject|evidence|hypothesis|reject|True|False|only|none|increase|decrease|reasonable|assumption|state|write down|give a reason|comment|interpret|simulation|random|systematic|stratified|cluster|opportunity|quota|valid|invalid|claim|significan|for all|all real|what does|why|which/i;
 function answerRaw(q) {
   if (q.legacy) {
@@ -101,7 +101,8 @@ function checkable(q) {
   if (/\\\\/.test(raw)) return false;
   if (NOT_AUTO.test(raw)) return false;
   const plain = raw.replace(/\\text\s*\{[^{}]*\}/g, ' ').replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}\\]/g, ' ').trim();
-  if (!/[0-9]/.test(plain) && plain.length > 24) return false;
+  // only check things with a number in them, word answers are too fussy to mark
+  if (!/[0-9]/.test(plain)) return false;
   return true;
 }
 function fracToDiv(s) {
@@ -176,7 +177,7 @@ function gradeAnswer(q, typed) {
   return 'wrong';
 }
 
-// ---------- state ----------
+// saved state
 function validView(v) { return EXTRA_VIEWS[v] || MIXED[v] || (TOPIC_BY_ID[v] ? true : false); }
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { saved = {}; }
@@ -225,10 +226,10 @@ function save() {
       mastery: state.mastery, filters: state.filters, customTopics: state.customTopics,
       sidebarOpen: state.sidebarOpen, sidebarWidth: state.sidebarWidth,
     }));
-  } catch (e) { /* storage may be blocked */ }
+  } catch (e) { /* storage can be blocked by the browser */ }
 }
 
-// pre-sample each topic at every difficulty level: which levels work and average difficulty
+// pre sample each topic at every level so we know what works and the avg difficulty
 TOPICS.forEach(t => {
   let sum = 0, n = 0; const levels = {};
   for (let lvl = 1; lvl <= 3; lvl++) {
@@ -237,14 +238,14 @@ TOPICS.forEach(t => {
         const q = MC.generate(t.id, ((i * 2654435761) + lvl * 7919) >>> 0, lvl);
         const d = Math.max(1, Math.min(3, Number(q.difficulty) || lvl));
         sum += d; n++; levels[lvl] = true;
-      } catch (err) { /* skip bad seed */ }
+      } catch (err) { /* bad seed, just skip it */ }
     }
   }
   t.avgDifficulty = n ? sum / n : 2;
   t.diffLevels = levels;
 });
 
-// ---------- pools and generation ----------
+// topic pools and question generation
 function sortedAllowedDiffs() { return [1, 2, 3].filter(d => state.filters.diff.includes(d)); }
 function targetDifficulty() {
   const allowed = sortedAllowedDiffs();
@@ -273,7 +274,7 @@ function generateFromPool(pool, avoidSig) {
   const allowed = sortedAllowedDiffs();
   const adaptive = state.filters.adaptive;
   const target = targetDifficulty();
-  // Order the levels to try: the wanted level first, then the other allowed levels.
+  // try the wanted level first, then the rest of the allowed ones
   let order;
   if (adaptive && target) order = [target].concat(allowed.filter(d => d !== target));
   else if (allowed.length) order = allowed.slice();
@@ -293,7 +294,7 @@ function generateFromPool(pool, avoidSig) {
       if (!fallback) fallback = q;
     }
   }
-  // Last resort: any allowed question from the pool, even if a topic skipped pre-sampling.
+  // last resort, grab anything allowed from the pool
   for (let i = 0; i < 12 && !fallback; i++) {
     const tid = pool[Math.floor(Math.random() * pool.length)];
     const lvl = order[Math.min(order.length - 1, Math.floor(Math.random() * order.length))];
@@ -343,7 +344,7 @@ function scrollToCard() {
 }
 function scrollTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
-// ---------- shell rendering ----------
+// page shell rendering
 function viewInfo() {
   const v = state.view;
   if (v === 'home') return { crumb: 'Quickfire revision', title: 'Home' };
@@ -403,7 +404,7 @@ function topicBtn(t) {
     '<span class="side-year y' + t.year + '">' + (t.year === 1 ? 'Y1' : 'Y2') + '</span></button>';
 }
 function sideMain(view, icon, name, extra) {
-  const active = state.view === view || (view === 'custom' && state.view === 'custom');
+  const active = state.view === view;
   return '<button class="side-link side-main' + (active ? ' active' : '') + '" data-view="' + view + '"' + (active ? ' aria-current="page"' : '') + '><span class="side-ico">' + svgIcon(icon) + '</span><span class="side-name">' + name + '</span>' + (extra || '') + '</button>';
 }
 function renderSidebar() {
@@ -548,7 +549,7 @@ function afterFilterChange() {
   if (state.view === 'revisit' || state.view === 'progress') return;
   if (state.view === 'custom' && (state.customEditing || !state.customTopics.length)) { renderPicker('custom'); return; }
   renderControls(); renderSidebar(); updateHeader();
-  // refresh question if the current one no longer fits the filters
+  // get a new question if the old one no longer fits the filters
   const c = state.current;
   if (c && c.q && !c.fromRevisit && !c.fromTest) {
     const t = TOPIC_BY_ID[c.q.topicId];
@@ -604,7 +605,7 @@ function closeOverlay() {
   $('#menuBtn').setAttribute('aria-expanded', 'false');
 }
 
-// ---------- question rendering ----------
+// question card rendering
 function stepLi(st, i) {
   return '<li class="step"><span class="step-num" aria-hidden="true">' + (i + 1) + '</span><div class="step-body">' +
     (st.lead ? '<div class="step-lead">' + esc(st.lead) + '</div>' : '') +
@@ -686,7 +687,7 @@ function markHtml(c, isTest) {
       const rec = state.revisit.find(r => r.topicId === c.q.topicId && r.seed === c.q.seed);
       title = 'Still on your review list.'; text = 'Marked as needs practice' + (rec && rec.attempts > 1 ? ' (' + rec.attempts + ' attempts so far)' : '') + '. Give it another go soon.';
     }
-    else if (isTest) { title = 'Marked as needs practice.'; text = 'No marks for this question. You can try it again later from your review list.'; }
+    else if (isTest) { title = 'Marked as needs practice.'; text = 'No marks for this question. You can try it again later.'; }
     else { title = 'Saved for review.'; text = 'This question is now in your review list, so you can try it again later.'; }
   }
   const icon = c.marked === 'right' ? '✓' : '↻';
@@ -694,7 +695,7 @@ function markHtml(c, isTest) {
   if (isTest) {
     const t = state.test, last = !t.infinite && t.index >= t.items.length - 1;
     if (t.index > 0) btns += '<button type="button" class="btn ghost" data-act="testprev">Previous</button>';
-    btns += last ? '<button type="button" class="btn primary" data-act="endtest">Finish test ' + svgIcon('arrow') + '</button>' : '<button type="button" class="btn primary" data-act="testnext">' + (t.infinite ? 'Next question ' : 'Next question ') + svgIcon('arrow') + '</button>';
+    btns += last ? '<button type="button" class="btn primary" data-act="endtest">Finish test ' + svgIcon('arrow') + '</button>' : '<button type="button" class="btn primary" data-act="testnext">Next question ' + svgIcon('arrow') + '</button>';
   } else if (c.fromRevisit) {
     btns += '<button type="button" class="btn primary" data-act="backlist">Back to review list</button>';
   } else {
@@ -740,6 +741,12 @@ function questionCardHtml(c, opts) {
   if (!c.revealed && c.hinted && q.hint) {
     h += '<div class="hint-box" role="note"><div class="hint-head"><span class="hint-tag">Hint</span></div><p class="hint-text">' + inline(q.hint) + '</p>' + hintFormulaHtml(q) + '</div>';
   }
+  if (!c.revealed && checkable(q)) {
+    h += '<div class="answer-box"><label class="answer-label" for="answerInput">Check your answer</label>' +
+      '<div class="answer-row"><input id="answerInput" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer, like 3/4 or 2x + 1" value="' + esc(c.typed || '') + '">' +
+      '<button type="button" class="btn check" data-act="checkanswer">Check</button></div>' +
+      '<p class="answer-note" role="status">' + esc(c.checkMsg || 'This just checks the answer. You still mark yourself after the reveal.') + '</p></div>';
+  }
   if (!c.revealed) {
     h += '<div class="qactions">';
     if (q.hint && !c.hinted) h += '<button type="button" class="btn ghost hint-btn" data-act="hint" title="Show a hint and the formula for this question.">' + svgIcon('bulb') + 'Hint</button>';
@@ -768,7 +775,6 @@ function renderQuestion() {
   const host = c && c.fromRevisit ? $('#revisitCardHost') : $('#questionHost');
   if (!host) return;
   if (!c || !c.q) {
-    const poolEmpty = !MIXED[state.view] && !state.customTopics.length && state.view === 'custom';
     const noPool = !poolFor(state.view).length;
     host.innerHTML = '<article class="qcard"><div class="empty-card inline"><div class="empty-ico">!</div><h2>' + (noPool ? 'No topics match these filters' : 'Could not make a question') + '</h2><p>' +
       (noPool ? 'Turn on another year or topic to get questions again.' : 'Something went wrong while generating this question. Try again.') +
@@ -778,7 +784,7 @@ function renderQuestion() {
   host.innerHTML = questionCardHtml(c);
 }
 
-// ---------- hint and calculator ----------
+// hints and the calculator modal
 function showHint() {
   const c = state.current;
   if (!c || !c.q || c.revealed || c.hinted) return;
@@ -810,7 +816,21 @@ function closeCalc() {
   if (back) back.focus({ preventScroll: true });
 }
 
-// ---------- answer actions ----------
+// answer actions
+function checkAnswer() {
+  const c = state.current;
+  if (!c || !c.q || c.revealed) return;
+  const input = $('#answerInput');
+  const typed = input ? input.value : (c.typed || '');
+  c.typed = typed;
+  const res = gradeAnswer(c.q, typed);
+  if (res === 'right') c.checkMsg = 'Nice, that matches the answer. Reveal it to see the full working.';
+  else if (res === 'wrong') c.checkMsg = 'Not quite. Check your working and try again, or reveal the answer.';
+  else c.checkMsg = 'Type something first, then press Check.';
+  renderCurrentQuestion();
+  const next = $('#answerInput');
+  if (next) { next.focus({ preventScroll: true }); if (res !== 'right' && res !== 'wrong') next.select(); }
+}
 function revealCurrent() {
   const c = state.current;
   if (!c || !c.q || c.revealed) return;
@@ -828,10 +848,6 @@ function applyStats(result) {
     if (state.stats.streak > state.stats.best) state.stats.best = state.stats.streak;
   } else { state.stats.wrong++; state.stats.streak = 0; }
 }
-function unapplyStats(result) {
-  if (result === 'right') { state.stats.right = Math.max(0, state.stats.right - 1); state.stats.streak = Math.max(0, state.stats.streak - 1); }
-  else { state.stats.wrong = Math.max(0, state.stats.wrong - 1); }
-}
 function applyMark(q, result) {
   const m = state.mastery[q.topicId] || { r: 0, w: 0 };
   if (result === 'right') m.r++; else m.w++;
@@ -842,19 +858,6 @@ function applyMark(q, result) {
     if (idx >= 0) state.revisit[idx].attempts = (state.revisit[idx].attempts || 1) + 1;
     else state.revisit.unshift({ topicId: q.topicId, seed: q.seed, level: q.difficulty, attempts: 1, added: Date.now() });
   } else if (idx >= 0) state.revisit.splice(idx, 1);
-}
-function unapplyMark(q, result) {
-  const m = state.mastery[q.topicId];
-  if (m) {
-    if (result === 'right') m.r = Math.max(0, m.r - 1); else m.w = Math.max(0, m.w - 1);
-    if (m.r + m.w === 0) delete state.mastery[q.topicId];
-  }
-  const id = q.topicId + ':' + q.seed;
-  const idx = state.revisit.findIndex(r => (r.topicId + ':' + r.seed) === id);
-  if (idx >= 0 && result === 'wrong') {
-    if ((state.revisit[idx].attempts || 1) > 1) state.revisit[idx].attempts--;
-    else state.revisit.splice(idx, 1);
-  }
 }
 function bumpAdaptive(result) {
   if (state.view === 'test' || state.view === 'revisit') return;
@@ -880,7 +883,7 @@ function mark(result, opts) {
   else { renderStrip(); renderControls(); renderQuestion(); focusFirst('#qcard [data-act="next"]'); }
 }
 
-// ---------- review list ----------
+// review list
 function renderRevisit() {
   const host = $('#revisit');
   if (state.current && state.current.fromRevisit) {
@@ -939,7 +942,7 @@ function clearReview() {
   save(); renderSidebar(); renderRevisit(); renderStats();
 }
 
-// ---------- topic picker (custom set and test builder) ----------
+// topic picker for the custom set and test builder
 function pickSet(mode) {
   if (mode === 'custom') { if (!state.customPick) state.customPick = new Set(state.customTopics); return state.customPick; }
   if (!state.testSel) state.testSel = new Set(TOPICS.map(t => t.id));
@@ -1001,7 +1004,7 @@ function startCustom() {
   save(); renderView(); scrollTop();
 }
 
-// ---------- test maker ----------
+// test maker
 function genForTestLevel(pool, lvl, sigs) {
   let candidates = pool.filter(id => { const t = TOPIC_BY_ID[id]; return t && t.diffLevels && t.diffLevels[lvl]; });
   if (!candidates.length) candidates = pool;
@@ -1150,7 +1153,7 @@ function newTest() {
   renderView(); scrollTop();
 }
 
-// ---------- progress view ----------
+// progress view
 function renderProgress() {
   const host = $('#progressHost');
   const s = state.stats, total = s.right + s.wrong, acc = total ? Math.round(100 * s.right / total) : 0;
@@ -1185,7 +1188,7 @@ function resetProgress() {
   save(); renderView();
 }
 
-// ---------- home page ----------
+// home page
 function renderHome() {
   const host = $('#homeHost');
   if (!host) return;
@@ -1194,7 +1197,6 @@ function renderHome() {
   const nMech = TOPICS.filter(t => t.area === 'mechanics').length;
   const total = state.stats.right + state.stats.wrong;
   const acc = total ? Math.round(100 * state.stats.right / total) : 0;
-  const activeViews = Object.values(state.mastery || {}).reduce((n, m) => n + 1, 0);
   host.innerHTML = '<div class="home-page">' +
     '<section class="home-hero">' +
       '<div class="home-hero-copy"><span class="home-eyebrow">Quickfire A Level Maths revision</span>' +
@@ -1202,7 +1204,7 @@ function renderHome() {
       '<p class="home-lead">SigmaMath is a free revision site for A Level Maths. Pick a topic, warm up, answer, then check the full working. Every question is generated fresh, so you can keep going for as long as you like.</p>' +
       '<div class="home-cta"><button type="button" class="btn primary lg" data-view="mixed-all">Start mixed practice ' + svgIcon('arrow') + '</button>' +
       '<button type="button" class="btn ghost lg" data-view="test">Make a test paper</button>' +
-      '<button type="button" class="btn ghost lg" data-view="home#topics">Browse topics</button></div>' +
+      '<button type="button" class="btn ghost lg" data-scroll="home-topics">Browse topics</button></div>' +
       '<div class="home-stats"><span class="home-stat"><b>' + TOPICS.length + '</b> topics</span><span class="home-stat"><b>' + total + '</b> answers checked</span><span class="home-stat"><b>' + acc + '%</b> accuracy</span><span class="home-stat"><b>' + state.stats.streak + '</b> current streak</span></div>' +
       '</div>' +
       '<div class="home-hero-art" aria-hidden="true"><div class="hero-tile t1">∑</div><div class="hero-tile t2">π</div><div class="hero-tile t3">√</div><div class="hero-tile t4">∞</div><div class="hero-ring"></div></div>' +
@@ -1239,11 +1241,9 @@ function renderHome() {
     '</section>' +
     '<section class="home-cta-band"><div><h3>Ready for a quick question?</h3><p>Most questions take a minute or two. Start with Mixed practice or jump straight to a topic.</p></div><button type="button" class="btn primary lg" data-view="mixed-all">Start right now ' + svgIcon('arrow') + '</button></section>' +
   '</div>';
-  const browse = host.querySelector('[data-view="home#topics"]');
-  if (browse) browse.addEventListener('click', () => { const el = host.querySelector('#home-topics'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
 
-// ---------- problem solving ----------
+// problem solving
 let probToken = 0;
 function problemTopicsOf(p) {
   const seen = new Set(), out = [];
@@ -1409,7 +1409,7 @@ function problemOddHtml(s) {
   return h + '</article>';
 }
 
-// ---------- theme and mobile sidebar ----------
+// theme and mobile sidebar
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme;
   const btn = $('#themeBtn');
@@ -1456,7 +1456,7 @@ function initSidebarResize() {
     if (isMobileNav()) return;
     dragging = true; startX = e.clientX; startW = state.sidebarWidth;
     document.body.classList.add('resizing');
-    try { handle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    try { handle.setPointerCapture(e.pointerId); } catch (err) { /* some browsers dont support this */ }
     e.preventDefault();
   };
   const move = e => {
@@ -1482,7 +1482,7 @@ function initSidebarResize() {
   });
 }
 
-// ---------- events ----------
+// event listeners
 document.addEventListener('click', e => {
   const t = e.target;
   if (!(t instanceof Element)) return;
@@ -1491,6 +1491,12 @@ document.addEventListener('click', e => {
   if (t.closest('#scrim')) { closeOverlay(); return; }
   if (t.closest('#themeBtn')) { toggleTheme(); return; }
   if (t.closest('#brandLink')) { e.preventDefault(); selectView('home'); return; }
+  const scrollBtn = t.closest('[data-scroll]');
+  if (scrollBtn) {
+    const el = document.getElementById(scrollBtn.getAttribute('data-scroll'));
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   const viewBtn = t.closest('[data-view]');
   if (viewBtn) { e.preventDefault(); selectView(viewBtn.getAttribute('data-view')); return; }
   const pickBtn = t.closest('[data-pick]');
@@ -1513,6 +1519,7 @@ document.addEventListener('click', e => {
     case 'calc': openCalc(); break;
     case 'closecalc': closeCalc(); break;
     case 'reveal': revealCurrent(); break;
+    case 'checkanswer': checkAnswer(); break;
     case 'skip': case 'next': nextQuestion(true); break;
     case 'right': mark('right'); break;
     case 'wrong': mark('wrong'); break;
@@ -1537,6 +1544,9 @@ document.addEventListener('click', e => {
     case 'spotpick': case 'oddpick': problemPick(Number(actBtn.getAttribute('data-idx'))); break;
   }
 });
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'answerInput' && state.current) state.current.typed = e.target.value;
+});
 document.addEventListener('change', e => {
   const t = e.target;
   if (t && t.id === 'sortSelect') {
@@ -1551,6 +1561,17 @@ document.addEventListener('keydown', e => {
     return;
   }
   const target = e.target;
+  if (document.body.classList.contains('calc-open') && e.key === 'Tab') {
+    // keep keyboard focus inside the calculator modal
+    const modal = $('#calcModal');
+    const items = modal ? Array.from(modal.querySelectorAll('button, a[href], iframe, [tabindex]:not([tabindex="-1"])')).filter(el => !el.disabled) : [];
+    if (items.length) {
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); return; }
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
+    }
+  }
+  if (target && target.id === 'answerInput' && e.key === 'Enter') { e.preventDefault(); checkAnswer(); return; }
   const tag = (target && target.tagName || '').toLowerCase();
   const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
   if (isInput) return;
@@ -1584,7 +1605,7 @@ window.addEventListener('resize', () => {
   applySidebar();
 });
 
-// ---------- start ----------
+// kick everything off
 applyTheme();
 applySidebar();
 initSidebarResize();

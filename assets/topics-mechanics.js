@@ -1,4 +1,4 @@
-/* Mechanics: kinematics, forces, moments and energy — exam-style question bank */
+/* mechanics question generators for kinematics, forces, moments and energy */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;
@@ -9,9 +9,7 @@ const rad = deg => deg * Math.PI / 180;
 function vline(x, label) { return { x, label }; }
 function pts(list) { return list.map(p => ({ x: p[0], y: p[1], cls: p[2] || 2, label: p[3] || '' })); }
 
-// =====================================================================
-// 1. Constant acceleration (SUVAT)
-// =====================================================================
+// constant acceleration (suvat)
 topic({
   id: 'suvat', area: 'mechanics', group: 'Kinematics', order: 10,
   name: 'Constant acceleration (SUVAT)', blurb: 'Use the equations of motion for constant acceleration.',
@@ -21,7 +19,7 @@ topic({
 
     if (level === 1) {
       if (r() < 0.5) {
-        // Two-stage journey: accelerate, then cruise. Total distance and average speed.
+        // accelerate then cruise, find total distence and average speed
         const u = int(r, 4, 12), a = pick(r, [1, 2, 3]), t1 = pick(r, [3, 4, 5, 6]);
         const v = u + a * t1, s1 = (u + v) * t1 / 2, t2 = pick(r, [4, 5, 6, 8]), s2 = v * t2;
         const D = s1 + s2, T = t1 + t2;
@@ -41,7 +39,7 @@ topic({
           },
         });
       }
-      // Deceleration to rest: find initial speed and stopping distance from time and deceleration.
+      // braking to rest, find the starting speed and stopping distance
       const a = pick(r, [2, 3, 4, 5]), t = pick(r, [3, 4, 5, 6]), u = a * t, s = u * t / 2;
       return mk({
         prompt: 'A cyclist braking on a straight road decelerates uniformly at $' + a + '$ m s⁻² and comes to rest after $' + t + '$ s. Find the cyclist\'s speed at the start of braking and the distance travelled while braking.',
@@ -56,7 +54,7 @@ topic({
 
     if (level === 2) {
       if (r() < 0.5) {
-        // Velocity-time graph: read gradient and area.
+        // read gradient and area from the velocity time graph
         const a1 = pick(r, [1.5, 2, 2.5]), t1 = pick(r, [6, 8, 10]), vmax = a1 * t1, t2 = pick(r, [4, 6, 8]), t3 = pick(r, [5, 6, 8]);
         const a2 = vmax / t3, T = t1 + t2 + t3;
         const dist = 0.5 * vmax * t1 + vmax * t2 + 0.5 * vmax * t3;
@@ -78,7 +76,7 @@ topic({
           },
         });
       }
-      // Train between two posts: use v² = u² + 2as then v = u + at.
+      // train between two posts, use v^2 = u^2 + 2as then v = u + at
       const u = pick(r, [4, 6, 8, 10]), a = pick(r, [0.5, 1, 1.5, 2]), d = pick(r, [60, 80, 100, 120]);
       const v2 = u * u + 2 * a * d, v = Math.sqrt(v2), t = (v - u) / a;
       const vv = Math.round(v * 1000) / 1000;
@@ -93,34 +91,36 @@ topic({
       });
     }
 
-    // Level 3
+    // level 3
     if (r() < 0.5) {
-      // Catch-up problem: both start same point, one delayed.
+      // catch up problem, q passes o a little later
       let u1, a1, delay, u2, a2;
       do {
         u1 = pick(r, [0, 2, 4, 6]); a1 = pick(r, [1, 2, 3]); delay = pick(r, [1, 2, 3]);
         u2 = pick(r, [8, 10, 12, 14, 16]); a2 = 0;
       } while (!(u2 > u1));
-      // s1 = u1*t + .5 a1 t^2 ; s2 = u2 (t - delay). Solve .5 a1 t^2 + (u1-u2)t + u2*delay = 0
+      // p has u1*t + 0.5 a1 t^2, q has u2 (t delay), so solve the quadratic in t
       const A = 0.5 * a1, B = u1 - u2, C = u2 * delay;
       const disc = B * B - 4 * A * C;
       if (disc >= 0) {
         const t = (-B + Math.sqrt(disc)) / (2 * A), D = u2 * (t - delay), v1 = u1 + a1 * t;
-        return mk({
-          prompt: 'A car P moves off from rest at point $O$ with constant acceleration $' + a1 + '$ m s⁻². At the instant P starts, a second car Q passes $O$ moving in the same direction at a constant speed of $' + u2 + '$ m s⁻¹. Find the time after Q has been travelling, and the distance from $O$, at which P catches Q.',
-          answerTex: 't_Q = ' + S(t - delay, 3) + '\\text{ s}, \\qquad D = ' + S(D, 3) + '\\text{ m}', difficulty: 3, calc: true,
-          steps: [
-            step('Let $T$ be the time after P starts. P has travelled $\\frac{1}{2}aT^2$; Q has travelled $u_Q(T - ' + delay + ')$', '\\frac{1}{2}(' + a1 + ')T^2 = ' + u2 + '(T - ' + delay + ')'),
-            step('Rearrange into a quadratic in $T$', fmt(A, 2) + 'T^2 - ' + u2 + 'T + ' + C + ' = 0'),
-            step('Apply the quadratic formula and take the root greater than $' + delay + '$', 'T = \\frac{' + u2 + ' + \\sqrt{' + fmt(u2 * u2 - 4 * A * C, 2) + '}}{2(' + fmt(A, 2) + ')} \\approx ' + S(t, 3) + '\\text{ s}'),
-            step('Q has been moving for $T - ' + delay + '$ seconds', 't_Q \\approx ' + S(t - delay, 3) + '\\text{ s}'),
-            step('Find the common distance from $O$ using Q', 'D = ' + u2 + '(' + S(t - delay, 3) + ') \\approx ' + S(D, 3) + '\\text{ m}'),
-            step('Check P\'s speed at the meeting point', 'v_P = ' + a1 + 'T \\approx ' + S(v1, 3) + '\\text{ m s}^{-1} > ' + u2 + '\\text{ m s}^{-1}'),
-          ],
-        });
+        if (t > delay && D > 0) {
+          return mk({
+            prompt: 'A car P passes point $O$ with speed $' + u1 + '$ m s⁻¹ and accelerates uniformly at $' + a1 + '$ m s⁻². A second car Q passes $O$ ' + delay + ' s later, moving in the same direction at a constant speed of $' + u2 + '$ m s⁻¹. Find the time after P passes $O$, and the distance from $O$, at which P catches Q.',
+            answerTex: 'T = ' + S(t, 3) + '\\text{ s}, \\qquad D = ' + S(D, 3) + '\\text{ m}', difficulty: 3, calc: true,
+            steps: [
+              step('Let $T$ be the time after P passes $O$. P has travelled $' + u1 + 'T + \\frac{1}{2}(' + a1 + ')T^2$; Q has travelled $' + u2 + '(T - ' + delay + ')$', fmt(u1, 1) + 'T + ' + fmt(A, 2) + 'T^2 = ' + u2 + '(T - ' + delay + ')'),
+              step('Rearrange into a quadratic in $T$', fmt(A, 2) + 'T^2 ' + (u1 - u2 >= 0 ? '+ ' + (u1 - u2) : '- ' + (u2 - u1)) + 'T + ' + C + ' = 0'),
+              step('Apply the quadratic formula and take the root greater than $' + delay + '$', 'T = \\frac{' + (u2 - u1) + ' + \\sqrt{' + fmt(disc, 2) + '}}{' + fmt(2 * A, 2) + '} \\approx ' + S(t, 3) + '\\text{ s}'),
+              step('Q has then been moving for $T - ' + delay + '$ seconds', 't_Q \\approx ' + S(t - delay, 3) + '\\text{ s}'),
+              step('Find the common distance from $O$ using Q', 'D = ' + u2 + '(' + S(t - delay, 3) + ') \\approx ' + S(D, 3) + '\\text{ m}'),
+              step('Check P\'s speed at the meeting point', 'v_P = ' + u1 + ' + ' + a1 + 'T \\approx ' + S(v1, 3) + '\\text{ m s}^{-1} > ' + u2 + '\\text{ m s}^{-1}'),
+            ],
+          });
+        }
       }
     }
-    // Two-stage acceleration then braking: max speed and total time.
+    // accelerate then brake, find max speed and total time
     const a1 = pick(r, [1, 2, 2.5]), a2 = pick(r, [2, 2.5, 4, 5]), D = pick(r, [300, 360, 420, 480, 540, 600]);
     const vmax = Math.sqrt(2 * D * (a1 * a2) / (a1 + a2));
     const t1 = vmax / a1, t2 = vmax / a2, T = t1 + t2;
@@ -137,9 +137,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 2. Vertical motion
-// =====================================================================
+// vertical motion
 topic({
   id: 'vertical-motion', area: 'mechanics', group: 'Kinematics', order: 20,
   name: 'Vertical motion', blurb: 'Solve vertical projection problems under gravity.',
@@ -149,7 +147,7 @@ topic({
 
     if (level === 1) {
       if (r() < 0.5) {
-        // Ball thrown up from a cliff: time to ground, speed on impact.
+        // ball thrown up from a cliff, time to land and speed on impact
         const h = pick(r, [5, 10, 15, 20, 25, 30]), u = pick(r, [4.9, 9.8, 14.7, 19.6]);
         const disc = u * u + 2 * G * h, T = (u + Math.sqrt(disc)) / G, v = Math.sqrt(disc);
         return mk({
@@ -168,7 +166,7 @@ topic({
           },
         });
       }
-      // Stone dropped from rest: find time to fall and speed. Harder: last-second distance.
+      // stone dropped from rest, also find the distance in the last second
       const m = pick(r, [2, 3, 4, 5]), h = 4.9 * m * m, T = m, v = G * m;
       return mk({
         prompt: 'A stone is released from rest from the top of a tower $' + fmt(h, 1) + '$ m high. Find the total time to reach the ground and the distance fallen during the final second of its fall. Use $g = 9.8$ m s⁻².',
@@ -182,10 +180,10 @@ topic({
     }
 
     if (level === 2) {
-      // Ball thrown up from ground; find time interval above a given height.
+      // ball thrown up, time spent above a given height
       const k = pick(r, [3, 4, 5]), u = G * k, H = 4.9 * k * k, h = pick(r, [4.9, 9.8, 14.7, 19.6]);
       if (h < H) {
-        // 4.9 t^2 - u t + h = 0 => t = (u ± sqrt(u^2 - 4*4.9*h))/9.8
+        // solve 4.9 t^2 minus u t plus h = 0 for the two times
         const disc = u * u - 4 * 4.9 * h, sq = Math.sqrt(disc);
         const t1 = (u - sq) / G, t2 = (u + sq) / G, dur = t2 - t1;
         return mk({
@@ -207,7 +205,7 @@ topic({
       }
     }
 
-    // Level 2/3: Projected up from top of a building; time of flight and speed at ground.
+    // thrown up from a building, time of flight and speed on landing
     const h = pick(r, [10, 20, 30, 40, 50]), u = pick(r, [9.8, 14.7, 19.6, 24.5]);
     const disc = u * u + 2 * G * h, T = (u + Math.sqrt(disc)) / G, v = Math.sqrt(disc);
 
@@ -224,12 +222,10 @@ topic({
       });
     }
 
-    // Level 3: two stones, second launched later; find meet time/height. Use scaled g-friendly values.
+    // two stones, the second one leaves later, find when and where they meet
     const k = pick(r, [4, 5, 6]), u1 = G * k, delay = pick(r, [1, 2]), k2 = k - pick(r, [1, 2]);
     const u2 = G * k2;
-    // s1 = u1 t - 4.9t^2; s2 = u2(t-d) - 4.9(t-d)^2
-    // u1 t - 4.9t² = u2(t-d) - 4.9(t² -2dt + d²) = u2 t - u2 d -4.9t² +9.8dt -4.9d²
-    // (u1 - u2 - 9.8d)t = -u2 d - 4.9d² => t = (u2 d + 4.9d²)/(u2+9.8d-u1)
+    // set the two displacements equal, the t^2 terms cancel and it is linear in t
     const denom = u2 + G * delay - u1;
     if (denom > 0 && u2 > 0) {
       const tMeet = (u2 * delay + 4.9 * delay * delay) / denom;
@@ -260,7 +256,7 @@ topic({
         }
       }
     }
-    // fallback: distance travelled in a time interval where the ball goes up and comes back down
+    // fallback, total distance while the ball goes up then comes back down
     const totalT = 2 * k, upT = k, H = 4.9 * k * k, obs = pick(r, [k + 1, k + 2]);
     const sObs = u1 * obs - 4.9 * obs * obs, dist = H + (H - sObs);
     return mk({
@@ -275,9 +271,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 3. Kinematics with calculus
-// =====================================================================
+// kinematics with calculus
 topic({
   id: 'kinematics-calculus', area: 'mechanics', group: 'Kinematics', order: 30,
   name: 'Variable acceleration', blurb: 'Use differentiation and integration to find velocity and acceleration.',
@@ -287,7 +281,7 @@ topic({
 
     if (level === 1) {
       if (r() < 0.5) {
-        // Given s(t), find v and a at a time.
+        // given s(t), find v and a at a time
         const a = pick(r, [1, 2]), b = pick(r, [-4, -3, -2, 2, 3]), c = pick(r, [4, 6, 8, 10]), t0 = int(r, 2, 5);
         const s = t => a * t * t * t + b * t * t + c * t, v = t => 3 * a * t * t + 2 * b * t + c, acc = t => 6 * a * t + 2 * b;
         const st = polyTex([[a, 3], [b, 2], [c, 1]], 't'), vt = polyTex([[3 * a, 2], [2 * b, 1], [c, 0]], 't'), at = polyTex([[6 * a, 1], [2 * b, 0]], 't');
@@ -306,8 +300,8 @@ topic({
           },
         });
       }
-      // Given v(t), find acceleration at t and time when velocity is zero / minimum.
-      const p = pick(r, [1, 2]), q = pick(r, [-6, -4, -2, 2, 4]), c = pick(r, [4, 6, 8, 12]), t0 = int(r, 1, 4);
+      // given v(t), find the acceleration and when it is zero
+      const p = pick(r, [1, 2]), q = pick(r, [-6, -4, -3, -2]), c = pick(r, [4, 6, 8, 12]), t0 = int(r, 1, 4);
       const v = t => p * t * t + q * t + c, acc = t => 2 * p * t + q, a0 = acc(t0);
       const vt = polyTex([[p, 2], [q, 1], [c, 0]], 't'), at = polyTex([[2 * p, 1], [q, 0]], 't');
       return mk({
@@ -322,7 +316,7 @@ topic({
     }
 
     if (level === 2) {
-      // Velocity changes sign: find displacement and total distance.
+      // velocity changes sign, find displacement and total distance
       const p = pick(r, [1, 2]), roots = pick(r, [[1, 4], [2, 4], [1, 3], [2, 5]]);
       const r1 = roots[0], r2 = roots[1], sum = r1 + r2, prod = r1 * r2;
       const v = t => p * (t - r1) * (t - r2), V = t => p * (t * t * t / 3 - sum * t * t / 2 + prod * t);
@@ -344,10 +338,10 @@ topic({
       });
     }
 
-    // Level 3: acceleration given as a function of t; find when particle returns and velocity at that time.
+    // acceleration depends on t, find when the particle returns to o
     if (r() < 0.5) {
       const k = pick(r, [2, 3, 4]), u0 = 0;
-      // a = 4k - 2k t ; v = 4k t - k t^2 = kt(4-t); s = k(2t² - t³/3)? Wait integrate: s = 2k t² - k t³/3; returns at t=6, v=-12k
+      // integrate twice, it returns to o when t = 6
       const a = t => 4 * k - 2 * k * t, v = t => 4 * k * t - k * t * t, s = t => 2 * k * t * t - k * t * t * t / 3;
       const aT = a(6), vT = v(6);
       return mk({
@@ -365,7 +359,7 @@ topic({
         },
       });
     }
-    // 2D vector calculus
+    // 2d vector calculus
     const p = pick(r, [2, 3]), q = int(r, 1, 4), t0 = pick(r, [2, 3]);
     const vx = 3 * p * t0 * t0 - 2 * q * t0, vy = 4 * t0 + q;
     const ax = 6 * p * t0 - 2 * q, ay = 4, magA = Math.sqrt(ax * ax + ay * ay), magV = Math.sqrt(vx * vx + vy * vy);
@@ -383,9 +377,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 4. Projectiles
-// =====================================================================
+// projectiles
 topic({
   id: 'projectiles', area: 'mechanics', group: 'Kinematics', order: 40,
   name: 'Projectiles', blurb: 'Resolve velocity and solve projectile problems in a vertical plane.',
@@ -395,7 +387,7 @@ topic({
 
     if (level === 1) {
       if (r() < 0.5) {
-        // Horizontal projection from a height.
+        // horizontal projection from a height
         const k = pick(r, [2, 3, 4, 5]), h = 4.9 * k * k, u = pick(r, [6, 8, 10, 12, 15]);
         const T = k, R = u * T, vy = G * T, v = Math.sqrt(u * u + vy * vy);
         return mk({
@@ -409,7 +401,7 @@ topic({
           ],
         });
       }
-      // Angled projection from ground: range and max height.
+      // angled projection, range and max height
       const k = pick(r, [2, 3, 4, 5]), U = G * k, theta = pick(r, [30, 45, 60]), th = rad(theta);
       const ux = U * Math.cos(th), uy = U * Math.sin(th), H = uy * uy / (2 * G), T = 2 * uy / G, R = ux * T;
       return mk({
@@ -430,7 +422,7 @@ topic({
     }
 
     if (level === 2) {
-      // Projected at an angle from a cliff.
+      // projected at an angle from a cliff
       const U = pick(r, [10, 12, 15, 18, 20]), theta = pick(r, [20, 30, 35, 45]), th = rad(theta), h = pick(r, [15, 20, 25, 30, 40]);
       const ux = U * Math.cos(th), uy = U * Math.sin(th);
       const T = (uy + Math.sqrt(uy * uy + 2 * G * h)) / G, R = ux * T;
@@ -448,9 +440,9 @@ topic({
       });
     }
 
-    // Level 3
+    // level 3
     if (r() < 0.5) {
-      // Reverse problem: 45 degrees from symmetric range and height.
+      // reverse problem, find the angle and speed from range and height
       const k = pick(r, [4, 5, 6]), U = G * k, R = U * U / G, H = R / 4;
       return mk({
         prompt: 'A projectile is launched from ground level and lands on the same horizontal plane. Its horizontal range is $' + fmt(R, 1) + '$ m and its greatest height above the ground is $' + fmt(H, 1) + '$ m. Find the angle of projection and the initial speed. Use $g = 9.8$ m s⁻².',
@@ -468,7 +460,7 @@ topic({
         },
       });
     }
-    // Wall clearance: does the ball clear a wall, and by how much? plus speed at wall.
+    // does it clear the wall, by how much, and its speed at the wall
     const U = pick(r, [18, 20, 24, 25]), theta = 45, th = rad(theta), d = pick(r, [15, 20, 25, 30]);
     const yWall = d * Math.tan(th) - G * d * d / (2 * U * U * Math.cos(th) * Math.cos(th));
     const wall = Math.floor(yWall - pick(r, [1, 2, 3]));
@@ -486,7 +478,7 @@ topic({
         ],
       });
     }
-    // fallback: same reverse style with clean data
+    // fallback, same reverse question with clean numbers
     const k2 = 5, U2 = G * k2, R2 = U2 * U2 / G, H2 = R2 / 4;
     return mk({
       prompt: 'A projectile launched from ground level has horizontal range $' + fmt(R2, 1) + '$ m and greatest height $' + fmt(H2, 1) + '$ m above the ground. Find the angle of projection and the initial speed. Use $g = 9.8$ m s⁻².',
@@ -499,9 +491,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 5. Newton's second law
-// =====================================================================
+// newtons second law
 topic({
   id: 'newton-laws', area: 'mechanics', group: 'Dynamics & forces', order: 10,
   name: "Newton's second law", blurb: 'Apply F = ma on a horizontal surface, at an angle or in a lift.',
@@ -511,7 +501,7 @@ topic({
 
     if (level === 1) {
       if (r() < 0.5) {
-        // Smooth horizontal floor, force at an angle above horizontal.
+        // smooth floor, force at an angle
         const m = pick(r, [4, 5, 6, 8, 10]), F = pick(r, [20, 24, 30, 36, 40, 48]), theta = pick(r, [30, 60]), th = rad(theta);
         const R = m * G - F * Math.sin(th), a = F * Math.cos(th) / m;
         if (R > 0) {
@@ -525,7 +515,7 @@ topic({
           });
         }
       }
-      // Person in a lift accelerating downwards: apparent weight.
+      // lift moving down and slowing, find the scale reading
       const m = pick(r, [50, 60, 70, 75, 80]), a = pick(r, [1.5, 2, 2.5, 3, 4]), R = m * (G - a);
       return mk({
         prompt: 'A student of mass $' + m + '$ kg stands on a weighing scale inside a lift. The lift is moving downwards and decelerating at $' + a + '$ m s⁻². Find the reading on the scale (the normal reaction from the scale). Use $g = 9.8$ m s⁻².',
@@ -540,7 +530,7 @@ topic({
 
     if (level === 2) {
       if (r() < 0.5) {
-        // Car towing a trailer: acceleration and tension.
+        // car towing a trailer, acceleration and tension
         const m1 = pick(r, [1200, 1400, 1500, 1600, 1800]), m2 = pick(r, [300, 400, 500, 600]), F = pick(r, [4000, 4500, 5000, 6000]), R1 = pick(r, [500, 600, 700, 800]), R2 = pick(r, [200, 250, 300, 400]);
         const a = (F - R1 - R2) / (m1 + m2), T = R2 + m2 * a;
         if (a > 0) {
@@ -555,7 +545,7 @@ topic({
           });
         }
       }
-      // Rough horizontal floor, force at an angle above horizontal.
+      // rough floor, force at an angle
       let m, F, mu, theta, th, R, fr, a;
       do {
         m = pick(r, [4, 5, 6, 8, 10]); F = pick(r, [30, 36, 40, 48, 50, 60]); mu = pick(r, [0.2, 0.25, 0.3, 0.35]); theta = pick(r, [30, 45]); th = rad(theta);
@@ -573,9 +563,9 @@ topic({
       });
     }
 
-    // Level 3
+    // level 3
     if (r() < 0.5) {
-      // Block pressed against a vertical rough wall: minimum horizontal force.
+      // block held against a rough wall, find the smallest push
       const m = pick(r, [2, 3, 4, 5, 6, 8]), mu = pick(r, [0.2, 0.25, 0.3, 0.4, 0.5]), Fmin = m * G / mu;
       return mk({
         prompt: 'A block of mass $' + m + '$ kg is held at rest against a rough vertical wall by a horizontal force of magnitude $P$ newtons. The coefficient of static friction between the block and the wall is $' + mu + '$. Find the minimum value of $P$ needed to prevent the block from sliding down. Use $g = 9.8$ m s⁻².',
@@ -588,7 +578,7 @@ topic({
         ],
       });
     }
-    // Lift: cable tension and scale reading with a person inside.
+    // lift with a person inside, cable tension and scale reading
     const M = pick(r, [400, 500, 600, 800]), m = pick(r, [60, 70, 75, 80]), a = pick(r, [0.8, 1.2, 1.5, 2, 2.5]), T = (M + m) * (G + a), R = m * (G + a);
     return mk({
       prompt: 'A lift cage of mass $' + M + '$ kg contains a person of mass $' + m + '$ kg. The lift accelerates upwards at $' + a + '$ m s⁻². Find the tension in the supporting cable and the normal reaction from the lift floor on the person. Use $g = 9.8$ m s⁻².',
@@ -603,9 +593,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 6. Connected particles
-// =====================================================================
+// connected particles
 topic({
   id: 'connected-particles', area: 'mechanics', group: 'Dynamics & forces', order: 20,
   name: 'Connected particles', blurb: 'Find acceleration, tension and contact forces for connected particles.',
@@ -615,7 +603,7 @@ topic({
 
     if (level === 1) {
       if (r() < 0.5) {
-        // Two blocks in contact pushed on a smooth floor.
+        // two blocks pushed together on a smooth floor
         const mA = int(r, 2, 6), mB = int(r, 2, 6), F = pick(r, [12, 18, 24, 30, 36, 42, 48]);
         const a = F / (mA + mB), P = mB * a;
         return mk({
@@ -627,7 +615,7 @@ topic({
           ],
         });
       }
-      // Two masses over a smooth pulley: acceleration only.
+      // two masses over a pulley, find acceleration and tension
       const pr = pick(r, [[2, 3], [3, 5], [2, 5], [1, 4], [4, 6], [3, 6], [1, 3], [2, 4], [5, 7]]), m1 = pr[0], m2 = pr[1];
       const a = (m2 - m1) * G / (m1 + m2), T = 2 * m1 * m2 * G / (m1 + m2);
       return mk({
@@ -642,7 +630,7 @@ topic({
     }
 
     if (level === 2) {
-      // Particle on smooth table connected to hanging mass over a pulley.
+      // particle on a smooth table linked to a hanging mass
       const mT = int(r, 2, 8), mH = int(r, 2, 7), a = mH * G / (mT + mH), T = mT * a, t = pick(r, [2, 3, 4]), v = a * t;
       return mk({
         prompt: 'A particle A of mass $' + mT + '$ kg rests on a smooth horizontal table. It is connected by a light inextensible string passing over a smooth pulley at the table edge to a particle B of mass $' + mH + '$ kg hanging vertically below the pulley. The system is released from rest. Find the acceleration, the tension in the string and the speed of B after $' + t + '$ s. Use $g = 9.8$ m s⁻².',
@@ -656,9 +644,9 @@ topic({
       });
     }
 
-    // Level 3
+    // level 3
     if (r() < 0.5) {
-      // Rough table + hanging mass.
+      // rough table and hanging mass
       const mT = pick(r, [4, 5, 6, 8]), mH = pick(r, [3, 4, 5, 6]), mu = pick(r, [0.2, 0.25, 0.3, 0.4]);
       const a = (mH - mu * mT) * G / (mT + mH);
       if (a > 0.2) {
@@ -676,7 +664,7 @@ topic({
         });
       }
     }
-    // Smooth inclined plane connected to a hanging mass over a pulley at the top.
+    // smooth plane linked to a hanging mass over a pulley
     let mP, mH, theta, th;
     do {
       theta = pick(r, [30, 45, 60]); th = rad(theta); mP = pick(r, [2, 3, 4, 5, 6]); mH = pick(r, [3, 4, 5, 6, 7]);
@@ -698,9 +686,7 @@ topic({
 
 
 
-// =====================================================================
-// 7. Friction
-// =====================================================================
+// friction
 topic({
   id: 'friction', area: 'mechanics', group: 'Dynamics & forces', order: 30,
   name: 'Friction', blurb: 'Use limiting friction, the model F = μR and motion on rough surfaces.',
@@ -735,11 +721,14 @@ topic({
       });
     }
     if (level === 2) {
-      const m = int(r, 4, 10), mu = pick(r, [0.2, 0.25, 0.3, 0.4, 0.5]), theta = pick(r, [20, 25, 30, 35, 40]), th = rad(theta);
-      const R = m * G * Math.cos(th), Flim = mu * R, Wp = m * G * Math.sin(th);
-      const aDown = G * (Math.sin(th) - mu * Math.cos(th));
+      let m, mu, theta, th, R, Flim, Wp, aDown;
+      do {
+        m = int(r, 4, 10); mu = pick(r, [0.2, 0.25, 0.3, 0.4, 0.5]); theta = pick(r, [20, 25, 30, 35, 40]); th = rad(theta);
+        R = m * G * Math.cos(th); Flim = mu * R; Wp = m * G * Math.sin(th);
+        aDown = G * (Math.sin(th) - mu * Math.cos(th));
+      } while (aDown <= 0.2);
       return mk({
-        prompt: 'A box of mass $' + m + '$ kg is placed on a plane inclined at $' + theta + '^\\circ$ to the horizontal. The coefficient of friction is $' + mu + '$. Find the friction force when the box is at rest on the point of slipping, and the acceleration if it is released from rest. Use $g = 9.8$ m s⁻².',
+        prompt: 'A box of mass $' + m + '$ kg is placed on a plane inclined at $' + theta + '^\\circ$ to the horizontal. The coefficient of friction is $' + mu + '$. Find the friction force when the box is on the point of slipping, and the acceleration if it is released from rest. Use $g = 9.8$ m s⁻².',
         answerTex: 'F_r \\approx ' + S(Flim, 3) + '\\text{ N}, \\qquad a \\approx ' + S(aDown, 3) + '\\text{ m s}^{-2}', difficulty: 2, calc: true,
         steps: [
           step('Resolve the weight into components parallel and perpendicular to the plane', 'W_{\\parallel} = mg\\sin\\theta \\approx ' + S(Wp, 3) + '\\text{ N}, \\qquad R = mg\\cos\\theta \\approx ' + S(R, 3) + '\\text{ N}'),
@@ -749,8 +738,11 @@ topic({
         ],
       });
     }
-    const m = int(r, 5, 12), mu = pick(r, [0.2, 0.25, 0.3, 0.4]), F = pick(r, [40, 50, 60, 80]), theta = pick(r, [20, 30, 40]), th = rad(theta);
-    const R = m * G - F * Math.sin(th), Flim = mu * R, a = (F * Math.cos(th) - Flim) / m;
+    let m, mu, F, theta, th, R, Flim, a;
+    do {
+      m = int(r, 5, 12); mu = pick(r, [0.2, 0.25, 0.3, 0.4]); F = pick(r, [40, 50, 60, 80]); theta = pick(r, [20, 30, 40]); th = rad(theta);
+      R = m * G - F * Math.sin(th); Flim = mu * R; a = (F * Math.cos(th) - Flim) / m;
+    } while (R <= 0 || a <= 0.2);
     return mk({
       prompt: 'A box of mass $' + m + '$ kg rests on a rough horizontal floor. A force of $' + F + '$ N is applied to the box at an angle of $' + theta + '^\\circ$ above the horizontal. The coefficient of friction is $' + mu + '$. Find the normal reaction, the limiting friction and the acceleration of the box. Use $g = 9.8$ m s⁻².',
       answerTex: 'R \\approx ' + S(R, 3) + '\\text{ N}, \\qquad F_{\\lim} \\approx ' + S(Flim, 3) + '\\text{ N}, \\qquad a \\approx ' + S(a, 3) + '\\text{ m s}^{-2}', difficulty: 3, calc: true,
@@ -764,9 +756,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 8. Inclined planes
-// =====================================================================
+// inclined planes
 topic({
   id: 'inclined-planes', area: 'mechanics', group: 'Dynamics & forces', order: 40,
   name: 'Inclined planes', blurb: 'Resolve weight and friction on a plane inclined to the horizontal.',
@@ -781,7 +771,7 @@ topic({
           prompt: 'A particle of mass $' + m + '$ kg slides down a smooth plane inclined at $' + theta + '^\\circ$ to the horizontal. Find its acceleration down the plane. Use $g = 9.8$ m s⁻².',
           answerTex: 'a \\approx ' + S(a, 3) + '\\text{ m s}^{-2}', difficulty: 1, calc: true,
           steps: [
-            step('Resolve the weight. The component down the plane is $mg\\sin\\theta$', 'R = mg\\cos ' + theta + '^\\circ'),
+            step('Resolve the weight into components parallel and perpendicular to the plane', 'mg\\sin ' + theta + '^\\circ, \\qquad R = mg\\cos ' + theta + '^\\circ'),
             step('Apply Newton\'s second law down the plane', 'ma = mg\\sin ' + theta + '^\\circ'),
             step('The mass cancels', 'a = g\\sin ' + theta + '^\\circ \\approx ' + S(a, 3) + '\\text{ m s}^{-2}'),
           ],
@@ -828,9 +818,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 9. Moments
-// =====================================================================
+// moments
 topic({
   id: 'moments', area: 'mechanics', group: 'Statics & energy', order: 10,
   name: 'Moments', blurb: 'Use moments for equilibrium of rigid bodies and simple structures.',
@@ -870,7 +858,7 @@ topic({
         steps: [
           step('The wall is smooth, so it exerts only a horizontal reaction $R$. Take moments about the foot of the ladder', 'R(' + L + '\\sin ' + theta + '^\\circ) = ' + m + '(9.8)(' + (L / 2) + '\\cos ' + theta + '^\\circ)'),
           step('Solve for $R$', 'R = \\frac{' + m + '(9.8)(' + (L / 2) + '\\cos ' + theta + '^\\circ)}{' + L + '\\sin ' + theta + '^\\circ} \\approx ' + S(m * G * 0.5 / Math.tan(rad(theta)), 3) + '\\text{ N}'),
-          step('Vertically, the ground reaction equals the weight. Horizontally, friction must balance R', 'mu_min = R / (' + m + ' * 9.8) approx ' + S(mu, 3)),
+          step('Vertically, the ground reaction equals the weight. Horizontally, friction must balance R', '\\mu_{\\min} = \\frac{R}{' + m + '(9.8)} \\approx ' + S(mu, 3)),
         ],
       });
     }
@@ -887,9 +875,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 10. Work, energy and power
-// =====================================================================
+// work, energy and power
 topic({
   id: 'work-energy-power', area: 'mechanics', group: 'Statics & energy', order: 20,
   name: 'Work, energy and power', blurb: 'Use work, kinetic energy, potential energy and power.',
@@ -948,9 +934,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 11. Momentum and impulse
-// =====================================================================
+// momentum and impulse
 topic({
   id: 'momentum-impulse', area: 'mechanics', group: 'Dynamics & forces', order: 50,
   name: 'Momentum and impulse', blurb: 'Use conservation of momentum, collisions and impulse.',
@@ -989,7 +973,7 @@ topic({
         answerTex: 'v_1 \\approx ' + S(v1, 3) + '\\text{ m s}^{-1}, \\qquad v_2 \\approx ' + S(v2, 3) + '\\text{ m s}^{-1}', difficulty: 2, calc: true,
         steps: [
           step('Conservation of momentum', '' + m1 + '(' + u + ') = ' + m1 + 'v_1 + ' + m2 + 'v_2'),
-          step('Coefficient of restitution', 'e = \\frac{v_2 - v_1}{' + u + ' - 0} \\;\\Rightarrow\\; v_2 - v_1 = ' + (e * u)),
+          step('Coefficient of restitution', 'e = \\frac{v_2 - v_1}{' + u + ' - 0} \\;\\Rightarrow\\; v_2 - v_1 = ' + fmt(e * u, 3)),
           step('Solve the two equations simultaneously', 'v_1 \\approx ' + S(v1, 3) + '\\text{ m s}^{-1}, \\qquad v_2 \\approx ' + S(v2, 3) + '\\text{ m s}^{-1}'),
         ],
       });

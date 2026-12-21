@@ -1,11 +1,11 @@
-/* A-Level Maths Practice: core utilities and topic registry */
+/* shared helpers and the topic registry */
 (function (root) {
 'use strict';
 const MC = root.MC = root.MC || {};
 MC.TOPICS = [];
 MC.topic = function (def) { MC.TOPICS.push(def); };
 
-// ---------- seeded random ----------
+// seeded random generator
 function rng(seed) {
   let a = seed >>> 0;
   const r = function () {
@@ -28,7 +28,7 @@ function rng(seed) {
   return r;
 }
 
-// ---------- number formatting ----------
+// number formatting
 function trimNum(x) {
   if (!isFinite(x)) return String(x);
   return String(Number(x.toFixed(10)));
@@ -53,7 +53,7 @@ function lcm(a, b) { return Math.abs(a * b) / gcd(a, b); }
 function nCr(n, k) { if (k < 0 || k > n) return 0; k = Math.min(k, n - k); let r = 1; for (let i = 0; i < k; i++) r = r * (n - i) / (i + 1); return Math.round(r); }
 function fact(n) { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
 
-// ---------- fractions (exact) ----------
+// exact fractions
 function rat(n, d = 1) {
   if (d < 0) { n = -n; d = -d; }
   const g = gcd(n, d);
@@ -68,7 +68,7 @@ function ratAdd(a, b) { return rat(a.n * b.d + b.n * a.d, a.d * b.d); }
 function ratMul(a, b) { return rat(a.n * b.n, a.d * b.d); }
 function ratNeg(a) { return { n: -a.n, d: a.d }; }
 function ratEq(a, b) { return a.n === b.n && a.d === b.d; }
-// k * x^p written nicely (p may be negative)
+// write k times x^p nicely, p can be negative too
 function monoRat(k, p, v = 'x') {
   v = v || 'x';
   if (k.n === 0) return '0';
@@ -83,7 +83,7 @@ function monoRat(k, p, v = 'x') {
   const q = -p, den = (k.d === 1 ? '' : String(k.d)) + (q === 1 ? v : v + '^{' + q + '}');
   return sign + '\\frac{' + a + '}{' + den + '}';
 }
-// sum of rational monomials: items [{n,d,p}] or {k,p}
+// sum of rational terms, each one is {n, d, p} or {k, p}
 function ratSum(items, v = 'x') {
   const list = items.map(it => it.k ? { k: it.k, p: it.p } : { k: rat(it.n, it.d), p: it.p })
     .filter(it => it.k.n !== 0).sort((a, b) => b.p - a.p);
@@ -97,7 +97,7 @@ function ratSum(items, v = 'x') {
   return s;
 }
 
-// ---------- algebra formatting ----------
+// algebra formatting
 function polyTex(terms, v = 'x') {
   v = v || 'x';
   const list = terms.map(t => Array.isArray(t) ? { c: t[0], p: t[1] } : t).filter(t => t.c !== 0).sort((a, b) => b.p - a.p);
@@ -112,7 +112,7 @@ function polyTex(terms, v = 'x') {
   }).join('');
 }
 function linear(a, b, v = 'x') { return polyTex([[a, 1], [b, 0]], v); }
-// (x - p) as a factor
+// write (x minus p) as a factor
 function linFactor(p, v = 'x') {
   v = v || 'x';
   if (p === 0) return v;
@@ -121,7 +121,7 @@ function linFactor(p, v = 'x') {
 function linearFactor(a, b, v = 'x') {
   v = v || 'x';
   if (b === 0) return a === 1 ? v : (a === -1 ? '-' + v : a + v);
-  // choose an order with a leading positive term where possible
+  // try to keep the leading term positive
   if (b > 0) {
     if (a === 0) return String(b);
     const at = a === 1 ? v : a === -1 ? '-' + v : a + v;
@@ -135,16 +135,16 @@ function linearFactor(a, b, v = 'x') {
 function paren(s) { return '\\left(' + s + '\\right)'; }
 function txt(s) { return '\\text{' + String(s).replace(/\\/g, '\\backslash ').replace(/([{}%$#&_])/g, '\\$1') + '}'; }
 
-// ---------- tree expansion for cubic from roots ----------
-// multiply factors (x - r) -> coefficients descending [1, c2, c1, c0]
+// cubic from its roots
+// multiply the factors out into descending coefficients
 function cubicFromRoots(a, p, q, s) {
-  // a (x-p)(x-q)(x-s) = a[x^3 - (p+q+s)x^2 + (pq+ps+qs)x - pqs]
+  // just vieta formulas for the cubic
   return [a, -a * (p + q + s), a * (p * q + p * s + q * s), -a * p * q * s];
 }
 
-// ---------- normal + binomial helpers ----------
+// normal and binomial helpers
 function normCdf(z) {
-  // Abramowitz & Stegun 26.2.17 via erf, absolute error < 1.5e-7
+  // abramowitz and stegun approximation, close enough for a level
   const sign = z < 0 ? -1 : 1;
   const x = Math.abs(z) / Math.SQRT2;
   const t = 1 / (1 + 0.3275911 * x);
@@ -154,7 +154,7 @@ function normCdf(z) {
 function binomPmf(n, p, k) { return nCr(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k); }
 function binomCdf(n, p, k) { let s = 0; for (let i = 0; i <= k; i++) s += binomPmf(n, p, i); return s; }
 
-// ---------- question helpers ----------
+// question helpers
 function step(lead, tex) { return lead ? { lead, tex } : { tex }; }
 function q(o) { return Object.assign({ steps: [], difficulty: 1, hint: '' }, o); }
 

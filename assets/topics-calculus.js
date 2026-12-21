@@ -1,4 +1,4 @@
-/* Pure Maths: differentiation applications, integration, vectors, numerical methods */
+/* pure maths: differentiation apps, integration, vectors and numerical methods */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;
@@ -6,7 +6,7 @@ const { rng, fmt, fixed, sig, rat, ratTex, ratVal, monoRat, ratSum, polyTex, lin
 
 function normLevel(level) { return level === 1 || level === 3 ? level : 2; }
 
-// exact-ratio combo of terms with a body each: [{k, body}]
+// exact ratio combo of terms, each with a body, like [{k, body}]
 function ratCombo(items) {
   const list = items.map(it => ({ k: it.k ? it.k : rat(it.n, it.d || 1), body: it.body || '' })).filter(it => it.k.n !== 0);
   if (!list.length) return '0';
@@ -21,9 +21,7 @@ function colVec(v) { return '\\begin{pmatrix}' + v.join(' \\\\ ') + '\\end{pmatr
 function absTex(x) { return x < 0 ? '(' + x + ')' : String(x); }
 function lineFromPoint(mRat, x0, y0) { return 'y = ' + ratCombo([{ k: mRat, body: 'x' }, { k: rat(y0 * mRat.d - mRat.n * x0, mRat.d), body: '' }]); }
 
-// =====================================================================
-// Tangents and normals
-// =====================================================================
+// tangents and normals
 topic({
   id: 'tangents-normals', area: 'pure', group: 'Differentiation', order: 10,
   name: 'Tangents & normals', blurb: 'Find gradients and equations of tangents and normals, including reverse problems.',
@@ -96,7 +94,7 @@ topic({
         ],
       });
     }
-    // Level 3
+    // harder cases
     if (r() < 0.5) {
       let a = int(r, 1, 3), b = nz(r, -4, 4), c = nz(r, -5, 5), d = int(r, -4, 4);
       let x0 = int(r, 1, 3), m = 3 * a * x0 * x0 + 2 * b * x0 + c;
@@ -121,8 +119,9 @@ topic({
         },
       });
     }
-    let a = pick(r, [2, 4]), b = nz(r, -3, 3), k = -a / 2;
-    while (k === 0) { a = pick(r, [2, 4]); k = -a / 2; }
+    const a = pick(r, [2, 4]), k = -a / 2;
+    let b = nz(r, -3, 3);
+    while (3 * k * k + 2 * a * k + b === 0) b = nz(r, -3, 3);
     const y0 = k * k * k + a * k * k, fx = polyTex([[1, 3], [a, 2], [b, 1], [0, 0]]);
     const f = x => x * x * x + a * x * x + b * x;
     const m0 = 3 * k * k + 2 * a * k + b;
@@ -142,9 +141,7 @@ topic({
   },
 });
 
-// =====================================================================
-// Stationary points
-// =====================================================================
+// stationary points
 topic({
   id: 'stationary-points', area: 'pure', group: 'Differentiation', order: 20,
   name: 'Stationary points', blurb: 'Find and classify stationary points, including quartic and reciprocal curves.',
@@ -153,7 +150,7 @@ topic({
     const r = rng(seed);
     if (level === 1) {
       if (r() < 0.5) {
-        const a = pick(r, [1, 2]), m = pick(r, [2, 3]), d = int(r, -5, 5);
+        const a = pick(r, [1, 2]), d = int(r, -5, 5);
         const f = x => x * x * x - 3 * a * x * x + d, fx = polyTex([[1, 3], [-3 * a, 2], [0, 1], [d, 0]]);
         const y0 = d, y1 = f(2 * a);
         return mk({
@@ -221,7 +218,7 @@ topic({
         solutionGraph: { type: 'plot', xmin: -3 * a, xmax: 3 * a, ymin: -3 * 2 * a, ymax: 3 * 2 * a, aria: 'Reciprocal curve with stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx, from: -3 * a, to: -0.2 }, { fn: f, cls: 1, from: 0.2, to: 3 * a }], points: [{ x: a, y: 2 * a, cls: 3, label: 'min' }, { x: -a, y: -2 * a, cls: 2, label: 'max' }] },
       });
     }
-    // Level 3
+    // harder cases
     if (r() < 0.5) {
       let p, q;
       do { p = int(r, -3, 3); q = int(r, -3, 3); } while (q === p || (p + q) % 2 !== 0);
@@ -249,7 +246,7 @@ topic({
     const f = x => x * x * x + a * x * x + b * x + c, fx = polyTex([[1, 3], [a, 2], [b, 1], [c, 0]]);
     const yP = f(p), yQ = f(q), nP = 6 * p + 2 * a > 0 ? 'minimum' : 'maximum', nQ = 6 * q + 2 * a > 0 ? 'minimum' : 'maximum';
     return mk({
-      prompt: 'The curve $y = ' + fx + '$ has stationary points at $x = ' + p + '$ and $x = ' + q + '$. Find the constants $a$, $b$ and $c$, and determine the nature of each stationary point.',
+      prompt: 'The curve $y = ' + fx + '$ has stationary points at $x = ' + p + '$ and $x = ' + q + '$, and passes through the point $(0, ' + c + ')$. Find the constants $a$, $b$ and $c$, and determine the nature of each stationary point.',
       tex: '', answerTex: 'a = ' + a + ', \\\\; b = ' + b + ', \\\\; c = ' + c + '; \\\\quad x = ' + p + ' \\\\text{ is a ' + nP + '}, \\\\; x = ' + q + ' \\\\text{ is a ' + nQ + '}', difficulty: 3,
       steps: [
         step('Differentiate', '\\\\frac{dy}{dx} = 3x^{2} + 2ax + b'),
@@ -263,9 +260,7 @@ topic({
   },
 });
 
-// =====================================================================
-// Optimisation
-// =====================================================================
+// optimisation
 topic({
   id: 'optimisation', area: 'pure', group: 'Differentiation', order: 30,
   name: 'Optimisation', blurb: 'Form and optimise a function in context, then justify the minimum or maximum.',
@@ -331,7 +326,7 @@ topic({
         solutionGraph: { type: 'plot', xmin: 1, xmax: L / 2 - 1, ymin: 0, ymax: Amax * 1.4, aria: 'Area against x', xlabel: 'x (m)', ylabel: 'A (m²)', curves: [{ fn: A, cls: 1, label: 'A(x)', from: 1, to: L / 2 - 1 }], points: [{ x: x0, y: Amax, cls: 2, label: 'maximum' }] },
       });
     }
-    // Level 3
+    // harder cases
     if (r() < 0.5) {
       const r0 = pick(r, [2, 3, 4, 5]), V = 2 * r0 ** 3, Smin = 6 * r0 * r0;
       const S = x => 2 * x * x + 2 * V / x;
@@ -348,7 +343,7 @@ topic({
         solutionGraph: { type: 'plot', xmin: 0.6, xmax: r0 * 2.2, ymin: 0, ymax: Smin * 1.8, aria: 'Surface area against radius', xlabel: 'r (cm)', ylabel: 'S/π (cm²)', curves: [{ fn: x => 2 * x * x + 2 * V / x, cls: 1, label: 'S/π', from: 0.6, to: r0 * 2.2 }], points: [{ x: r0, y: Smin, cls: 2, label: 'minimum' }] },
       });
     }
-    const k = pick(r, [2, 3, 4]), V = 2 * k ** 3, h = 2 * k, Cmin = 12 * k * k;
+    const k = pick(r, [2, 4]), V = 5 * k ** 3 / 2, h = 5 * k / 2, Cmin = 15 * k * k;
     return mk({
       prompt: 'A closed box has a square base of side $x$ cm and volume ' + V + ' cm³. The base costs 4 pence per cm² and the four sides and top together cost 1 penny per cm². Show that the cost is minimised when the base side is ' + k + ' cm, and state the minimum cost.',
       tex: '', answerTex: 'x = ' + k + '\\\\text{ cm}, \\\\qquad C_{\\\\min} = ' + Cmin + '\\\\text{ pence}', difficulty: 3, calc: false,
@@ -363,9 +358,7 @@ topic({
   },
 });
 
-// =====================================================================
-// Rates of change
-// =====================================================================
+// rates of change
 topic({
   id: 'rates-of-change', area: 'pure', group: 'Differentiation', order: 40,
   name: 'Rates of change', blurb: 'Use the chain rule to connect related rates, including cones and spheres.',
@@ -425,7 +418,7 @@ topic({
         ],
       });
     }
-    // Level 3
+    // harder cases
     if (r() < 0.5) {
       const r0 = pick(r, [3, 4, 5, 6, 8, 10]), k = pick(r, [2, 3, 4, 5, 6]);
       const red = rat(k, 2 * r0), raw = '\\\\frac{' + k + '}{' + (2 * r0) + '\\\\pi}';
@@ -457,9 +450,7 @@ topic({
   },
 });
 
-// =====================================================================
-// Parametric differentiation
-// =====================================================================
+// parametric differentiation
 topic({
   id: 'parametric-calculus', area: 'pure', group: 'Differentiation', order: 50,
   name: 'Parametric differentiation', blurb: 'Differentiate parametric curves, including tangents, horizontal tangents and trig parameters.',
@@ -553,9 +544,7 @@ topic({
   },
 });
 
-// =====================================================================
-// Indefinite integration
-// =====================================================================
+// indefinite integration
 topic({
   id: 'indefinite-integrals', area: 'pure', group: 'Integration', order: 10,
   name: 'Indefinite integrals', blurb: 'Integrate powers, functions and trig expressions after rewriting them.',
@@ -566,7 +555,7 @@ topic({
       if (r() < 0.5) {
         let a = nz(r, -4, 4), b = nz(r, -4, 4), c = nz(r, -4, 4);
         const f = linear(a, b), g = linear(c, 2);
-        // (ax+b)(cx+d) with d = 2 chosen so a*c etc
+        // (ax+b)(cx+d) with d as 2 so the coefs come out nice
         const A = a * c, B = a * 2 + b * c, C = 2 * b;
         const ans = ratSum([{ n: A, d: 3, p: 3 }, { n: B, d: 2, p: 2 }, { n: C, d: 1, p: 1 }]) + ' + C';
         return mk({
@@ -579,11 +568,14 @@ topic({
           ],
         });
       }
-      const a = nz(r, -4, 4), p = pick(r, [-2, 3, 4]), k = rat(a, p + 1), ans = monoRat(k, p + 1) + ' + C';
+      let a = nz(r, -4, 4);
+      const p = pick(r, [-2, 3, 4]);
+      if (p === -2 && a === -2) a = 2;
+      const k = rat(a, p + 1), ans = monoRat(k, p + 1) + ' - \\frac{2}{x} + C';
       const coefTex = a === 1 ? '' : a === -1 ? '-' : String(a);
       return mk({
         prompt: 'Find $\\\\displaystyle\\\\int \\\\left(' + coefTex + 'x^{' + p + '} + \\\\frac{2}{x^{2}}\\\\right) dx$. Give each term in simplest form.',
-        tex: '', answerTex: ans.replace(' + C', ' + C') , difficulty: 1,
+        tex: '', answerTex: ans, difficulty: 1,
         steps: [
           step('Write 1/x² as x⁻² and integrate term by term', '\\\\int \\\\left(' + coefTex + 'x^{' + p + '} + 2x^{-2}\\\\right) dx = ' + monoRat(k, p + 1) + ' - \\\\frac{2}{x}'),
           step('Add the constant of integration', monoRat(k, p + 1) + ' - \\\\frac{2}{x} + C'),
@@ -650,9 +642,7 @@ topic({
   },
 });
 
-// =====================================================================
-// Definite integrals and area
-// =====================================================================
+// definite integrals and area
 topic({
   id: 'definite-area', area: 'pure', group: 'Integration', order: 20,
   name: 'Definite integrals & area', blurb: 'Evaluate definite integrals and find exact areas, including areas below the axis and between curves.',
@@ -710,9 +700,6 @@ topic({
         });
       }
       const a = pick(r, [2, 3, 4]), b = nz(r, -4, 4), c = nz(r, -3, 3);
-      const f = x => a * (x - 1) - c / Math.sqrt(x);
-      const val = a * (36 - 1) / 2 * 2 - 2 * c * (2 - 1); // ∫1^4 (2a x - 2c/sqrt x) simplified below
-      // Use ∫_1^4 (a x - c/√x) dx = a(16-1)/2 - 2c(2-1)
       const value = a * 15 / 2 - 2 * c;
       const rv = rat(Math.round(value * 2), 2);
       return mk({
@@ -726,7 +713,7 @@ topic({
         ],
       });
     }
-    // Level 3
+    // harder cases
     if (r() < 0.5) {
       const a = pick(r, [2, 3]), area = rat(a ** 4, 2);
       const f = x => x ** 3, line = x => a * a * x;
@@ -1154,7 +1141,6 @@ topic({
       prod = a1 * b1;
     } while (prod === 0 || prod % a2 !== 0);
     const k = -prod / a2;
-    const kTerm = a2 === 1 ? 'k' : a2 === -1 ? '-k' : a2 + 'k';
     const kAbs = Math.abs(a2) === 1 ? 'k' : Math.abs(a2) + 'k';
     return mk({
       prompt: 'The vectors $\\mathbf{a}$ and $\\mathbf{b}$ are perpendicular. Find the value of $k$.',
@@ -1232,7 +1218,7 @@ topic({
       m1 = Math.hypot(u[0], u[1], u[2]); m2 = Math.hypot(v[0], v[1], v[2]);
       ang = Math.acos(Math.max(-1, Math.min(1, dot / (m1 * m2)))) * 180 / Math.PI;
     } while (ang < 10 || ang > 170);
-        const angS = fixed(ang, 1), cosS = fixed(dot / (m1 * m2), 6);
+    const angS = fixed(ang, 1), cosS = fixed(dot / (m1 * m2), 6);
     return mk({
       prompt: 'Find the angle between the two vectors. Give your answer in degrees to 1 decimal place.',
       tex: '\\mathbf{a} = ' + colVec(u) + ', \\qquad \\mathbf{b} = ' + colVec(v), answerTex: '\\theta = ' + angS + '^\\circ', difficulty: 3, calc: true,

@@ -1,4 +1,4 @@
-/* A-Level Maths Practice: engine assembly and legacy differentiation adapters */
+/* wires the topics together and adds the legacy differentiation topics */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U, topic = MC.topic;
@@ -80,7 +80,7 @@ MC.AREAS = [
   { id: 'stats', name: 'Statistics', blurb: 'Data, probability, distributions and hypothesis testing.' },
   { id: 'mechanics', name: 'Mechanics', blurb: 'Kinematics, forces, moments, projectiles and energy.' },
 ];
-// Year group for each topic (Year 1 = first year of A Level, Year 2 = second year)
+// which year each topic belongs to
 const TOPIC_YEAR = {
   'indices-surds': 1, quadratics: 1, simultaneous: 1, inequalities: 1, 'factor-theorem': 1, binomial: 1,
   'partial-fractions': 2, functions: 2, transformations: 1, proof: 2,
@@ -185,7 +185,7 @@ MC.sortedTopics = function () {
   return MC.TOPICS.slice().sort((a, b) => (AREA_ORDER[a.area] - AREA_ORDER[b.area]) || String(a.specCode || '').localeCompare(String(b.specCode || ''), undefined, { numeric: true }) || ((a.order || 0) - (b.order || 0)) || String(a.name).localeCompare(String(b.name)));
 };
 MC.topicById = function (id) { return MC.TOPICS.find(t => t.id === id); };
-// Short hints, one per topic. Shown only when the learner presses the Hint button.
+// one short hint per topic, only shown when the hint button is pressed
 const TOPIC_HINTS = {
   'indices-surds': 'Write each surd in the form $a\\sqrt{b}$ and look for like terms or a conjugate.',
   quadratics: 'Try factorising first. For completing the square, halve the coefficient of $x$.',
@@ -241,6 +241,7 @@ const TOPIC_HINTS = {
   'hypothesis-testing': 'State the null and alternative hypotheses, find the critical region or p-value, then compare and write the conclusion in context.',
   'correlation-hypothesis': 'Use the product moment correlation coefficient formula and compare with the critical value from the table.',
   'sampling-methods': 'Name each method by its defining feature, and explain why the sample is or is not representative.',
+  'large-data-set': 'Recall the large data set facts (May to October, 8 locations). Clean the data first, then use the usual formulae for mean, standard deviation, coding, quartiles and outliers.',
   suvat: 'Write down the SUVAT values you know, choose the equation that uses only those and the unknown, and check the sign convention.',
   'vertical-motion': 'Take one direction as positive (usually upwards), then use $a = -g$ and choose the SUVAT equation that fits.',
   'kinematics-calculus': 'Differentiate displacement to get velocity and again for acceleration. Integrate to go back the other way.',
@@ -254,7 +255,7 @@ const TOPIC_HINTS = {
   'momentum-impulse': 'Use conservation of momentum and the impulse formulas.',
 };
 
-// Formulas shown under the hint. Topics that do not need a formula have no entry.
+// formulas shown under the hint, skip topics that dont need one
 const TOPIC_FORMULAS = {
   'indices-surds': ['\\sqrt{ab}=\\sqrt{a}\\sqrt{b}', '(a+\\sqrt{b})(a-\\sqrt{b})=a^{2}-b'],
   quadratics: ['(x+a)^{2}=x^{2}+2ax+a^{2}', 'x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}', 'b^{2}-4ac'],
@@ -295,6 +296,7 @@ const TOPIC_FORMULAS = {
   'data-summary': ['\\bar{x}=\\frac{\\sum x}{n}', '\\text{IQR}=Q_3-Q_1', '\\sigma=\\sqrt{\\frac{\\sum x^{2}}{n}-\\bar{x}^{2}}'],
   histograms: ['\\text{frequency density}=\\frac{\\text{frequency}}{\\text{class width}}'],
   'boxplots-outliers': ['\\text{outlier if }x<Q_1-1.5\\,\\text{IQR}\\text{ or }x>Q_3+1.5\\,\\text{IQR}'],
+  'large-data-set': ['\\bar x=\\frac{\\sum x}{n}', '\\sigma=\\sqrt{\\frac{\\sum x^{2}}{n}-\\bar x^{2}}', '\\text{outlier if }x>Q_3+1.5\\,\\text{IQR}'],
   'regression-correlation': ['b=\\frac{S_{xy}}{S_{xx}}', 'y-\\bar{y}=b(x-\\bar{x})', 'r=\\frac{S_{xy}}{\\sqrt{S_{xx}S_{yy}}}'],
   'probability-rules': ['P(A\\cup B)=P(A)+P(B)-P(A\\cap B)', 'P(A\\cap B)=P(A)P(B)\\quad\\text{(independent events)}', "P(A')=1-P(A)"],
   'conditional-probability': ['P(A\\mid B)=\\frac{P(A\\cap B)}{P(B)}', 'P(A\\cap B)=P(A\\mid B)P(B)'],
@@ -318,8 +320,7 @@ MC.TOPIC_HINTS = TOPIC_HINTS;
 MC.TOPIC_FORMULAS = TOPIC_FORMULAS;
 MC.TOPICS.forEach(t => { if (!t.hint) t.hint = TOPIC_HINTS[t.id] || ''; t.formula = TOPIC_FORMULAS[t.id] || []; });
 
-// Topics where questions are, by default, non-calculator. A question can override
-// this with its own `calc` field (true = calculator allowed, false = no calculator).
+// topics that default to no calculator, a single question can override this with its calc field
 const NO_CALC_TOPICS = new Set([
   'indices-surds', 'quadratics', 'simultaneous', 'inequalities', 'factor-theorem', 'binomial',
   'partial-fractions', 'functions', 'transformations', 'proof', 'straight-lines', 'circles',

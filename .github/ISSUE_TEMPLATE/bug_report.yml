@@ -1,0 +1,56 @@
+name: Bug report
+description: Something is broken, a worked solution is wrong, or a question does not make sense.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug! Clear reports help us fix things faster.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Tell us what went wrong in plain words.
+      placeholder: I opened quadratics at Challenge level and the worked solution said ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: What should have happened instead?
+      placeholder: The answer should be x = 3 or x = 5.
+    validations:
+      required: true
+  - type: input
+    id: code
+    attributes:
+      label: Question code
+      description: If it is about a question, copy the code shown on the card, like quadratics-1234567890.
+      placeholder: topic-seed
+  - type: dropdown
+    id: level
+    attributes:
+      label: Difficulty
+      options:
+        - Warm up
+        - Standard
+        - Challenge
+        - Mixed or not sure
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where did you see it?
+      multiple: true
+      options:
+        - Desktop browser
+        - Mobile or tablet
+        - Calculator popup
+        - Problem solving
+        - Test maker
+        - Progress or review list
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or extra notes
+      description: Add a screenshot if you can. Do not include personal information.

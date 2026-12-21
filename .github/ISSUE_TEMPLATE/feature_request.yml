@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest a new feature, topic, question generator or improvement.
+title: "[Feature]: "
+labels: ["new feature"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the idea! Small, clear ideas are welcome too.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to add or change?
+      description: Describe the feature in a few sentences.
+      placeholder: Add a new topic for ...
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help students?
+      description: How would this improve revision on SigmaMath?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it fit?
+      multiple: true
+      options:
+        - Pure Maths
+        - Statistics
+        - Mechanics
+        - Problem solving
+        - Test maker
+        - Interface or accessibility
+        - Documentation or community
+  - type: textarea
+    id: maths
+    attributes:
+      label: Maths details or example question
+      description: If this is a new question type, an example question and answer helps a lot.
+  - type: Checkboxes
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: I would like to work on this issue myself
+        - label: I can help test it

@@ -1,4 +1,4 @@
-/* A-Level Maths Practice: problem solving generator (linked topics and new formats) */
+/* problem solving generator, linked problems plus the two pick the wrong bit formats */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U;
@@ -51,12 +51,12 @@ function poly(a, b, c) {
   return s;
 }
 
-/* Each template links part (b) to the result of part (a). */
+/* each template makes part b depend on the result of part a */
 const LINKED = [
-  // Differentiation then coordinate geometry: normal to a curve
+  // diff then coord geometry, normal to a curve
   function (r) {
     const p = int(r, -4, 4), q = int(r, -4, 4), x0 = nz(r, -3, 3);
-    const m = 2 * x0 + p; // gradient at x0
+    const m = 2 * x0 + p; // slope at x0
     if (m === 0) return null;
     const y0 = x0 * x0 + p * x0 + q;
     const curve = poly(1, p, q);
@@ -84,7 +84,7 @@ const LINKED = [
     });
     return { a, b, lead: 'Part (a) asks for a gradient. Use that result in part (b) to build the equation of the normal.' };
   },
-  // Quadratics then inequalities
+  // quadratics then inequalities
   function (r) {
     let p = int(r, -4, 1), q = p + int(r, 2, 6);
     const b = -(p + q), c = p * q;
@@ -111,7 +111,7 @@ const LINKED = [
     });
     return { a, b: b2, lead: 'Part (a) finds the roots of the quadratic. Those roots are the critical values you need in part (b).' };
   },
-  // Arithmetic then geometric sequences
+  // arithmetic then geometric sequences
   function (r) {
     const first = int(r, 2, 8), diff = int(r, 2, 6), k = 5;
     const uk = first + (k - 1) * diff;
@@ -139,7 +139,7 @@ const LINKED = [
     });
     return { a, b, lead: 'Part (a) gives the first term of the geometric series in part (b).' };
   },
-  // Conditional probability then addition rule
+  // conditional prob then the addition rule
   function (r) {
     const b = U.rat(1, pick(r, [2, 4, 5]));
     const aGivenB = U.rat(1, pick(r, [2, 3, 4]));
@@ -168,7 +168,7 @@ const LINKED = [
     });
     return { a, b: b2, lead: 'Part (a) finds the intersection probability. You need it for the addition rule in part (b).' };
   },
-  // Vertical motion then energy
+  // vertical motion then energy
   function (r) {
     const u = pick(r, [14, 21, 28, 35]), mass = pick(r, [0.5, 0.8, 1.2, 2]);
     const g = 9.8;
@@ -195,7 +195,7 @@ const LINKED = [
     });
     return { a, b, lead: 'Part (a) finds the greatest height. Part (b) uses that height to find the potential energy gained.' };
   },
-  // Circles then straight lines: tangent at a point
+  // circles then straight lines, tangent at a point
   function (r) {
     const a = int(r, -3, 3), b = int(r, -3, 3);
     const rad = pick(r, [5, 10, 13]);
@@ -246,14 +246,14 @@ function genMultipart() {
   return null;
 }
 
-// blank out the inside of \text{...} and \mathrm{...} so numbers in words are not changed
+// hide the inside of text blocks so numbers in words dont get changed
 function maskText(tex) {
   return String(tex || '')
     .replace(/\\text\s*\{[^{}]*\}/g, m => ' '.repeat(m.length))
     .replace(/\\mathrm\s*\{[^{}]*\}/g, m => ' '.repeat(m.length));
 }
 
-// change one number in a LaTeX string so that the value is different
+// tweak one number in a latex string to make it wrong
 function mutateNumber(tex) {
   const src = String(tex || '');
   const masked = maskText(src);

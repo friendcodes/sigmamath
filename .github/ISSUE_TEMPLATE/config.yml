@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contributing guide
+    url: https://github.com/friendcodes/sigmamath/blob/main/CONTRIBUTING.md
+    about: Read this first for local setup, adding a question generator and pull requests.
+  - name: Code of conduct
+    url: https://github.com/friendcodes/sigmamath/blob/main/CODE_OF_CONDUCT.md
+    about: Please be kind and follow the community rules.

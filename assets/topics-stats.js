@@ -1,4 +1,4 @@
-/* Statistics: data, probability, distributions and hypothesis testing */
+/* stats topics: data, probability, distributions and hypothesis testing */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;
@@ -26,9 +26,7 @@ function freqStats(vals, freqs) {
 }
 function histBars(classes) { return classes.map(c => ({ lo: c[0], hi: c[1], freq: c[2], fd: c[2] / (c[1] - c[0]) })); }
 
-// =====================================================================
-// 1. Data summary
-// =====================================================================
+// data summary
 topic({
   id: 'data-summary', area: 'stats', group: 'Data & sampling', order: 10,
   name: 'Mean, median & spread', blurb: 'Use summary statistics, coding and combined groups to find averages and spread.',
@@ -37,7 +35,7 @@ topic({
     const r = rng(seed);
     if (level === 1) {
       if (r() < 0.5) {
-        // Unordered data in context: median and IQR (interpolation by position).
+        // unordered data in context, find median and iqr by position
         let arr; do { arr = []; for (let i = 0; i < 10; i++) arr.push(int(r, 6, 48)); } while (new Set(arr).size < 7);
         const sorted = arr.slice().sort((a, b) => a - b);
         const q1 = (sorted[2] + sorted[3]) / 2, med = (sorted[4] + sorted[5]) / 2, q3 = (sorted[7] + sorted[8]) / 2, iqr = q3 - q1;
@@ -55,7 +53,7 @@ topic({
           solutionGraph: { type: 'box', min: sorted[0], q1, med, q3, max: sorted[9], outliers: [], xlabel: 'Time (seconds)', aria: 'Box plot of race times' },
         });
       }
-      // Find missing value from mean, then standard deviation.
+      // find the missing value from the mean, then the standard devation
       const base = []; for (let i = 0; i < 7; i++) base.push(int(r, 5, 30));
       const B = base.reduce((a, b) => a + b, 0), n = 8;
       let x = n * Math.ceil((B + 4) / n) - B; if (x > 42) x = n * Math.floor(42 / n) - B; if (x < 4) x += n;
@@ -74,7 +72,7 @@ topic({
     }
     if (level === 2) {
       if (r() < 0.5) {
-        // Coded summary statistics: x = c + d*y.
+        // coded summary stats where x = c + d y
         const c = pick(r, [10, 20, 30, 50]), d = pick(r, [2, 4, 5, 10]), n = pick(r, [8, 10, 12]);
         let ys = []; for (let i = 0; i < n; i++) ys.push(int(r, 2, 18)); ys.sort((a, b) => a - b);
         const S = ys.reduce((a, b) => a + b, 0), S2 = ys.reduce((a, b) => a + b * b, 0), my = S / n, sy = Math.sqrt(S2 / n - my * my);
@@ -90,7 +88,7 @@ topic({
           ],
         });
       }
-      // Frequency table: mean and SD.
+      // frequency table, find mean and sd
       const xs = [1, 2, 3, 4, 5], fs = xs.map(() => int(r, 2, 14));
       const st = freqStats(xs, fs), meanS = sig(st.mean, 3), sdS = sig(st.sd, 3);
       return mk({
@@ -106,9 +104,9 @@ topic({
         solutionGraph: { type: 'hist', bars: [0].concat(fs).map((f, i) => ({ lo: i - 0.5, hi: i + 0.5, fd: f })), xlabel: 'Number of coffees', ylabel: 'Frequency', aria: 'Bar chart of coffee purchases' },
       });
     }
-    // Level 3: two branches.
+    // challenge level, two question types
     if (r() < 0.5) {
-      // Combine two groups using raw sums of squares.
+      // combine two groups using raw sums of sqaures
       const n1 = pick(r, [12, 15, 18, 20]), n2 = pick(r, [10, 14, 16, 22]);
       const m1 = pick(r, [12, 15, 18, 20, 24]), m2 = pick(r, [18, 22, 26, 30, 34]);
       const s1 = pick(r, [2, 3, 4, 5]), s2 = pick(r, [3, 4, 5, 6]);
@@ -126,7 +124,7 @@ topic({
         ],
       });
     }
-    // Remove one value: find new mean and SD from summary.
+    // remove one value, then find the new mean and sd
     const n = pick(r, [9, 10, 11, 12]), mean = pick(r, [12, 14, 15, 16, 18]), sd0 = pick(r, [2, 3, 4]);
     let raw = []; for (let i = 0; i < n; i++) raw.push(int(r, 5, 25));
     const S = raw.reduce((a, b) => a + b, 0), Q = raw.reduce((a, b) => a + b * b, 0);
@@ -145,9 +143,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 2. Histograms
-// =====================================================================
+// histograms
 topic({
   id: 'histograms', area: 'stats', group: 'Data & sampling', order: 20,
   name: 'Histograms', blurb: 'Interpret frequency density, recover frequencies and estimate values from grouped data.',
@@ -176,7 +172,7 @@ topic({
       });
     }
     if (level === 2) {
-      // Given a histogram (graph), recover frequencies, total and modal class.
+      // given a histogram graph, recover frequencies, total and modal class
       const edges = [0, 5, 10, 20, 30, 40, 60];
       const fds = [2, 4, 5, 4, 3, 2];
       const bars = edges.slice(0, -1).map((lo, i) => ({ lo, hi: edges[i + 1], fd: fds[i], freq: fds[i] * (edges[i + 1] - lo) }));
@@ -201,9 +197,9 @@ topic({
         ],
       });
     }
-    // Level 3: two branches.
+    // challenge level, pick between two types
     if (r() < 0.5) {
-      // Missing frequencies + estimate mean + interpolation for median.
+      // missing frequency, estimated mean and median by interpolation
       const edges = [0, 10, 20, 30, 40, 60, 80];
       const fs = [pick(r, [8, 12, 16]), pick(r, [14, 18, 22]), pick(r, [20, 24, 28]), pick(r, [16, 20, 24]), pick(r, [12, 16, 20]), pick(r, [6, 8, 10])];
       const bars = histBars(edges.slice(0, -1).map((lo, i) => [lo, edges[i + 1], fs[i]]));
@@ -225,29 +221,31 @@ topic({
         solutionGraph: { type: 'hist', bars: bars.map(b => ({ lo: b.lo, hi: b.hi, fd: b.fd })), xlabel: 'Waiting time (minutes)', ylabel: 'Frequency density', aria: 'Histogram of waiting times' },
       });
     }
-    // Compare mean estimate: change class widths / find missing frequency given mean.
+    // work backwards from the estimated mean to find the missing frequency
     const edges = [0, 5, 10, 20, 30, 50];
     const fs = [pick(r, [10, 12, 14]), pick(r, [16, 18, 20]), pick(r, [24, 28, 32]), pick(r, [20, 24, 28]), 0];
     const known = fs.slice(0, 4).reduce((a, b) => a + b, 0);
     const meanTarget = pick(r, [14, 15, 16, 17, 18]);
-    // Choose missing f so estimated mean = meanTarget exactly with midpoints 2.5,7.5,15,25,40: solve f5.
+    // pick the missing f so the estimated mean hits the target exactly, solve for f5
     let f5 = 0, midSum = 0;
     for (let i = 0; i < 4; i++) midSum += ((edges[i] + edges[i + 1]) / 2) * fs[i];
     f5 = Math.round((meanTarget * known - midSum) / (40 - meanTarget));
     if (f5 < 4 || f5 > 40) f5 = 8;
     fs[4] = f5;
     const bars = histBars(edges.slice(0, -1).map((lo, i) => [lo, edges[i + 1], fs[i]]));
-    const total = known + f5, exactMean = bars.reduce((a, b) => a + ((b.lo + b.hi) / 2) * b.freq, 0) / total;
-    const medClass = bars[2];
+        const total = known + f5, exactMean = bars.reduce((a, b) => a + ((b.lo + b.hi) / 2) * b.freq, 0) / total;
+    const medianValue = medianFromBars(bars);
+    let cum = 0, medClass = bars[bars.length - 1];
+    for (const b of bars) { if (cum + b.freq >= total / 2) { medClass = b; break; } cum += b.freq; }
     return mk({
-      prompt: 'The table shows the distances, in km, travelled to work by ' + total + ' employees. The frequency for the $30 \\le d < 50$ class is missing. The estimated mean, using class midpoints, is ' + sig(exactMean, 3) + ' km. Find the missing frequency, then estimate the median distance.',
+      prompt: 'The table shows the distances, in km, travelled to work by ' + total + ' employees. The frequency for the $30 \\le d < 50$ class is missing. The estimated mean, using class midpoints, is ' + stepNum(exactMean) + ' km. Find the missing frequency, then estimate the median distance.',
       tex: tableTex(['\\text{Distance } d', ...bars.map(b => b.lo + ' \\le d < ' + b.hi)], [['\\text{Frequency}', ...fs.map((f, i) => i === 4 ? '?' : f)]]),
-      answerTex: 'f_{30 \\le d < 50} = ' + f5 + ', \\qquad \\text{median} \\approx ' + sig(medianFromBars(bars), 3) + '\\text{ km}', difficulty: 3, calc: true,
+      answerTex: 'f_{30 \\le d < 50} = ' + f5 + ', \\qquad \\text{median} \\approx ' + sig(medianValue, 3) + '\\text{ km}', difficulty: 3, calc: true,
       steps: [
-        step('Let f be the missing frequency. Form the estimated mean equation', '\\frac{' + bars.slice(0, 4).map((b, i) => ((b.lo + b.hi) / 2) + '\\times ' + fs[i]).join(' + ') + ' + 40f}{' + known + ' + f} = ' + sig(exactMean, 3)),
+        step('Let f be the missing frequency. Form the estimated mean equation', '\\frac{' + bars.slice(0, 4).map((b, i) => ((b.lo + b.hi) / 2) + '\\times ' + fs[i]).join(' + ') + ' + 40f}{' + known + ' + f} = ' + stepNum(exactMean)),
         step('Solve for f', 'f = ' + f5),
         step('Total frequency is ' + total + ', so the median is the ' + stepNum(total / 2) + 'th value', '\\text{cumulative frequencies: } ' + bars.map((b, i) => fs.slice(0, i + 1).reduce((a, c) => a + c, 0)).join(', ')),
-        step('Interpolate in the ' + medClass.lo + ' ≤ d < ' + medClass.hi + ' class', '\\text{median} \\approx ' + sig(medianFromBars(bars), 3) + '\\text{ km}'),
+        step('Interpolate in the ' + medClass.lo + ' ≤ d < ' + medClass.hi + ' class', '\\text{median} \\approx ' + sig(medianValue, 3) + '\\text{ km}'),
       ],
       solutionGraph: { type: 'hist', bars: bars.map(b => ({ lo: b.lo, hi: b.hi, fd: b.fd })), xlabel: 'Distance (km)', ylabel: 'Frequency density', aria: 'Histogram of distances' },
     });
@@ -263,9 +261,7 @@ function medianFromBars(bars) {
   const last = bars[bars.length - 1]; return last.hi;
 }
 
-// =====================================================================
-// 3. Box plots and outliers
-// =====================================================================
+// box plots and outliers
 topic({
   id: 'boxplots-outliers', area: 'stats', group: 'Data & sampling', order: 30,
   name: 'Box plots & outliers', blurb: 'Use quartiles, fences and outliers, and compare distributions.',
@@ -293,7 +289,7 @@ topic({
     }
     if (level === 2) {
       if (r() < 0.5) {
-        // Outliers using mean ± 3 SD.
+        // outliers using the mean plus or minus 3 standard deviations
         const mean = pick(r, [40, 45, 50, 60, 70]), sd = pick(r, [4, 5, 6, 8]);
         const lo = mean - 3 * sd, hi = mean + 3 * sd;
         const vals = [mean - int(r, 4, 7) * sd, mean - int(r, 1, 2) * sd, mean + int(r, 1, 2) * sd, mean + int(r, 3, 4) * sd];
@@ -310,7 +306,7 @@ topic({
           ],
         });
       }
-      // Compare two box plots / distributions using summary stats.
+      // compare two box plots from summary stats
       const names = ['Class A', 'Class B'];
       const sets = names.map(() => { const q1 = int(r, 20, 40), iqr = int(r, 8, 16), med = q1 + int(r, Math.ceil(iqr * 0.25), Math.floor(iqr * 0.75)); return { q1, q3: q1 + iqr, med, iqr }; });
       const minA = sets[0].q1 - int(r, 4, 12), maxA = sets[0].q3 + int(r, 5, 14);
@@ -318,21 +314,26 @@ topic({
       const rangeA = maxA - minA, rangeB = maxB - minB;
       const upperA = sets[0].q3 + 1.5 * sets[0].iqr, upperB = sets[1].q3 + 1.5 * sets[1].iqr;
       const outA = maxA > upperA, outB = maxB > upperB;
+      const bHigherMed = sets[1].med > sets[0].med, bHigherIqr = sets[1].iqr > sets[0].iqr;
+      const medCmp = sets[1].med === sets[0].med ? 'Class A and Class B have the same median' : 'Class ' + (bHigherMed ? 'B' : 'A') + ' has the higher median (' + Math.max(sets[0].med, sets[1].med) + ' vs ' + Math.min(sets[0].med, sets[1].med) + ')';
+      const iqrCmp = sets[1].iqr === sets[0].iqr ? 'both classes have the same IQR' : 'Class ' + (bHigherIqr ? 'B' : 'A') + ' has the larger IQR (' + Math.max(sets[0].iqr, sets[1].iqr) + ' vs ' + Math.min(sets[0].iqr, sets[1].iqr) + ')';
+      const spreadWinner = sets[1].iqr === sets[0].iqr ? 'neither class' : 'Class ' + (bHigherIqr ? 'B' : 'A');
+      const compareText = medCmp + (bHigherMed === bHigherIqr ? ' and ' : ' but ') + iqrCmp + ', so the middle 50% of ' + spreadWinner + ' is more spread out';
       return mk({
         prompt: 'Two classes sit the same test. Class A has minimum ' + minA + ', $Q_1 = ' + sets[0].q1 + '$, median ' + sets[0].med + ', $Q_3 = ' + sets[0].q3 + '$ and maximum ' + maxA + '. Class B has minimum ' + minB + ', $Q_1 = ' + sets[1].q1 + '$, median ' + sets[1].med + ', $Q_3 = ' + sets[1].q3 + '$ and maximum ' + maxB + '. (a) Find the range and IQR of each class. (b) Using the 1.5 × IQR rule, state which maximum, if any, is an outlier. (c) Compare the two classes in context.',
-        tex: '', answerTex: 'A: range ' + rangeA + ', IQR ' + sets[0].iqr + '; B: range ' + rangeB + ', IQR ' + sets[1].iqr + '; \\quad ' + (outA ? 'A max outlier; ' : '') + (outB ? 'B max outlier' : '') + (outA || outB ? '' : 'no outliers') + '; \\quad B has the higher median but more spread', difficulty: 2, calc: false,
+        tex: '', answerTex: 'A: range ' + rangeA + ', IQR ' + sets[0].iqr + '; B: range ' + rangeB + ', IQR ' + sets[1].iqr + '; \\quad ' + (outA ? 'A max outlier; ' : '') + (outB ? 'B max outlier' : '') + (outA || outB ? '' : 'no outliers') + '; \\quad ' + compareText, difficulty: 2, calc: false,
         steps: [
           step('Range = maximum − minimum', 'A: ' + maxA + ' - ' + minA + ' = ' + rangeA + ', \\qquad B: ' + maxB + ' - ' + minB + ' = ' + rangeB),
           step('IQR = Q₃ − Q₁', 'A: ' + sets[0].iqr + ', \\qquad B: ' + sets[1].iqr),
           step('Find the upper fences', 'A: ' + sets[0].q3 + ' + 1.5(' + sets[0].iqr + ') = ' + fmt(upperA, 1) + ', \\qquad B: ' + sets[1].q3 + ' + 1.5(' + sets[1].iqr + ') = ' + fmt(upperB, 1)),
           step('Compare the maxima with the upper fences', 'A: ' + maxA + (outA ? ' > ' : ' < ') + fmt(upperA, 1) + ', \\qquad B: ' + maxB + (outB ? ' > ' : ' < ') + fmt(upperB, 1)),
-          step('Compare median and spread in context', 'Class B has the higher median (' + sets[1].med + ' vs ' + sets[0].med + ') but the larger IQR (' + sets[1].iqr + ' vs ' + sets[0].iqr + '), so its middle 50% is more spread out.'),
+          step('Compare median and spread in context', compareText),
         ],
       });
     }
-    // Level 3: two branches.
+    // challenge level, two branches
     if (r() < 0.5) {
-      // Raw data: quartiles, outlier detection, then mean after removing outlier.
+      // raw data, quartiles, outliers, then the mean once outliers are removed
       let arr; do { arr = []; for (let i = 0; i < 11; i++) arr.push(int(r, 30, 80)); } while (new Set(arr).size < 8);
       arr.sort((a, b) => a - b);
       const q1 = (arr[2] + arr[3]) / 2, med = arr[5], q3 = (arr[7] + arr[8]) / 2, iqr = q3 - q1;
@@ -354,30 +355,27 @@ topic({
         solutionGraph: { type: 'box', min: arr[0], q1, med, q3, max: arr[10], outliers: out, xlabel: 'Daily takings (£)', aria: 'Box plot of daily takings' },
       });
     }
-    // Reverse question: change a summary value so a fence condition holds.
+    // reverse question, find the greatest non outlier maximum and the smallest range
     const q1 = int(r, 24, 44), iqr = int(r, 8, 16), q3 = q1 + iqr, med = q1 + Math.floor(iqr / 2);
-    const uf = q3 + 1.5 * iqr, lf = q1 - 1.12 * iqr;
+    const uf = q3 + 1.5 * iqr;
     const greatestInt = Math.floor(q3 + 1.5 * iqr);
-    const minPossible = Math.ceil(q1 - 1.5 * iqr);
     const n = pick(r, [20, 21, 24]);
     return mk({
       prompt: 'A data set of ' + n + ' integer values has $Q_1 = ' + q1 + '$, median ' + med + ' and $Q_3 = ' + q3 + '$. (a) Find the upper fence and lower fence using the 1.5 × IQR rule. (b) A student says the maximum value cannot be an outlier because it is the largest value in the set. Explain why this is wrong and find the greatest integer maximum that is not an outlier. (c) Find the smallest possible range of the data set if it has no outliers.',
-      tex: '', answerTex: '\\text{fences: } ' + fmt(q1 - 1.5 * iqr, 1) + ', \\; ' + fmt(uf, 1) + '; \\quad \\max_{\\text{non-outlier}} = ' + greatestInt + '; \\quad \\text{smallest range} = ' + (q3 - Math.ceil(q1 - 1.5 * iqr)) + '', difficulty: 3, calc: false,
+      tex: '', answerTex: '\\text{fences: } ' + fmt(q1 - 1.5 * iqr, 1) + ', \\; ' + fmt(uf, 1) + '; \\quad \\max_{\\text{non-outlier}} = ' + greatestInt + '; \\quad \\text{smallest range} = ' + iqr, difficulty: 3, calc: false,
       steps: [
         step('Find the IQR', '\\text{IQR} = Q_3 - Q_1 = ' + q3 + ' - ' + q1 + ' = ' + iqr),
         step('Evaluate both fences', '\\text{lower} = ' + q1 + ' - 1.5(' + iqr + ') = ' + fmt(q1 - 1.5 * iqr, 1) + ', \\qquad \\text{upper} = ' + q3 + ' + 1.5(' + iqr + ') = ' + fmt(uf, 1)),
         step('A maximum above the upper fence is an outlier; being the largest value does not stop this', '\\text{An outlier is any value outside the fences, including an extreme maximum.}'),
         step('Largest integer not above the upper fence', '\\max = ' + greatestInt),
-        step('For no outliers, the minimum must be at least the lower fence; with integer data', '\\min \\ge \\lceil ' + fmt(q1 - 1.5 * iqr, 1) + ' \\rceil = ' + minPossible + ' \\;\\\\Rightarrow\\\\; \\text{smallest range} = ' + q3 + ' - ' + minPossible + ' = ' + (q3 - minPossible)),
+        step('To make the range as small as possible, take the minimum as large as possible and the maximum as small as possible', '\\min \\le Q_1 \\text{ and } \\max \\ge Q_3, \\text{ and both lie inside the fences, so the smallest range is } Q_3 - Q_1 = ' + iqr),
       ],
-      solutionGraph: { type: 'box', min: minPossible, q1, med, q3, max: greatestInt, outliers: [], xlabel: 'Value', aria: 'Box plot with non-outlier extreme values' },
+      solutionGraph: { type: 'box', min: q1, q1, med, q3, max: q3, outliers: [], xlabel: 'Value', aria: 'Box plot with non-outlier extreme values' },
     });
   },
 });
 
-// =====================================================================
-// 4. Regression and correlation
-// =====================================================================
+// regression and correlation
 topic({
   id: 'regression-correlation', area: 'stats', group: 'Data & sampling', order: 40,
   name: 'Regression & correlation', blurb: 'Use raw data, summary statistics and logarithmic models to find regression lines and PMCC.',
@@ -411,7 +409,7 @@ topic({
     }
     if (level === 2) {
       if (r() < 0.5) {
-        // Summary stats: find r and regression line, then predict and critique extrapolation.
+        // summary stats, find r and the regression line then predict and critique extrapolation
         const n = pick(r, [8, 10, 12]), xbar = pick(r, [4, 5, 6]), ybar = pick(r, [20, 25, 30]);
         const Sxx = pick(r, [30, 40, 50, 60]), Syy = pick(r, [24, 36, 45, 50]);
         const targetR = pick(r, [0.72, 0.78, 0.84, 0.9, -0.76, -0.86]);
@@ -431,7 +429,7 @@ topic({
           ],
         });
       }
-      // Log-linear model: log10 y = a + b x, find y = k b^x and predict.
+      // log linear model, turn log10 y = a + bx into y = k b^x and predict
       const a10 = pick(r, [1.2, 1.4, 1.6, 1.8]), b10 = pick(r, [0.08, 0.1, 0.12, 0.15]);
       const k = Math.pow(10, a10), b = Math.pow(10, b10), x0 = pick(r, [3, 4, 5]);
       const yPred = k * Math.pow(b, x0);
@@ -445,9 +443,9 @@ topic({
         ],
       });
     }
-    // Level 3: two branches.
+    // challenge level, two branches
     if (r() < 0.5) {
-      // Raw bivariate data: r, regression line and prediction with reliability comment.
+      // raw bivariate data, r, regression line and a reliability comment on the prediction
       const n = 6, xs = [1, 2, 3, 4, 5, 6], b0 = pick(r, [2.2, 2.5, -2.1, -2.4]);
       const ys = xs.map(x => Math.round(pick(r, [30, 32, 34]) + b0 * x + int(r, -3, 3)));
       const st = lineFromData(xs, ys), eq = regEqTex(sig(st.a, 3), sig(st.b, 3));
@@ -465,7 +463,7 @@ topic({
         ],
       });
     }
-    // Coded variables: x' = x - c, y' = (y - d)/k. Given stats for coded data, find line for y on x.
+    // coded variables, use the stats for u and v to find the line for y on x
     const c = pick(r, [10, 20]), d = pick(r, [5, 10]), k = pick(r, [2, 5]);
     const n = pick(r, [10, 12]), xb = pick(r, [3, 4, 5]), yb = pick(r, [4, 5, 6]), Sxx = pick(r, [20, 25, 30, 40]), Syy = pick(r, [18, 24, 30]);
     const rr = pick(r, [0.8, 0.85, 0.9, -0.8, -0.85]);
@@ -486,9 +484,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 5. Probability rules
-// =====================================================================
+// probability rules
 topic({
   id: 'probability-rules', area: 'stats', group: 'Probability', order: 10,
   name: 'Probability rules', blurb: 'Use addition, independence, set notation and two-way tables in multi-step problems.',
@@ -497,16 +493,18 @@ topic({
     const r = rng(seed);
     if (level === 1) {
       if (r() < 0.5) {
-        const N = pick(r, [60, 80, 100]), both = pick(r, [8, 10, 12, 15]), a = both + pick(r, [16, 20, 24]), b = both + pick(r, [14, 18, 22]);
-        const uni = a + b - both, neither = N - uni;
+        let N = pick(r, [60, 80, 100]), both = pick(r, [8, 10, 12, 15]), a = both + pick(r, [16, 20, 24]), b = both + pick(r, [14, 18, 22]);
+        const uni = a + b - both;
+        if (uni >= N) N = Math.ceil((uni + 1) / 10) * 10;
+        const neither = N - uni, indep = a * b === both * N;
         return mk({
           prompt: 'In a group of ' + N + ' students, ' + a + ' play football, ' + b + ' play tennis and ' + both + ' play both. A student is chosen at random. Find the probability that the student plays football or tennis (or both), and the probability that the student plays neither sport. Are the events “plays football” and “plays tennis” independent? Give a reason.',
-          tex: '', answerTex: 'P(F \\cup T) = ' + ratTex(rat(uni, N)) + ', \\quad P(\\text{neither}) = ' + ratTex(rat(neither, N)) + '; \\quad \\text{not independent}', difficulty: 1, calc: false,
+          tex: '', answerTex: 'P(F \\cup T) = ' + ratTex(rat(uni, N)) + ', \\quad P(\\text{neither}) = ' + ratTex(rat(neither, N)) + '; \\quad \\text{' + (indep ? 'independent' : 'not independent') + '}', difficulty: 1, calc: false,
           steps: [
             step('Use n(F ∪ T) = n(F) + n(T) − n(F ∩ T)', '= ' + a + ' + ' + b + ' - ' + both + ' = ' + uni),
             step('Divide by the total', 'P(F \\cup T) = \\frac{' + uni + '}{' + N + '} = ' + ratTex(rat(uni, N))),
             step('Find the complement', 'P(\\text{neither}) = 1 - ' + ratTex(rat(uni, N)) + ' = ' + ratTex(rat(neither, N))),
-            step('Check independence using P(F)P(T)', 'P(F)P(T) = \\frac{' + a + '}{' + N + '} \\times \\frac{' + b + '}{' + N + '} \\ne \\frac{' + both + '}{' + N + '} = P(F \\cap T), \\text{ so not independent}'),
+            step('Check independence using P(F)P(T)', 'P(F)P(T) = \\frac{' + a + '}{' + N + '} \\times \\frac{' + b + '}{' + N + '} ' + (indep ? '= ' : '\\ne ') + '\\frac{' + both + '}{' + N + '} = P(F \\cap T), \\text{ so ' + (indep ? 'independent' : 'not independent') + '}'),
           ],
         });
       }
@@ -527,7 +525,7 @@ topic({
     }
     if (level === 2) {
       if (r() < 0.5) {
-        // Two-way table with unknown intersection count x.
+        // two way table with an unknown intersection count x
         let N, a, b, both;
         do {
           N = pick(r, [50, 60, 80, 100]); a = int(r, Math.ceil(N * 0.4), Math.floor(N * 0.7)); b = int(r, Math.ceil(N * 0.35), Math.floor(N * 0.6)); both = int(r, Math.ceil(N * 0.12), Math.floor(N * 0.3));
@@ -543,12 +541,15 @@ topic({
           ],
         });
       }
-      // Complement region from A ∪ B, then independence test.
+      // work back from the complement then test for independence
       const f1 = pick(r, [[2, 5], [1, 2], [3, 5], [3, 4]]), f2 = pick(r, [[1, 3], [2, 5], [1, 4], [3, 5]]);
       const P = rat(f1[0], f1[1]), Q = rat(f2[0], f2[1]);
-      const k = pick(r, [0.2, 0.25, 0.3, 0.4]);
-      const both = ratMul(ratMul(P, Q), rat(pick(r, [2, 3, 4]), 1));
-      const uni = ratAdd(ratAdd(P, Q), ratNeg(both)), neither = ratAdd(rat(1), ratNeg(uni));
+      let both, uni, neither;
+      do {
+        both = ratMul(ratMul(P, Q), rat(pick(r, [1, 2, 3]), 1));
+        uni = ratAdd(ratAdd(P, Q), ratNeg(both));
+        neither = ratAdd(rat(1), ratNeg(uni));
+      } while (ratVal(both) > Math.min(ratVal(P), ratVal(Q)) || ratVal(neither) < 0);
       return mk({
         prompt: 'Events $A$ and $B$ satisfy $P(A) = ' + ratTex(P) + '$, $P(B) = ' + ratTex(Q) + '$ and $P(A\' \\cap B\') = ' + ratTex(neither) + '$. (a) Find $P(A \\cup B)$ and $P(A \\cap B)$. (b) Determine whether $A$ and $B$ are independent, showing your reasoning.',
         tex: '', answerTex: 'P(A \\cup B) = ' + ratTex(uni) + ', \\; P(A \\cap B) = ' + ratTex(both) + '; \\quad ' + (ratVal(both) === ratVal(ratMul(P, Q)) ? '\\text{independent}' : '\\text{not independent}'), difficulty: 2, calc: false,
@@ -560,9 +561,9 @@ topic({
         ],
       });
     }
-    // Level 3: two branches.
+    // challenge level, two branches
     if (r() < 0.5) {
-      // Quadratic independence problem: P(A)=2P(B), independent, given P(A∪B).
+      // quadratic independence problem, p(a) = 2p(b) and p(a union b) is given
       const opt = pick(r, [{ x: [1, 4], u: [5, 8], tex: '\\frac{1}{4}', utex: '\\frac{5}{8}' }, { x: [1, 3], u: [7, 9], tex: '\\frac{1}{3}', utex: '\\frac{7}{9}' }, { x: [2, 5], u: [22, 25], tex: '\\frac{2}{5}', utex: '\\frac{22}{25}' }]);
       const X = rat(opt.x[0], opt.x[1]), U = rat(opt.u[0], opt.u[1]), A = ratMul(rat(2), X), both = ratMul(A, X), other = ratAdd(rat(1), ratNeg(ratAdd(ratAdd(A, X), ratNeg(both))));
       return mk({
@@ -577,8 +578,9 @@ topic({
         ],
       });
     }
-    // Three-set / diagram-style reasoning with a survey in context.
-    const N = 120, only = pick(r, [18, 22, 26]), bothAB = pick(r, [6, 8, 10]), bothBC = pick(r, [4, 6, 8]), t0 = pick(r, [3, 4, 5]), none = 36;
+    // three set venn diagram style question in a survey context
+    const N = 120, only = pick(r, [18, 22, 26]), bothAB = pick(r, [6, 8, 10]), bothBC = pick(r, [4, 6, 8]), t0 = pick(r, [3, 4, 5]);
+    const none = N - (3 * only + bothAB + bothBC + t0);
     const nN = only + bothAB + t0, nB = only + bothAB + bothBC + t0, nP = only + bothBC + t0;
     const one = 3 * only, pBP = rat(bothBC + t0, nP);
     return mk({
@@ -595,9 +597,7 @@ topic({
   },
 });
 
-// =====================================================================
-// 6. Conditional probability (tree diagrams)
-// =====================================================================
+// conditional probability and tree diagrams
 topic({
   id: 'conditional-probability', area: 'stats', group: 'Probability', order: 20,
   name: 'Tree diagrams', blurb: 'Use tree diagrams, without replacement and Bayes-style reasoning.',
@@ -631,7 +631,7 @@ topic({
     }
     if (level === 2) {
       if (r() < 0.5) {
-        // Bayes with counters, given second is red.
+        // bayes with counters, given the second is red
         const red = int(r, 5, 9), blue = int(r, 4, 8), n = red + blue;
         const pRR = rat(red * (red - 1), n * (n - 1)), pBR = rat(blue * red, n * (n - 1));
         const pSecondR = ratAdd(pRR, pBR), pFirstRGivenSecond = rat(pRR.n * pSecondR.d, pRR.d * pSecondR.n);
@@ -644,7 +644,7 @@ topic({
           ],
         });
       }
-      // Generic two-stage tree with given conditional probabilities.
+      // two stage tree diagram with conditional probabilities given
       const f = pick(r, [[1, 5], [1, 4], [1, 3], [2, 5]]), a = rat(f[0], f[1]);
       const b1 = pick(r, [[1, 2], [2, 3], [3, 4], [3, 5]]), b2 = pick(r, [[1, 3], [1, 4], [2, 5], [1, 2]]);
       const B1 = rat(b1[0], b1[1]), B2 = rat(b2[0], b2[1]);
@@ -660,9 +660,9 @@ topic({
         ],
       });
     }
-    // Level 3: two branches.
+    // challenge level, two branches
     if (r() < 0.5) {
-      // Three draws without replacement.
+      // three draws without replacement
       const red = int(r, 5, 9), blue = int(r, 4, 8), n = red + blue;
       const p2 = rat(nCr(red, 2) * blue, nCr(n, 3)), p3 = rat(nCr(red, 3), nCr(n, 3));
       const pThird = rat(red - 2, n - 2);
@@ -677,7 +677,7 @@ topic({
         ],
       });
     }
-    // Two factories with different defect rates: Bayes plus critique.
+    // two factories with different defect rates, bayes then a critique
     const pA = pick(r, [0.4, 0.45, 0.55, 0.6]), dA = pick(r, [0.02, 0.03, 0.04]), dB = pick(r, [0.05, 0.06, 0.08]);
     const pB = 1 - pA, pD = pA * dA + pB * dB, pAgD = pA * dA / pD, pBgD = pB * dB / pD;
     return mk({
@@ -704,7 +704,7 @@ topic({
     const mu = ratAdd(ratAdd(P[1], ratMul(P[2], rat(2))), ratMul(P[3], rat(3)));
     const e2 = ratAdd(ratAdd(P[1], ratMul(P[2], rat(4))), ratMul(P[3], rat(9)));
     const vr = ratAdd(e2, ratNeg(ratMul(mu, mu)));
-    // Level 1 (warm up): find the missing probability k
+    // warm up, find the missing probability k
     if (level === 1) {
       const u = pick(r, [1, 2, 3]);
       const pTex = P.map((p, i) => i === u ? 'k' : ratTex(p));
@@ -722,7 +722,7 @@ topic({
         ],
       });
     }
-    // Level 3 (challenge): recover k from E(X), then find Var(X)
+    // challenge, recover k from e(x) then find var(x)
     if (level === 3) {
       const u = pick(r, [1, 2]);
       const pTex = P.map((p, i) => i === u ? 'k' : ratTex(p));
@@ -744,7 +744,7 @@ topic({
         ],
       });
     }
-    // Level 2 (standard): find E(X) and Var(X)
+    // standard, find e(x) and var(x)
     const row = 'x & 0 & 1 & 2 & 3 \\\\ \\hline P(X = x) & ' + P.map(p => ratTex(p)).join(' & ') + ' \\\\ \\hline xP(X=x) & 0 & ' + ratTex(P[1]) + ' & ' + ratTex(ratMul(P[2], rat(2))) + ' & ' + ratTex(ratMul(P[3], rat(3)));
     return mk({
       prompt: 'The random variable $X$ has the probability distribution shown. Find $E(X)$ and $\\operatorname{Var}(X)$.',
@@ -764,7 +764,7 @@ topic({
   gen(seed, level) {
     level = (level === 1 || level === 3) ? level : 2;
     const r = rng(seed), n = int(r, 5, 10), p = pick(r, [0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8]);
-    // Level 1 (warm up): mean and variance
+    // warm up, mean and variance
     if (level === 1) {
       const mean = n * p, vr = n * p * (1 - p);
       return mk({
@@ -776,7 +776,7 @@ topic({
         ],
       });
     }
-    // Level 3 (challenge): smallest sample size so P(at least one) > T
+    // challenge, smallest sample size so p(at least one) beats t
     if (level === 3) {
       const p0 = pick(r, [0.1, 0.15, 0.2, 0.25, 0.3]), T = pick(r, [0.9, 0.95, 0.99]);
       let m = 1; while (1 - Math.pow(1 - p0, m) <= T + 1e-12 && m < 500) m++;
@@ -794,7 +794,7 @@ topic({
         ],
       });
     }
-    // Level 2 (standard): P(X = k) or a cumulative probability
+    // standard, p(x = k) or a cumulative probability
     const kind = wpick(r, [['prob', 3], ['cum', 3]]);
     if (kind === 'cum') {
       const upper = r() < 0.5;
@@ -842,7 +842,7 @@ topic({
       curves: [{ fn: pdf, cls: 1, label: 'X ~ N(' + mu + ', ' + sigma2 + ')' }],
       shaded: [{ fn: pdf, a, b, cls: 's1', label: '' }], vlines: [{ x: a, label: '' }].concat(b !== undefined ? [{ x: b, label: '' }] : []),
     });
-    // Level 1 (warm up): standardise a single value
+    // warm up, standardise a single value
     if (level === 1) {
       const z = pick(r, [-2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2]), a = mu + z * sd;
       return mk({
@@ -854,7 +854,7 @@ topic({
         ],
       });
     }
-    // Level 3 (challenge): find μ and σ from two given probabilities
+    // challenge, find mu and sigma from two given probabilities
     if (level === 3) {
       const pairs = [[0.05, 0.9, -1.645, 1.282], [0.1, 0.9, -1.282, 1.282], [0.1, 0.8, -1.282, 0.842], [0.25, 0.75, -0.674, 0.674]];
       const pr = pick(r, pairs), p1 = pr[0], p2 = pr[1], z1 = pr[2], z2 = pr[3];
@@ -873,7 +873,7 @@ topic({
         ],
       });
     }
-    // Level 2 (standard): P(X < a), P(a < X < b) or an inverse normal problem
+    // standard, less than, between or inverse normal
     const kind = wpick(r, [['less', 2], ['between', 2], ['inverse', 1]]);
     if (kind === 'less') {
       const z = pick(r, [-2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2]), a = mu + z * sd, prob = normCdf(z), probS = sig(prob, 3);
@@ -927,7 +927,7 @@ topic({
     let c = 1; while (c <= n && supTail(n, p0, c) > alpha) c++;
     const tailC = supTail(n, p0, c), tailPrev = supTail(n, p0, c - 1);
     const reject = r() < 0.5;
-    // Level 1 (warm up): state the conclusion from a given critical region
+    // warm up, state the conclusion from a given critical region
     if (level === 1) {
       const xobs = reject ? Math.min(n, c + int(r, 0, 2)) : Math.max(0, c - 1 - int(r, 0, Math.min(3, c - 1)));
       const decision = reject ? '\\text{Reject } H_0' : '\\text{Do not reject } H_0';
@@ -942,7 +942,7 @@ topic({
         ],
       });
     }
-    // Level 2 (standard): find the critical region
+    // standard, find the critical region
     if (level === 2) {
       const nn = pick(r, [12, 15, 18, 20]);
       let cc = 1; while (cc <= nn && supTail(nn, p0, cc) > alpha) cc++;
@@ -957,7 +957,7 @@ topic({
         ],
       });
     }
-    // Level 3 (challenge): carry out the full test
+    // challenge, carry out the full test
     let xobs;
     if (reject) xobs = Math.min(n, c + int(r, 0, 2)); else xobs = Math.max(0, c - 1 - int(r, 0, Math.min(3, c - 1)));
     const decision = reject ? '\\text{Reject } H_0' : '\\text{Do not reject } H_0';
@@ -982,7 +982,7 @@ topic({
   gen(seed, level) {
     level = (level === 1 || level === 3) ? level : 2;
     const r = rng(seed);
-    // Level 1 (warm up): calculate r from Sxx, Syy and Sxy
+    // warm up, calculate r from sxx, syy and sxy
     if (level === 1) {
       const Sxx = pick(r, [24, 30, 36, 40, 48, 60, 80]), Syy = pick(r, [20, 28, 32, 45, 50, 72, 90]);
       const sign = pick(r, [1, 1, -1]), mag = pick(r, [0.55, 0.7, 0.85, 0.92, 0.98]);
@@ -1000,7 +1000,7 @@ topic({
     }
     const cvOne = { 8: 0.6215, 9: 0.5822, 10: 0.5494, 11: 0.5214, 12: 0.4973 };
     const cvTwo = { 8: 0.7067, 9: 0.6664, 10: 0.6319, 11: 0.6021, 12: 0.5760 };
-    // Level 2 (standard): test a given value of r
+    // standard, test a given value of r
     if (level === 2) {
       const n = pick(r, [8, 9, 10, 11, 12]);
       const kind = pick(r, ['positive', 'negative', 'two']);
@@ -1037,7 +1037,7 @@ topic({
         ],
       });
     }
-    // Level 3 (challenge): calculate r from summary statistics and carry out the test
+    // challenge, calculate r from summary stats and carry out the test
     const n = pick(r, [8, 9, 10, 11, 12]);
     const kind = wpick(r, [['positive', 2], ['negative', 2], ['two', 2]]);
     const reject = r() < 0.5;
@@ -1106,7 +1106,7 @@ topic({
   gen(seed, level) {
     level = (level === 1 || level === 3) ? level : 2;
     const r = rng(seed);
-    // Level 1 (warm up): name the sampling method
+    // warm up, name the sampling method
     if (level === 1) {
       const pool = [
         { prompt: 'A researcher divides the population into groups (for example, year groups) and takes a random sample from each group, in proportion to the size of the group. Name this sampling method.', answerTex: '\\text{Stratified sampling}', steps: ['The population is split into strata.', 'A random sample is taken from every stratum.', 'The sample sizes match the proportions in the population.'] },
@@ -1119,7 +1119,7 @@ topic({
       const it = pick(r, pool);
       return mk({ prompt: it.prompt, tex: '', answerTex: it.answerTex, steps: it.steps.map((s, i) => step(i === 0 ? 'Model answer' : '', txt(s))), difficulty: 1, calc: false });
     }
-    // Level 2 (standard): advantage or disadvantage of a method
+    // standard, an advantage or disadvantage of a method
     if (level === 2) {
       const pool = [
         { prompt: 'Give one disadvantage of a systematic sample.', answerTex: '\\text{A repeating pattern in the list can bias the sample.}', steps: ['If the list is ordered in a way that repeats with the same period as the sampling interval,', 'the sample may over-represent or miss a particular group.'] },
@@ -1132,7 +1132,7 @@ topic({
       const it = pick(r, pool);
       return mk({ prompt: it.prompt, tex: '', answerTex: it.answerTex, steps: it.steps.map((s, i) => step(i === 0 ? 'Model answer' : '', txt(s))), difficulty: 2, calc: false });
     }
-    // Level 3 (challenge): scenario with a calculation or an evaluation
+    // challenge, a scenario with a calculation or evaluation
     const pool = [
       {
         prompt: 'A college has 720 students on an alphabetical list. A systematic sample of 60 students is needed. (a) State the sampling interval. (b) Describe how the sample should be chosen.',
@@ -1166,64 +1166,6 @@ topic({
 });
 
 
-
-
-topic({
-  id: 'large-data-set', area: 'stats', group: 'Data & sampling', order: 50,
-  name: 'Large data set (Edexcel)', blurb: 'Use the Edexcel A Level large data set to summarise and compare data.',
-  gen(seed, level) {
-    level = (level === 1 || level === 3) ? level : 2;
-    const r = rng(seed);
-    const data = {
-      'Leuchars': [5.2, 4.8, 6.1, 5.5, 4.9, 5.3, 5.0],
-      'Hurn': [8.1, 7.9, 8.4, 8.0, 7.8, 8.2, 8.0],
-      'Camborne': [9.0, 9.2, 8.8, 9.1, 9.3, 8.9, 9.0],
-      'Heathrow': [7.5, 7.8, 7.4, 7.6, 7.9, 7.7, 7.5],
-      'Leeming': [4.5, 4.8, 4.6, 4.7, 4.9, 4.6, 4.7],
-    };
-    const names = Object.keys(data);
-    const mean = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
-    const sd = arr => {
-      const m = mean(arr);
-      return Math.sqrt(arr.reduce((a, b) => a + (b - m) * (b - m), 0) / arr.length);
-    };
-    if (level === 1) {
-      const name = pick(r, names);
-      const arr = data[name];
-      const m = mean(arr);
-      return mk({
-        prompt: 'The table shows the daily mean temperature (°C) for ' + name + ' over 7 days, taken from the Edexcel A Level large data set. Calculate the mean temperature.',
-        tex: name + ':\\ ' + arr.join(',\\ '), answerTex: '\\bar x = ' + (Math.round(m * 100) / 100) + '^\\circ\\text{C}', difficulty: 1, calc: true,
-        steps: [step('Add the values and divide by 7', '\\bar x = \\frac{' + arr.join(' + ') + '}{7} = \\frac{' + (Math.round(arr.reduce((a, b) => a + b, 0) * 100) / 100) + '}{7} \\approx ' + (Math.round(m * 100) / 100))],
-      });
-    }
-    if (level === 2) {
-      const name = pick(r, names);
-      const arr = data[name];
-      const m = mean(arr), s = sd(arr);
-      return mk({
-        prompt: 'The table shows the daily mean temperature (°C) for ' + name + ' over 7 days, taken from the Edexcel A Level large data set. Calculate the standard deviation.',
-        tex: name + ':\\ ' + arr.join(',\\ '), answerTex: '\\sigma = ' + (Math.round(s * 1000) / 1000) + '^\\circ\\text{C}', difficulty: 2, calc: true,
-        steps: [
-          step('Find the mean', '\\bar x = ' + (Math.round(m * 100) / 100)),
-          step('Use the standard deviation formula', '\\sigma = \\sqrt{\\frac{\\sum (x - \\bar x)^2}{n}} \\approx ' + (Math.round(s * 1000) / 1000)),
-        ],
-      });
-    }
-    const n1 = pick(r, names), n2 = pick(r, names.filter(n => n !== n1));
-    const a1 = data[n1], a2 = data[n2];
-    const m1 = mean(a1), m2 = mean(a2), s1 = sd(a1), s2 = sd(a2);
-    return mk({
-      prompt: 'The tables show daily mean temperatures (°C) for ' + n1 + ' and ' + n2 + ' over 7 days, taken from the Edexcel A Level large data set. Compare the two locations in terms of average temperature and consistency.',
-      tex: n1 + ':\\ ' + a1.join(',\\ ') + '\\\\qquad ' + n2 + ':\\ ' + a2.join(',\\ '), answerTex: n1 + '\\text{ has mean }' + (Math.round(m1 * 100) / 100) + '^\\circ\\text{C and }\\sigma = ' + (Math.round(s1 * 1000) / 1000) + ';\\ ' + n2 + '\\text{ has mean }' + (Math.round(m2 * 100) / 100) + '^\\circ\\text{C and }\\sigma = ' + (Math.round(s2 * 1000) / 1000), difficulty: 3, calc: true,
-      steps: [
-        step('Calculate the mean for each location', n1 + ':\\ \\bar x = ' + (Math.round(m1 * 100) / 100) + ',\\quad ' + n2 + ':\\ \\bar x = ' + (Math.round(m2 * 100) / 100)),
-        step('Calculate the standard deviation for each location', n1 + ':\\ \\sigma = ' + (Math.round(s1 * 1000) / 1000) + ',\\quad ' + n2 + ':\\ \\sigma = ' + (Math.round(s2 * 1000) / 1000)),
-        step('Compare', 'The location with the larger mean is warmer on average; the location with the smaller standard deviation is more consistent.'),
-      ],
-    });
-  },
-});
 
 
 })(typeof window !== 'undefined' ? window : globalThis);

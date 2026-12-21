@@ -1,4 +1,4 @@
-/* A-Level Maths Practice - lightweight SVG graph renderer (no dependencies) */
+/* small svg graph renderer, no libraries needed */
 (function (root) {
 'use strict';
 let uid = 0;
@@ -59,23 +59,23 @@ function renderPlot(sp) {
   s += '<defs><clipPath id="' + id + '"><rect x="' + m.l + '" y="' + m.t + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs>';
   s += '<rect class="g-bg" x="0" y="0" width="' + W + '" height="' + H + '" rx="14"/>';
   const xt = tickList(xmin, xmax, 8), yt = tickList(ymin, ymax, 6);
-  // grid
+  // background grid
   s += '<g class="g-grid">';
   xt.list.forEach(v => { s += '<line x1="' + X(v).toFixed(1) + '" y1="' + m.t + '" x2="' + X(v).toFixed(1) + '" y2="' + (m.t + ph) + '"/>'; });
   yt.list.forEach(v => { s += '<line x1="' + m.l + '" y1="' + Y(v).toFixed(1) + '" x2="' + (m.l + pw) + '" y2="' + Y(v).toFixed(1) + '"/>'; });
   s += '</g>';
-  // tick labels
+  // numbers on the axes
   s += '<g class="g-ticks">';
   xt.list.forEach(v => { s += '<text x="' + X(v).toFixed(1) + '" y="' + (m.t + ph + 20) + '" text-anchor="middle">' + tickLabel(v, xt.step) + '</text>'; });
   yt.list.forEach(v => { s += '<text x="' + (m.l - 9) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + tickLabel(v, yt.step) + '</text>'; });
   s += '</g>';
-  // zero axes
+  // draw the axes through zero when they fit
   if (ymin < 0 && ymax > 0) s += '<line class="g-axis" x1="' + m.l + '" y1="' + Y(0).toFixed(1) + '" x2="' + (m.l + pw) + '" y2="' + Y(0).toFixed(1) + '"/>';
   if (xmin < 0 && xmax > 0) s += '<line class="g-axis" x1="' + X(0).toFixed(1) + '" y1="' + m.t + '" x2="' + X(0).toFixed(1) + '" y2="' + (m.t + ph) + '"/>';
   if (sp.xlabel) s += '<text class="g-axislabel" x="' + (m.l + pw - 4) + '" y="' + (m.t + ph + 38) + '" text-anchor="end">' + esc(sp.xlabel) + '</text>';
   if (sp.ylabel) s += '<text class="g-axislabel" x="' + m.l + '" y="' + (m.t - 10) + '">' + esc(sp.ylabel) + '</text>';
   s += '<g clip-path="url(#' + id + ')">';
-  // shaded regions under / between curves
+  // shaded area under or between curves
   (sp.shaded || []).forEach(sh => {
     const a = sh.a, b = sh.b, N = 70, base = sh.g || (() => 0);
     let top = [], bot = [];
@@ -101,14 +101,14 @@ function renderPlot(sp) {
       s += '<polygon class="g-trap" points="' + [X(x0), Y(0), X(x0), Y(y0), X(x1), Y(y1), X(x1), Y(0)].map((v, k) => v.toFixed(1)).join(',') + '"/>';
     }
   });
-  // circles / ellipses
+  // circles and ellipses
   (sp.circles || []).forEach(c => {
     s += '<ellipse class="g-curve c' + (c.cls || 1) + '" cx="' + X(c.x).toFixed(1) + '" cy="' + Y(c.y).toFixed(1) + '" rx="' + ((c.r) / (xmax - xmin) * pw).toFixed(1) + '" ry="' + ((c.r) / (ymax - ymin) * ph).toFixed(1) + '" fill="none"/>';
   });
   (sp.ellipses || []).forEach(e => {
     s += '<ellipse class="g-curve c' + (e.cls || 1) + '" cx="' + X(e.x).toFixed(1) + '" cy="' + Y(e.y).toFixed(1) + '" rx="' + (e.rx / (xmax - xmin) * pw).toFixed(1) + '" ry="' + (e.ry / (ymax - ymin) * ph).toFixed(1) + '" fill="none"/>';
   });
-  // curves y = f(x)
+  // function curves
   (sp.curves || []).forEach(cv => {
     const a = cv.from !== undefined ? cv.from : xmin, b = cv.to !== undefined ? cv.to : xmax, N = cv.samples || 320;
     let d = '', pen = false, prevY = null;
@@ -122,11 +122,11 @@ function renderPlot(sp) {
     }
     s += '<path class="g-curve c' + (cv.cls || 1) + '" d="' + d.trim() + '"' + (cv.dash ? ' stroke-dasharray="7 5"' : '') + '/>';
   });
-  // straight segments
+  // straight line bits
   (sp.segments || []).forEach(sg => {
     s += '<line class="g-line c' + (sg.cls || 2) + '" x1="' + X(sg.x1).toFixed(1) + '" y1="' + Y(sg.y1).toFixed(1) + '" x2="' + X(sg.x2).toFixed(1) + '" y2="' + Y(sg.y2).toFixed(1) + '"' + (sg.dash ? ' stroke-dasharray="7 5"' : '') + '/>';
   });
-  // vertical / horizontal guide lines
+  // guide lines
   (sp.vlines || []).forEach(v => {
     s += '<line class="g-guide c' + (v.cls || 4) + '" x1="' + X(v.x).toFixed(1) + '" y1="' + m.t + '" x2="' + X(v.x).toFixed(1) + '" y2="' + (m.t + ph) + '" stroke-dasharray="4 4"/>';
     if (v.label) s += '<text class="g-point-t" x="' + (X(v.x) + 6).toFixed(1) + '" y="' + (m.t + 16) + '">' + esc(v.label) + '</text>';
@@ -134,7 +134,7 @@ function renderPlot(sp) {
   (sp.hlines || []).forEach(v => {
     s += '<line class="g-guide c' + (v.cls || 4) + '" x1="' + m.l + '" y1="' + Y(v.y).toFixed(1) + '" x2="' + (m.l + pw) + '" y2="' + Y(v.y).toFixed(1) + '" stroke-dasharray="4 4"/>';
   });
-  // points
+  // plotted points
   (sp.points || []).forEach(pt => {
     s += '<circle class="g-point c' + (pt.cls || 2) + '" cx="' + X(pt.x).toFixed(1) + '" cy="' + Y(pt.y).toFixed(1) + '" r="5.5"/>';
     if (pt.label) {

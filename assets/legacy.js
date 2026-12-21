@@ -1,9 +1,9 @@
-/* Differentiation practice tool - engine (step 1)
-   Expression trees, generator, differentiator (per route), tidier, LaTeX, numerical checks. */
+/* diff practice tool, engine (step 1)
+   expression trees, generator, differentioator per route, tidier, latex, numerical checks */
 (function (root) {
 'use strict';
 
-// ---------- seeded random ----------
+// seeded random
 function rng(seed) {
   let a = seed >>> 0;
   const r = function () {
@@ -15,7 +15,7 @@ function rng(seed) {
   };
   r.int = (lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
   r.pick = (arr) => arr[Math.floor(r() * arr.length)];
-  r.wpick = (pairs) => { // [[item, weight], ...]
+  r.wpick = (pairs) => { // pairs of [item, weight]
     let tot = pairs.reduce((s, p) => s + p[1], 0), u = r() * tot;
     for (const p of pairs) { if ((u -= p[1]) < 0) return p[0]; }
     return pairs[pairs.length - 1][0];
@@ -24,7 +24,7 @@ function rng(seed) {
   return r;
 }
 
-// ---------- fractions ----------
+// fractions
 function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; }
 function F(n, d = 1) {
   if (d < 0) { n = -n; d = -d; }
@@ -44,13 +44,13 @@ const Fr = {
 };
 const ONE = F(1), ZERO = F(0);
 
-// ---------- node constructors ----------
+// node constructors
 const N = {
   num: (v) => ({ t: 'num', v: typeof v === 'number' ? F(v) : v }),
   x: () => ({ t: 'x' }),
-  poly: (terms) => ({ t: 'poly', terms }),            // terms: [{c:F, n:int}] descending
+  poly: (terms) => ({ t: 'poly', terms }),            // terms: [{c:f, n:int}], highest power first
   pow: (b, e, k = ONE) => ({ t: 'pow', b, e: typeof e === 'number' ? F(e) : e, k }),
-  exp: (base, a, k = ONE) => ({ t: 'exp', base, a, k }),   // base 'e' or integer
+  exp: (base, a, k = ONE) => ({ t: 'exp', base, a, k }),   // base is 'e' or an integer
   log: (base, a, k = ONE) => ({ t: 'log', base, a, k }),
   fn: (name, a, k = ONE) => ({ t: 'fn', name, a, k }),
   prod: (u, v) => ({ t: 'prod', u, v }),
@@ -66,7 +66,7 @@ const isFunc = (n) => n.t === 'pow' || n.t === 'exp' || n.t === 'log' || n.t ===
 const isX = (n) => n.t === 'x' || (n.t === 'poly' && n.terms.length === 1 && Fr.eq(n.terms[0].c, ONE) && n.terms[0].n === 1);
 const TRIG = ['sin', 'cos', 'tan', 'sec', 'cosec', 'cot'];
 
-// ---------- evaluation ----------
+// evaluation
 function ev(n, x) {
   switch (n.t) {
     case 'num': return Fr.val(n.v);
@@ -104,7 +104,7 @@ function factorVal(f, x) {
   return Math.pow(b, Fr.val(f.e));
 }
 
-// ---------- LaTeX ----------
+// latex helpers
 const FNTEX = { sin: '\\sin', cos: '\\cos', tan: '\\tan', sec: '\\sec', cosec: '\\operatorname{cosec}', cot: '\\cot' };
 function br(s) { return '\\left(' + s + '\\right)'; }
 function polyTex(terms) {
@@ -121,7 +121,7 @@ function polyTex(terms) {
   });
   return s || '0';
 }
-// "simple" argument can be written without brackets: x, kx, box
+// simple argument written without brackets: x, kx or box
 function simpleArg(a) {
   return a.t === 'x' || a.t === 'box' || a.t === 'var' || (a.t === 'poly' && a.terms.length === 1 && a.terms[0].n === 1 && Fr.isInt(a.terms[0].c) && a.terms[0].c.n > 0);
 }
@@ -134,7 +134,7 @@ function kPrefix(k) {
   if (Fr.eq(k, F(-1))) return '-';
   return Fr.tex(k);
 }
-// opts.bracketArg: bracket function arguments (used when followed by a non-function factor)
+// opts.bracketarg: bracket function args when a non function factor comes next
 function tex(n, opts = {}) {
   switch (n.t) {
     case 'num': return Fr.tex(n.v);
@@ -179,7 +179,7 @@ function tex(n, opts = {}) {
   }
   throw new Error('tex: ' + n.t);
 }
-// true if s has a + or - at the top level (outside braces and \left...\right), ignoring a leading minus
+// true if s has a + or minus at the top level (outside braces and \left...\right), ignoring a leading minus
 function topLevelSum(s) {
   let depth = 0;
   for (let i = 0; i < s.length; i++) {
@@ -195,12 +195,12 @@ function topLevelSum(s) {
 function flatTimes(fs) { return fs.flatMap(f => f.t === 'times' ? flatTimes(f.f) : [f]); }
 function needsBr(f) {
   if (f.t === 'add' || (f.t === 'poly' && f.terms.length > 1)) return true;
-  // a tidied term that renders as a bare sum, e.g. 2x + 4
+  // a tidied term that renders as a bare sum, eg 2x + 4
   return f.t === 'term' && f.den.length === 0 && f.coef.d === 1 && Math.abs(f.coef.n) === 1 &&
     f.num.length === 1 && Fr.eq(f.num[0].e, ONE) && needsBr(f.num[0].b);
 }
 function powBody(b, e, opts, idx) {
-  // b^e with no coefficient; idx forces index notation for square roots
+  // b^e with no coef, idx forces index notation for square roots
   if (Fr.eq(e, ONE)) return needsBr(b) ? br(tex(b)) : tex(b);
   if (Fr.eq(e, F(1, 2)) && !idx) return '\\sqrt{' + tex(b) + '}';
   const et = Fr.tex(e);
@@ -209,7 +209,7 @@ function powBody(b, e, opts, idx) {
     return FNTEX[b.name] + '^{' + et + '}' + argTex(b.a, opts.bracketArg);
   return br(tex(b)) + '^{' + et + '}';
 }
-// render a list of factors juxtaposed, applying spacing / bracket rules
+// render a list of factors next to each other, with spacing and bracket rules
 function isFnLike(f) {
   if (f.t === 'fn' || f.t === 'log' || f.t === 'lnc') return true;
   if (f.t === 'pow' && f.b.t === 'fn' && Fr.isInt(f.e) && f.e.n > 0) return true;
@@ -243,8 +243,8 @@ function mulTex(fs) {
   return pre + body;
 }
 
-// ---------- tidy (final form) ----------
-// A "term" is {t:'term', coef:F, num:[{b,e}], den:[{b,e}]}
+// tidy (final form)
+// a term is {t:'term', coef:f, num:[{b,e}], den:[{b,e}]}
 function rank(b) {
   if (b.t === 'x') return 0;
   if (b.t === 'exp') return 1;
@@ -255,7 +255,7 @@ function rank(b) {
   return 3;
 }
 function collect(n, acc, sign) {
-  // accumulates factors of node n into acc with exponent multiplier sign (+1 numerator, -1 denominator)
+  // collect factors of node n into acc, with sign 1 for numerator and minus 1 for denominator
   const push = (b, e) => acc.fs.push({ b, e: sign > 0 ? e : Fr.neg(e) });
   const mulc = (c) => { acc.coef = sign > 0 ? Fr.mul(acc.coef, c) : Fr.div(acc.coef, c); };
   switch (n.t) {
@@ -279,11 +279,10 @@ function collect(n, acc, sign) {
     case 'quot': collect(n.u, acc, sign); collect(n.v, acc, -sign); return;
     case 'pow': {
       mulc(n.k);
-      const sub = { coef: ONE, fs: [] };
-      // expand base only if it is a simple product/monomial (x^n, pow of pow)
+      // expand base only if it is a simple product or monomial (x^n, pow of pow)
       if (n.b.t === 'pow' && Fr.eq(n.b.k, ONE)) { push(n.b.b, Fr.mul(n.b.e, n.e)); return; }
       if (isX(n.b)) { push(N.x(), n.e); return; }
-      if ((n.b.t === 'quot' || n.b.t === 'prod') && Fr.isInt(n.e)) { // (u/v)^n = u^n / v^n, (uv)^n = u^n v^n
+      if ((n.b.t === 'quot' || n.b.t === 'prod') && Fr.isInt(n.e)) { // (u/v)^n = u^n / v^n and (uv)^n = u^n v^n
         const sub = { coef: ONE, fs: [] };
         collect(n.b, sub, 1);
         let c = ONE;
@@ -315,7 +314,7 @@ function collectTerm(t, acc, sign) {
 function makeTerm(n) {
   const acc = { coef: ONE, fs: [] };
   collect(n, acc, 1);
-  // merge same bases
+  // merge bases that are the same
   const map = new Map(), order = [];
   const expMap = new Map();
   const rest = [];
@@ -354,14 +353,14 @@ function makeTerm(n) {
 function flattenAdd(n) {
   return n.terms.flatMap(t => t.t === 'add' ? flattenAdd(t) : [t]);
 }
-// tidy: returns a 'term' or an 'add' of terms
+// tidy: returns a term or an add of terms
 function tidy(n) {
   if (n.t === 'add') {
     let terms = [];
     for (const t of flattenAdd(n)) {
       const tt = makeTerm(t);
       if (tt.coef.n === 0) continue;
-      // term that is just (sum) with coef 1 and no den -> splice
+      // term that is just a sum with coef 1 and no den, so splice it
       if (Fr.eq(tt.coef, ONE) && tt.den.length === 0 && tt.num.length === 1 && tt.num[0].b.t === 'add' && Fr.eq(tt.num[0].e, ONE))
         terms.push(...tt.num[0].b.terms);
       else terms.push(tt);
@@ -377,7 +376,7 @@ function termTex(t) {
   const neg = t.coef.n < 0;
   const c = neg ? Fr.neg(t.coef) : t.coef;
   const numN = c.n, denN = c.d;
-  // sums that themselves contain fractions stay outside the main fraction, e.g. \frac{a}{b}\left(p - \frac{q}{r}\right)
+  // sums that contain fractions stay outside the main fraction
   const fracSum = (f) => f.b.t === 'add' && Fr.eq(f.e, ONE) && f.b.terms.some(x => x.t === 'term' && (x.den.length || x.coef.d !== 1));
   const hasDen0 = t.den.length > 0 || denN !== 1;
   const isSum = (f) => f.b.t === 'add' && Fr.eq(f.e, ONE);
@@ -387,7 +386,7 @@ function termTex(t) {
   const numF = t.num.filter(f => !keepOut(f)).map(factorNode), denF = t.den.map(factorNode);
   const hasDen = hasDen0;
   const side = (k, fs, isDen) => {
-    // k: positive integer coefficient
+    // k is a positive integer coef
     if (fs.length === 0) return String(k);
     if (k === 1 && fs.length === 1 && needsBr(fs[0]) && (isDen || (outside.length === 0 && (hasDen || !neg)))) return tex(fs[0]);
     if (k === 1) return juxt(fs);
@@ -400,8 +399,8 @@ function termTex(t) {
   return (neg ? '-' : '') + body;
 }
 
-// ---------- differentiation primitives ----------
-// derivative of outer function evaluated at argument g (raw form)
+// differentiation primitives
+// derivative of outer function at argument g (raw form)
 function fprime(n, g) {
   const k = n.k;
   switch (n.t) {
@@ -449,7 +448,7 @@ function addPoly(p, q) {
   return N.poly(terms);
 }
 function negatePoly(p) { return N.poly(p.terms.map(t => ({ c: Fr.neg(t.c), n: t.n }))); }
-// rewrite 1/v as a power form for the product route
+// rewrite 1/v as a power for the product route
 function reciprocal(v) {
   if (v.t === 'pow') return N.pow(v.b, Fr.neg(v.e), Fr.div(ONE, v.k));
   if (v.t === 'exp' && (v.a.t === 'poly' || v.a.t === 'x')) return N.exp(v.base, negatePoly(asPoly(v.a)), Fr.div(ONE, v.k));
@@ -461,8 +460,8 @@ const sameT = (a, b) => a.replace(/\s+/g, '') === b.replace(/\s+/g, '');
 const tt = (n) => tex(n);
 function same(a, b) { return tex(a) === tex(b); }
 
-// derive: returns {asm, fin, steps}
-// ctx: {route, depth, label, symLevel}
+// derive returns {asm, fin, steps}
+// ctx has route, depth, label and symlevel
 function derive(n, ctx) {
   const d = ctx.depth, L = ctx.label;
   const line = (lead, t, extra) => Object.assign({ lead, tex: t, depth: d }, extra || {});
@@ -532,8 +531,8 @@ function hasQuot(n) {
 }
 function routesFor(q) { return hasQuot(q) ? ['quotient', 'product'] : ['default']; }
 
-// ---------- question display ----------
-// top-level negative power shown as reciprocal
+// question display
+// top level negative power shown as a reciprocal
 function questionTex(q) {
   if (q.t === 'pow' && q.e.n < 0 && !q.idx) {
     const r = N.pow(q.b, Fr.neg(q.e));
@@ -546,8 +545,7 @@ function questionTex(q) {
   return tex(q);
 }
 
-// ---------- generator ----------
-// composition table: which inner kinds each outer family accepts
+// generator, and which inner kinds each outer family accepts
 const ALLOWED = {
   power: ['poly', 'trig', 'log', 'prod', 'quot'],
   exp:   ['poly', 'trig', 'root', 'prod', 'quot'],
@@ -562,7 +560,7 @@ function genLinear(r, opts = {}) {
   } while ((a === 1 && b === 0) || (opts.needConst && b === 0) || (a < 0 && b <= 0));
   const terms = [{ c: F(a), n: 1 }];
   if (b !== 0) terms.push({ c: F(b), n: 0 });
-  if (a < 0 && b > 0) terms.reverse(); // 3 - 2x
+  if (a < 0 && b > 0) terms.reverse(); // put the positive term first
   return N.poly(terms);
 }
 function genPolyInner(r) {
@@ -573,7 +571,7 @@ function genPolyInner(r) {
   if (kind === 'quad' && r() < 0.3) return N.poly([{ c: F(a), n: 2 }, { c: F(r.nz(-5, 5)), n: 1 }]);
   return N.poly([{ c: F(a), n }, { c: F(r.nz(-5, 5)), n: 0 }]);
 }
-function genKx(r) { // kx argument (k may be 1)
+function genKx(r) { // kx argument, k may be 1
   const k = r.wpick([[1, 3], [2, 3], [3, 3], [4, 1], [5, 1]]);
   return N.poly([{ c: F(k), n: 1 }]);
 }
@@ -594,7 +592,7 @@ function outerOf(family, arg, r, o = {}) {
     case 'trig': return N.fn(pickTrig(r), arg);
   }
 }
-// simple function of x (no chain) - used for single-rule product/quotient
+// simple function of x (no chain), used for single rule product and quotient
 function genSimple(r, kinds) {
   const kind = r.pick(kinds);
   switch (kind) {
@@ -606,7 +604,7 @@ function genSimple(r, kinds) {
     case 'root': return N.pow(N.x(), F(1, 2));
   }
 }
-// a chain with a non-trivial inner (single chain)
+// a chain with a nontrivial inner (single chain)
 function genChainPiece(r, o = {}) {
   const family = r.wpick([['power', 4], ['exp', 3], ['log', o.noLog ? 0 : 2], ['trig', 4]]);
   if (family === 'power') {
@@ -682,7 +680,7 @@ function genOnce(type, r) {
       return okPair(u, v) ? N.quot(u, v) : null;
     }
     case 'chain_chain': {
-      // f(g(h(x))): g is a function with non-trivial inner h
+      // f(g(h(x))): g is a function with a nontrivial inner h
       const gFam = r.wpick([['trig', 4], ['log', 2], ['exp', 2], ['power', 2]]);
       let g;
       if (gFam === 'trig') g = N.fn(pickTrig(r), r() < 0.7 ? genKxNon1(r) : genPolyInner(r));
@@ -692,10 +690,10 @@ function genOnce(type, r) {
       const kind = gFam === 'power' ? 'poly' : gFam; // what the outer sees as its inner kind
       const fams = Object.keys(ALLOWED).filter(f => ALLOWED[f].includes(kind === 'poly' ? 'poly' : kind) && !(f === 'power' && gFam === 'power'));
       const f = r.pick(fams.length ? fams : ['power']);
-      if (gFam === 'power' && f === 'trig') return null; // trig of a power-of-poly is allowed as poly inner? keep simple
+      if (gFam === 'power' && f === 'trig') return null; // trig of a power of poly as poly inner? keep it simple
       if (f === 'log' && gFam === 'exp') return null;
       if (f === 'exp' && gFam === 'log') return null;
-      if (gFam === 'power' && f === 'log') return null; // ln of a power is a log-law case
+      if (gFam === 'power' && f === 'log') return null; // ln of a power is a log law case
       if (gFam === 'exp' && f === 'power') return null;  // (e^u)^n simplifies
       if (gFam === 'power' && f === 'exp' && Fr.isInt(g.e)) return null; // e^{(poly)^n} is not a sensible question
       return outerOf(f, g, r);
@@ -722,7 +720,7 @@ function genOnce(type, r) {
   throw new Error('unknown type ' + type);
 }
 
-// ---------- numerical checking ----------
+// numerical checking
 function sampleXs(q, r, count = 6) {
   const xs = [];
   const windows = [[-3, 3], [0.2, 8], [-1, 1], [3, 12]];
@@ -751,9 +749,7 @@ function checkDerivative(q, d, xs) {
 }
 
 
-// =====================================================================
-// MVP modes: essential derivatives, single rule, combined rules
-// =====================================================================
+// mvp modes: essential derivatives, single rule and combined rules
 const V = (name) => ({ t: 'var', name });
 const kxArg = (k) => k === 1 ? N.x() : N.poly([{ c: F(k), n: 1 }]);
 function coefPick(r, p1 = 0.55) { return r() < p1 ? 1 : r.wpick([[2, 3], [3, 3], [4, 2], [5, 2], [-1, 1], [-2, 1], [-3, 1]]); }
@@ -771,9 +767,9 @@ const ESS_TYPES = {
   ess_trig: 'sin, cos, tan',
   ess_rtrig: 'sec, cosec, cot',
 };
-// retired essential types, kept so saved Revisit questions still regenerate exactly
+// retired essential types, kept so saved revisit questions still regenerate the same
 const LEGACY_TYPES = { ess_exp: 'Exponentials', ess_log: 'Logarithms' };
-// ---------- function families (shared filter) ----------
+// function families (shared filter)
 const FAMILIES = [
   { id: 'pow_x',   name: 'Powers of x',        tex: 'x^{n}',            ess: 'ess_power' },
   { id: 'pow_lin', name: 'Powers of (ax + b)', tex: '(ax+b)^{n}',       ess: 'ess_linear' },
@@ -788,8 +784,8 @@ const FULL_MASK = (1 << FAMILIES.length) - 1;
 const famBit = (id) => 1 << FAMILIES.findIndex(f => f.id === id);
 function maskOf(ids) { return ids.reduce((m, id) => m | famBit(id), 0); }
 function idsOf(mask) { return FAMILIES.filter((f, i) => mask & (1 << i)).map(f => f.id); }
-// families used anywhere in a single-rule or combined question.
-// A power of anything other than x or (ax+b) counts as "powers of x" (agreed 1 Dec 2026).
+// families used anywhere in a single rule or combined question.
+// a power of anything other than x or ax+b counts as powers of x (agreed 1 dec 2026).
 function familiesOf(q) {
   const out = new Set();
   const isLin = (p) => p.t === 'poly' && p.terms.every(t => t.n <= 1);
@@ -861,7 +857,7 @@ function genEssential(type, r) {
     case 'ess_rtrig': return N.fn(r.pick(['sec', 'cosec', 'cot']), kxArg(r.wpick([[1, 3], [2, 3], [3, 3], [4, 1], [5, 1]])), c);
   }
 }
-// an essential function suitable as a factor in a product or quotient (positive powers only, coefficient 1)
+// an essential function usable as a factor in a product or quotient (positive powers only, coef 1)
 function genEssFactor(r, kinds) {
   const kind = r.pick(kinds);
   const k = () => r.wpick([[1, 3], [2, 3], [3, 3], [4, 1]]);
@@ -879,7 +875,7 @@ function genSingle(type, r) {
   switch (type) {
     case 'single_chain': {
       const fam = r.wpick([['powpoly', 4], ['powfn', 3], ['powess', 4], ['exp', 2], ['log', 2], ['trig', 3], ['linear', 4], ['fnofess', 2]]);
-      if (fam === 'powess') { // e.g. sin^4 3x, 1/cos^2 2x, sqrt(ln 5x)
+      if (fam === 'powess') { // eg sin^4 3x, 1/cos^2 2x, sqrt(ln 5x)
         const k = kxArg(r.wpick([[2, 3], [3, 3], [4, 1], [5, 1]]));
         const inner = r() < 0.75 ? N.fn(pickTrig(r), k) : N.log('e', k);
         return N.pow(inner, r.wpick([[F(2), 3], [F(3), 3], [F(4), 2], [F(-1), 1], [F(-2), 2], [F(1, 2), 2], [F(-1, 2), 1]]));
@@ -894,7 +890,7 @@ function genSingle(type, r) {
         if (f === 'trig') return N.fn(r.pick(['sin', 'cos', 'tan']), lin);
         return N.fn(r.pick(['sec', 'cosec', 'cot']), lin);
       }
-      if (fam === 'fnofess') { // e^{sin 2x}, ln(cos 3x)
+      if (fam === 'fnofess') { // eg e^{sin 2x} or ln(cos 3x)
         const k = kxArg(r.wpick([[1, 2], [2, 3], [3, 2]]));
         return r() < 0.6 ? N.exp('e', N.fn(r.pick(['sin', 'cos']), k)) : N.log('e', N.fn(r.pick(['sin', 'cos']), k));
       }
@@ -927,7 +923,7 @@ function genSingle(type, r) {
     }
   }
 }
-// mask: enabled function families (single-rule and combined only; essential types are their own filter)
+// mask: enabled function families (single rule and combined only; essential types use their own filter)
 function generateItem(type, seed, mask = FULL_MASK) {
   const r = rng(seed);
   const filtered = mask !== FULL_MASK && !(type in ESS_TYPES || type in LEGACY_TYPES);
@@ -938,26 +934,28 @@ function generateItem(type, seed, mask = FULL_MASK) {
     else if (type in SINGLE_TYPES) { q = genSingle(type, r); if (q && ruleCount(q) !== 1) q = null; }
     else { q = genOnce(type, r); if (q && ruleCount(q) < 2) q = null; }
     if (q && filtered && !allowedBy(q, mask)) q = null;
+    // skip questions with an empty or almost empty domain, eg sqrt(x 3) times log(3 x)
+    if (q && sampleXs(q, rng((seed ^ 0x9e3779b9) >>> 0)).length < 3) q = null;
     if (q) return { type, mode: modeOf(type), seed, mask, q, tex: questionTex(q) };
   }
   throw new Error('generate failed: ' + type);
 }
-// can this type be generated under this mask? (cached; deterministic seeds)
+// can this type be generated with this mask? cached, deterministic seeds
 const _avail = new Map();
 function available(type, mask) {
   const key = type + '|' + mask;
   if (_avail.has(key)) return _avail.get(key);
   let ok = false;
-  for (let i = 1; i <= 3 && !ok; i++) { try { generateItem(type, 7919 * i, mask); ok = true; } catch (e) { /* none found */ } }
+  for (let i = 1; i <= 3 && !ok; i++) { try { generateItem(type, 7919 * i, mask); ok = true; } catch (e) { /* nothing yet */ } }
   _avail.set(key, ok);
   return ok;
 }
-// for an unavailable type: which single extra family would make it available?
+// for an unavailable type, which one extra family would unlock it?
 function unlockers(type, mask) {
   return FAMILIES.filter((f, i) => !(mask & (1 << i)) && available(type, mask | (1 << i))).map(f => f.id);
 }
 
-// ---------- worked steps: essential ----------
+// worked steps: essential
 const PATTERNS = {
   xpow: "\\frac{d}{dx}\\left(x^{n}\\right) = nx^{n-1}",
   linpow: "\\frac{d}{dx}(ax+b)^{n} = an(ax+b)^{n-1}",
@@ -988,9 +986,9 @@ function essentialSolve(q) {
     core = N.mul([N.num(q.e), Object.assign(N.pow(N.x(), Fr.sub(q.e, ONE)), { idx: true })]);
     if (Fr.eq(Fr.sub(q.e, ONE), ONE)) core = N.mul([N.num(q.e), N.x()]);
   } else if (q.t === 'pow') {
-    const a = q.b.terms[0].c, bb = q.b.terms.length > 1 ? q.b.terms[1].c : ZERO;
+    const a = q.b.terms[0].c;
     const lin = q.b.terms[0].n === 1 ? q.b : null;
-    const aa = lin && q.b.terms[0].n === 1 ? a : q.b.terms[1].c; // handles "3 - 2x" ordering
+    const aa = lin && q.b.terms[0].n === 1 ? a : q.b.terms[1].c; // handles reversed order where the constant comes first
     pat = 'linpow'; here = 'a = ' + Fr.tex(aa) + ', \\quad n = ' + Fr.tex(q.e);
     const e1 = Fr.sub(q.e, ONE);
     const inner = Fr.eq(e1, ONE) ? q.b : Object.assign(N.pow(q.b, e1), { idx: true });
@@ -1019,49 +1017,8 @@ function essentialSolve(q) {
   return [{ route: 'default', steps, asm, fin }];
 }
 
-// ---------- worked steps: single rule ----------
-function singleSolve(q, type) {
-  const line = (lead, t, extra) => Object.assign({ lead, tex: t, depth: 0 }, extra || {});
-  const dfin = (m) => derive(m, { route: 'quotient', depth: 0, label: '', symLevel: 0 }).fin;
-  if (type === 'single_chain') {
-    const steps = [];
-    if (isRewritten(q)) steps.push(line('Rewrite using indices', 'y = ' + tex(idxCopy(q))));
-    const g = argOf(q);
-    const du = dfin(g);
-    const outerU = Object.assign(setArg(q, V('u')), q.t === 'pow' ? { idx: true } : {});
-    steps.push(line('Chain rule', 'u = ' + tex(g) + ' \\qquad y = ' + tex(outerU), { rule: 'chain' }));
-    steps.push(line('', '\\frac{du}{dx} = ' + tex(du)));
-    const dyu = fprime(q, V('u'));
-    steps.push(line('', '\\frac{dy}{du} = ' + tex(dyu)));
-    const asm = N.times([fprime(q, g), du]);
-    const fin = tidy(asm);
-    const a = tex(asm), f = tex(fin);
-    steps.push(line('', '\\frac{dy}{dx} = \\frac{dy}{du} \\times \\frac{du}{dx} = ' + a + (sameT(a, f) ? '' : ' = ' + f), { assembly: true }));
-    return [{ route: 'default', steps, asm, fin }];
-  }
-  const u = q.u, v = q.v, du = dfin(u), dv = dfin(v);
-  const head = line(type === 'single_product' ? 'Product rule' : 'Quotient rule', 'u = ' + tex(u) + ' \\qquad v = ' + tex(v), { rule: type === 'single_product' ? 'product' : 'quotient' });
-  const dlines = [line('', '\\frac{du}{dx} = ' + tex(du)), line('', '\\frac{dv}{dx} = ' + tex(dv))];
-  let asm, fin, formula;
-  if (type === 'single_product') {
-    asm = N.add([N.times([u, dv]), N.times([v, du])]);
-    fin = tidy(asm);
-    formula = '\\frac{dy}{dx} = u\\frac{dv}{dx} + v\\frac{du}{dx}';
-  } else {
-    const top = N.add([N.times([v, du]), N.mul([N.num(-1), N.times([u, dv])])]);
-    asm = N.div(top, N.pow(v, 2));
-    fin = N.div(tidy(top), tidy(N.pow(v, 2)));
-    formula = '\\frac{dy}{dx} = \\frac{v\\frac{du}{dx} - u\\frac{dv}{dx}}{v^{2}}';
-  }
-  const a = tex(asm), f = tex(fin);
-  return [{ route: 'default', steps: [head, ...dlines, line('', formula + ' = ' + a + (sameT(a, f) ? '' : ' = ' + f), { assembly: true })], asm, fin }];
-}
-
-
-// =====================================================================
-// Template-style working (Michael's layout): colour highlights, d/du . d/dx,
+// template style working: colour highlights, d/du . d/dx,
 // red boxes for derivatives worked in the side column, purple boxes for their results
-// =====================================================================
 const COL = { y: '#fde68a', g: '#a7f3d0', red: '#dc2626', purple: '#7c3aed' };
 const hl = (c, s) => '\\colorbox{' + c + '}{$\\displaystyle ' + s + '$}';
 const bx = (c, s) => '\\fcolorbox{' + c + '}{#ffffff}{$\\displaystyle ' + s + '$}';
@@ -1090,7 +1047,7 @@ function dOperand(n) {
   return single ? s : br(s);
 }
 const dx = (n) => '\\frac{d}{dx}' + dOperand(n);
-// a factor written before a bracketed derivative: bracket sums, negatives and function-like factors
+// a factor written before a bracketed derivative: bracket sums, negatives and function like factors
 function factorBefore(n) {
   const s = tex(n);
   if (needsWrap(s) || isFnLike(n) || n.t === 'log' || (n.t === 'fn')) return br(s);
@@ -1184,7 +1141,7 @@ function templateSolve(item, route) {
   return { route, main: pack(main, true), sides: sides.map(b => pack(b, false)), fin: main.result };
 }
 
-// ---------- explain: one entry point for all modes ----------
+// explain: one entry point for all modes
 function explain(item) {
   const r = rng(item.seed ^ 0x9e3779b9);
   const xs = sampleXs(item.q, r);
@@ -1210,7 +1167,7 @@ function explain(item) {
   }));
 }
 
-// ---------- public ----------
+// public
 function solve(item) {
   const r = rng(item.seed ^ 0x9e3779b9);
   const xs = sampleXs(item.q, r);
@@ -1231,14 +1188,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = API; else 
 })(typeof window !== 'undefined' ? window : globalThis);
 
 ;
-/* Differentiation practice tool - implicit differentiation engine.
-   Kept separate from diff_engine.js so existing question types (and saved Revisit seeds) cannot change.
-   Scope (agreed 7 Dec 2026): powers x^n, y^n; exponentials e^{kx}, e^{ky}; optional product rule.
-   Chain rule is applied in one step (n y^{n-1} dy/dx, k e^{ky} dy/dx). */
+/* implicit differentiation engine, kept separate from the diff engine so existing
+   question types and saved revisit seeds cannot change.
+   scope (agreed 7 dec 2026): powers x^n and y^n, exponentials e^{kx} and e^{ky}, optional product rule.
+   chain rule is done in one step: n y to the power n minus 1 dy/dx, and k e^{ky} dy/dx. */
 (function (root) {
 'use strict';
 
-// ---------- seeded random (same generator as diff_engine.js) ----------
+// seeded random (same generator as the diff engine)
 function rng(seed) {
   let a = seed >>> 0;
   const r = function () {
@@ -1259,7 +1216,7 @@ function rng(seed) {
   return r;
 }
 
-// ---------- fractions ----------
+// fractions
 function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; }
 function F(n, d = 1) { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return { n: n / g, d: d / g }; }
 const Fr = {
@@ -1274,7 +1231,7 @@ const Fr = {
 };
 const ONE = F(1), ZERO = F(0);
 
-// ---------- types and chips ----------
+// types and chips
 const BITS = { pow: 1, exp: 2, prod: 4 };
 const FULL = 7;
 const CHIPS = [
@@ -1289,14 +1246,14 @@ const TYPES = {
   imp_exp_prod: 'Exponentials and powers, with the product rule',
 };
 const NEEDS = { imp_poly: BITS.pow, imp_poly_prod: BITS.pow | BITS.prod, imp_exp: BITS.exp, imp_exp_prod: BITS.exp | BITS.prod };
-// product chip on -> only product types; off -> only non-product types
+// product chip on means only product types, off means only non product types
 function typesFor(mask) {
   const prod = !!(mask & BITS.prod);
   return Object.keys(TYPES).filter(t => (mask & NEEDS[t]) === NEEDS[t] && !!(NEEDS[t] & BITS.prod) === prod);
 }
 
-// ---------- terms ----------
-// factor: {k:'x'|'y', e:F} or {k:'ex'|'ey', m:int}; term: {c:F, f:[factor]} (0, 1 or 2 factors)
+// terms
+// factor: {k:'x'|'y', e:f} or {k:'ex'|'ey', m:int}, term: {c:f, f:[factor]} with 0, 1 or 2 factors
 const isYf = (f) => f.k === 'y' || f.k === 'ey';
 const isXf = (f) => f.k === 'x' || f.k === 'ex';
 const hasY = (t) => t.f.some(isYf);
@@ -1319,8 +1276,8 @@ function joinPieces(ps) {
 }
 function sideTex(ts) { return joinPieces(ts.map(t => ({ neg: t.c.n < 0, body: termBody(t) }))); }
 
-// ---------- monomials (results of differentiating) ----------
-// {c:F, x:F, y:F, ex:int, ey:int, p:bool}  p = has a dy/dx factor
+// monomials (results of differentiating)
+// {c:f, x:f, y:f, ex:int, ey:int, p:bool} where p means it has a dy/dx factor
 const mono = (c) => ({ c, x: ZERO, y: ZERO, ex: 0, ey: 0, p: false });
 function mFromFactor(f) {
   const m = mono(ONE);
@@ -1341,7 +1298,7 @@ function dFactor(f) {
   else { m.c = F(f.m); m.ey = f.m; m.p = true; }
   return m;
 }
-// d/dx of a term: list of monomials (product: Y dG then G dY, as in the written formula)
+// d/dx of a term: list of monomials, product rule goes y dg then g dy like the written formula
 function dTerm(t) {
   if (!t.f.length) return [];
   if (t.f.length === 1) return [mscale(dFactor(t.f[0]), t.c)];
@@ -1361,7 +1318,7 @@ const mPiece = (m) => ({ neg: m.c.n < 0, body: monoBody(m) });
 const mSum = (ms) => joinPieces(ms.map(mPiece));
 const monoTex = (m) => mSum([m]);
 
-// ---------- evaluation ----------
+// evaluation
 function fval(f, x, y) {
   if (f.k === 'x') return Math.pow(x, Fr.val(f.e));
   if (f.k === 'y') return Math.pow(y, Fr.val(f.e));
@@ -1373,7 +1330,7 @@ const mval = (m, x, y, p) => Fr.val(m.c) * Math.pow(x, Fr.val(m.x)) * Math.pow(y
 const sumv = (ms, x, y, p) => ms.reduce((s, m) => s + mval(m, x, y, p), 0);
 const Fval = (q, x, y) => q.L.reduce((s, t) => s + tval(t, x, y), 0) - q.R.reduce((s, t) => s + tval(t, x, y), 0);
 
-// ---------- generator ----------
+// generator
 function pickIdx(r, powOn) {
   if (!powOn) return ONE;
   return r.wpick([[F(1), 3], [F(2), 4], [F(3), 3], [F(4), 2], [F(-1), 2], [F(-2), 1], [F(-3), 1],
@@ -1400,7 +1357,7 @@ function genTerm(kind, r, powOn) {
 const shapeKey = (t) => t.f.map(f => f.k + (f.e ? Fr.tex(f.e) : f.m)).join('|') || 'const';
 function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const negT = (t) => Object.assign({}, t, { c: Fr.neg(t.c) });
-// tidy one side's order: constant last; a positive term first where possible
+// tidy the order of one side: constant last, positive term first where possible
 function arrange(side) {
   const consts = side.filter(t => !t.f.length), rest = side.filter(t => t.f.length);
   side = rest.concat(consts);
@@ -1425,9 +1382,9 @@ function genOnce(type, r, mask) {
   // validity
   const keys = terms.map(shapeKey);
   if (new Set(keys).size !== keys.length) return null;                 // no like terms (at most one constant)
-  if (!terms.some(hasY) || !terms.some(hasX)) return null;             // needs y (for dy/dx) and x (non-zero answer)
+  if (!terms.some(hasY) || !terms.some(hasX)) return null;             // needs y (for dy/dx) and x (non zero answer)
   if (isExp && !terms.some(t => t.f.some(isExpF))) return null;
-  // the y-part must be more than a linear ky term
+  // the y part must be more than a linear ky term
   if (!terms.some(t => t.f.length === 2 || t.f.some(f => f.k === 'ey' || (f.k === 'y' && !Fr.eq(f.e, ONE))))) return null;
   // layout
   shuffle(terms, r);
@@ -1462,7 +1419,7 @@ function generateItem(type, seed, mask = FULL) {
   throw new Error('generate failed: ' + type);
 }
 
-// ---------- worked steps ----------
+// worked steps
 const COL = { y: '#fde68a', g: '#a7f3d0' };
 const hl = (c, s) => '\\colorbox{' + c + '}{$\\displaystyle ' + s + '$}';
 const sameT = (a, b) => a.replace(/\s+/g, '') === b.replace(/\s+/g, '');
@@ -1487,7 +1444,7 @@ function solve(item) {
     return '\\frac{d}{dx}\\left(' + sideTex(ts) + '\\right)';
   };
   push(dOp(L), dOp(R));
-  // 3. d/dx kept on y terms and products; x terms differentiated directly
+  // 3. keep d/dx on y terms and products, differentiate x terms directly
   const side3 = (ts) => joinPieces(ts.flatMap(t => {
     if (!t.f.length) return [];
     if (!hasY(t) && t.f.length === 1) return dTerm(t).map(mPiece);
@@ -1498,14 +1455,14 @@ function solve(item) {
   push(side3(L), side3(R));
   const hasProd = L.concat(R).some(t => t.f.length === 2);
   if (hasProd) {
-    // 4. product rule with highlights: Y d/dx G + G d/dx Y
+    // 4. product rule with highlights, y d/dx g plus g d/dx y
     const side4 = (ts) => joinPieces(ts.flatMap(t => {
       if (t.f.length !== 2) return dTerm(t).map(mPiece);
       const Yh = hl(COL.y, factorTex(t.f[0])), Gh = hl(COL.g, factorTex(t.f[1]));
       return [productPiece(t.c, Yh + '\\frac{d}{dx}' + Gh + ' + ' + Gh + '\\frac{d}{dx}' + Yh)];
     }));
     push(side4(L), side4(R));
-    // 5. derivatives substituted, in brackets
+    // 5. substitute the derivatives, in brackets
     const side5 = (ts) => joinPieces(ts.flatMap(t => {
       if (t.f.length !== 2) return dTerm(t).map(mPiece);
       const [Y, G] = t.f;
@@ -1523,7 +1480,7 @@ function solve(item) {
   push(mSum(C), mSum(D));
   // 8. factorise
   if (C.length > 1) push('\\left(' + mSum(C.map(noP)) + '\\right)\\frac{dy}{dx}', mSum(D));
-  // 9. divide; multiply top and bottom by -1 if the denominator would start with a minus sign
+  // 9. divide, multiply top and bottom by minus 1 if the denominator starts with a minus sign
   let Cn = C.map(noP), Dn = D.slice();
   if (Cn[0].c.n < 0) { Cn = Cn.map(mneg); Dn = Dn.map(mneg); }
   if (Dn.length > 1 && Dn[0].c.n < 0) {
@@ -1537,8 +1494,8 @@ function solve(item) {
   return { lines, aligned, finTex: fin, L6, R6, C, D, Cn, Dn };
 }
 
-// ---------- numerical checks ----------
-// Each derivative line must equal F_x + F_y p for any p (F = LHS - RHS); the answer must equal -F_x / F_y.
+// numerical checks
+// each derivative line must equal fx + fy p for any p (f is lhs minus rhs), the answer must equal minus fx / fy
 function check(item, s) {
   const r = rng(item.seed ^ 0x2545f491), q = item.q, h = 1e-5;
   const close = (a, b) => Number.isFinite(a) && Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(b));
@@ -1560,7 +1517,7 @@ function check(item, s) {
   return used >= 3 ? { ok: true } : { ok: false, reason: 'Too few valid test points' };
 }
 
-// same shape as DiffEngine.explain(): one route
+// same shape as the diff engine explain output, one route
 function explain(item) {
   const s = solve(item);
   const c = check(item, s);
@@ -1572,15 +1529,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = API; else 
 })(typeof window !== 'undefined' ? window : globalThis);
 
 ;
-/* Differentiation practice tool - inverse trig engine.
-   Separate from diff_engine.js and implicit_engine.js so existing question types (and saved Revisit seeds) cannot change.
-   Scope (agreed 7 Dec 2026): arcsin, arccos, arctan of x, ax + b, or a quadratic.
-   Method (Michael's handwritten examples): let y = arcsin f(x) => f(x) = sin y; state the domain and range;
-   differentiate both sides with respect to y; invert; use the identity with the sign justified; back in x; expand. */
+/* inverse trig engine, separate from the diff and implicit engines so existing
+   question types and saved revisit seeds cannot change.
+   scope (agreed 7 dec 2026): arcsin, arccos and arctan of x, ax+b or a quadratic.
+   method: let y = arcsin f(x) so f(x) = sin y, state the domain and range,
+   differentiate both sides with respect to y, invert, use the identity with the sign justified,
+   go back to x, then expand. */
 (function (root) {
 'use strict';
 
-// ---------- seeded random (same generator as diff_engine.js) ----------
+// seeded random (same generator as the diff engine)
 function rng(seed) {
   let a = seed >>> 0;
   const r = function () {
@@ -1601,7 +1559,7 @@ function rng(seed) {
   return r;
 }
 
-// ---------- types and chips ----------
+// types and chips
 const BITS = { x: 1, lin: 2, quad: 4 };
 const FULL = 7;
 const CHIPS = [
@@ -1613,7 +1571,7 @@ const TYPES = { inv_x: 'Inside: x', inv_lin: 'Inside: ax + b', inv_quad: 'Inside
 const TYPE_OF = { x: 'inv_x', lin: 'inv_lin', quad: 'inv_quad' };
 function typesFor(mask) { return CHIPS.filter(c => mask & c.bit).map(c => TYPE_OF[c.id]); }
 
-// ---------- polynomials: integer coefficient arrays, index = power ----------
+// polynomials: integer coef arrays, index = power
 const trim = (p) => { p = p.slice(); while (p.length > 1 && p[p.length - 1] === 0) p.pop(); return p; };
 const padd = (p, q) => trim(Array.from({ length: Math.max(p.length, q.length) }, (_, i) => (p[i] || 0) + (q[i] || 0)));
 const pscale = (p, k) => trim(p.map(c => c * k));
@@ -1626,7 +1584,7 @@ const pder = (p) => trim(p.length > 1 ? p.slice(1).map((c, i) => c * (i + 1)) : 
 const pval = (p, x) => p.reduce((s, c, i) => s + c * Math.pow(x, i), 0);
 const deg = (p) => trim(p).length - 1;
 const nTerms = (p) => p.filter(c => c !== 0).length;
-// descending order, unless the leading coefficient is negative and ascending order starts with a positive term (1 - 4x^2, 6x - 9x^2)
+// descending order, unless the leading coef is negative and ascending starts with a positive term (eg 1 and minus 4x^2, or 6x and minus 9x^2)
 function polyTex(p) {
   p = trim(p);
   const idx = p.map((c, i) => i).filter(i => p[i] !== 0);
@@ -1641,7 +1599,7 @@ function polyTex(p) {
 }
 const isX = (p) => trim(p).length === 2 && p[0] === 0 && p[1] === 1;
 const sq = (p) => (isX(p) ? 'x' : '\\left(' + polyTex(p) + '\\right)') + '^{2}';
-// signed fraction: all-negative numerators take the minus sign outside
+// signed fraction: all negative numerators take the minus sign outside
 function sfrac(num, den) {
   num = trim(num);
   const neg = num.every(c => c <= 0);
@@ -1649,7 +1607,7 @@ function sfrac(num, den) {
   return (neg ? '-' : '') + '\\frac{' + polyTex(top) + '}{' + den + '}';
 }
 
-// ---------- functions ----------
+// functions
 const FN = {
   arcsin: { tex: '\\arcsin', trig: '\\sin', inv: Math.asin, sgn: 1, dtex: '\\cos y', ident: '\\sqrt{1 - \\sin^{2} y}',
     xset: (f) => '\\left\\{x \\in \\mathbb{R} \\mid -1 \\le ' + f + ' \\le 1\\right\\}',
@@ -1667,8 +1625,8 @@ const FN = {
 const FN_NAMES = Object.keys(FN);
 const argTex = (p) => isX(p) ? ' x' : '\\left(' + polyTex(p) + '\\right)';
 
-// ---------- generator ----------
-function reachesUnit(p) { // does f take values strictly inside (-1, 1) on an interval?
+// generator
+function reachesUnit(p) { // does f take values strictly between minus 1 and 1 on some interval?
   p = trim(p);
   if (deg(p) < 2) return true;
   const [c, b, a] = p, v = c - b * b / (4 * a); // vertex value
@@ -1688,7 +1646,7 @@ function genOnce(type, r) {
     const b = r.wpick([[0, 3], [1, 1], [2, 1], [3, 1], [4, 1], [-1, 1], [-2, 1], [-3, 1], [-4, 1]]);
     const c = r.int(-3, 3);
     p = [c, b, a];
-    if (b === 0 && c === 0 && Math.abs(a) === 1 && r() < 0.6) return null; // keep plain +-x^2 rare
+    if (b === 0 && c === 0 && Math.abs(a) === 1 && r() < 0.6) return null; // keep plain x^2 and minus x^2 rare
   }
   if (fn !== 'arctan' && !reachesUnit(p)) return null;
   return { fn, p };
@@ -1704,14 +1662,14 @@ function generateItem(type, seed, mask = FULL) {
   throw new Error('generate failed: ' + type);
 }
 
-// ---------- worked steps ----------
+// worked steps
 const sameT = (a, b) => a.replace(/\s+/g, '') === b.replace(/\s+/g, '');
 function solve(item) {
   const { fn, p } = item.q, S = FN[fn], fT = polyTex(p), x = isX(p);
   const dp = pder(p);                       // f'(x)
   const num = pscale(dp, S.sgn);            // numerator of dy/dx
   const sinY = S.trig + ' y';
-  // part 1: let, domain, range
+  // part 1: let statement, domain and range
   const setup = [
     '\\text{Let } y = ' + qTex(item.q) + ' \\;\\Rightarrow\\; ' + fT + ' = ' + sinY,
     S.xset(fT),
@@ -1753,8 +1711,8 @@ function solve(item) {
   return { setup, lines, aligned: aligned(false), alignedNotes: aligned(true), note: lines[noteIdx].note.join('\\ '), noteLines: lines[noteIdx].note, finTex, num, E };
 }
 
-// ---------- numerical check ----------
-// The answer (and the expanded form) must match a finite-difference derivative of y = fn(f(x)),
+// numerical check
+// the answer (and expanded form) must match a finite difference derivative of y = fn(f(x)),
 // and every dy/dx line in y must agree with it when y = fn(f(x)).
 function check(item, s) {
   const { fn, p } = item.q, S = FN[fn], r = rng(item.seed ^ 0x3c6ef372), h = 1e-6;
@@ -1777,7 +1735,7 @@ function check(item, s) {
   return used >= 3 ? { ok: true } : { ok: false, reason: 'Too few valid test points' };
 }
 
-// same shape as DiffEngine.explain(): one route
+// same shape as the diff engine explain output, one route
 function explain(item) {
   const s = solve(item), c = check(item, s);
   return [{ route: 'default', inverse: { setup: s.setup, lines: s.lines, aligned: s.aligned, alignedNotes: s.alignedNotes, note: s.note, noteLines: s.noteLines },
