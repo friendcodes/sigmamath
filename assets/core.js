@@ -133,7 +133,72 @@ function linearFactor(a, b, v = 'x') {
   return a < 0 ? '-(' + bt + ' + ' + at + ')' : '(' + at + ' - ' + bt + ')';
 }
 function paren(s) { return '\\left(' + s + '\\right)'; }
-function txt(s) { return '\\text{' + String(s).replace(/\\/g, '\\backslash ').replace(/([{}%$#&_])/g, '\\$1') + '}'; }
+function txt(s) {
+  const replacements = { '\\': '\\backslash ', '{': '\\{', '}': '\\}', '%': '\\%', '
+
+// cubic from its roots
+// multiply the factors out into descending coefficients
+function cubicFromRoots(a, p, q, s) {
+  // just vieta formulas for the cubic
+  return [a, -a * (p + q + s), a * (p * q + p * s + q * s), -a * p * q * s];
+}
+
+// normal and binomial helpers
+function normCdf(z) {
+  // abramowitz and stegun approximation, close enough for a level
+  const sign = z < 0 ? -1 : 1;
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return 0.5 * (1 + sign * y);
+}
+function binomPmf(n, p, k) { return nCr(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k); }
+function binomCdf(n, p, k) { let s = 0; for (let i = 0; i <= k; i++) s += binomPmf(n, p, i); return s; }
+
+// question helpers
+function step(lead, tex) { return lead ? { lead, tex } : { tex }; }
+function q(o) { return Object.assign({ steps: [], difficulty: 1, hint: '' }, o); }
+
+MC.U = {
+  rng, int: (r, a, b) => r.int(a, b), pick: (r, a) => r.pick(a), wpick: (r, a) => r.wpick(a), nz: (r, a, b) => r.nz(a, b),
+  shuffle: (r, a) => r.shuffle(a), fmt, fixed, sig, trimNum, gcd, lcm, nCr, fact, rat, ratTex, ratVal, ratAdd, ratMul, ratNeg, ratEq,
+  monoRat, ratSum, polyTex, linear, linFactor, linearFactor, paren, txt, cubicFromRoots, normCdf, binomPmf, binomCdf, step, q,
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+: '\\
+
+// cubic from its roots
+// multiply the factors out into descending coefficients
+function cubicFromRoots(a, p, q, s) {
+  // just vieta formulas for the cubic
+  return [a, -a * (p + q + s), a * (p * q + p * s + q * s), -a * p * q * s];
+}
+
+// normal and binomial helpers
+function normCdf(z) {
+  // abramowitz and stegun approximation, close enough for a level
+  const sign = z < 0 ? -1 : 1;
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return 0.5 * (1 + sign * y);
+}
+function binomPmf(n, p, k) { return nCr(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k); }
+function binomCdf(n, p, k) { let s = 0; for (let i = 0; i <= k; i++) s += binomPmf(n, p, i); return s; }
+
+// question helpers
+function step(lead, tex) { return lead ? { lead, tex } : { tex }; }
+function q(o) { return Object.assign({ steps: [], difficulty: 1, hint: '' }, o); }
+
+MC.U = {
+  rng, int: (r, a, b) => r.int(a, b), pick: (r, a) => r.pick(a), wpick: (r, a) => r.wpick(a), nz: (r, a, b) => r.nz(a, b),
+  shuffle: (r, a) => r.shuffle(a), fmt, fixed, sig, trimNum, gcd, lcm, nCr, fact, rat, ratTex, ratVal, ratAdd, ratMul, ratNeg, ratEq,
+  monoRat, ratSum, polyTex, linear, linFactor, linearFactor, paren, txt, cubicFromRoots, normCdf, binomPmf, binomCdf, step, q,
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+, '#': '\\#', '&': '\\&', '_': '\\_', '^': '\\textasciicircum{}', '~': '\\textasciitilde{}' };
+  return '\\text{' + String(s).replace(/[\\{}%$#&_~^]/g, ch => replacements[ch]) + '}';
+}
 
 // cubic from its roots
 // multiply the factors out into descending coefficients
