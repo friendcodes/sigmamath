@@ -1,33 +1,29 @@
-## What does this pull request do?
+## Summary
 
-<!-- A short plain English summary of your change. -->
-
-## Why is it needed?
-
-<!-- Link the issue if there is one, for example "Closes #12". Explain the bug or the improvement. -->
+<!-- What changed, and why? Keep this focused on one change. -->
 
 ## Type of change
 
 - [ ] Bug fix
-- [ ] New feature or new question generator
-- [ ] More question variations or better worked solutions
+- [ ] New feature or question generator
 - [ ] Documentation
-- [ ] Accessibility or layout improvement
-- [ ] Something else
+- [ ] Accessibility or UI improvement
+- [ ] Maintenance / refactor
 
-## How did you test it?
+## Testing
 
-<!-- Say what you clicked through locally and which topic ids, levels and seeds you tried. Paste the output of the generator check script if you changed a generator. -->
+<!-- List the checks and user flows you actually tested. -->
 
-## Checklist
+- [ ] Ran the site locally.
+- [ ] Tested the affected flow in a browser.
+- [ ] Checked the browser console for new errors.
+- [ ] For question-generator changes, tested multiple seeds and all affected difficulty levels.
+- [ ] Updated documentation where needed.
 
-- [ ] I ran the site locally with `python3 -m http.server 8000` and tried my change.
-- [ ] For generator changes, I generated many seeds at levels 1, 2 and 3 and checked the answers and worked steps.
-- [ ] I used the seeded random generator `r` inside any new generator, not `Math.random()`.
-- [ ] I kept comments short, lowercase and human sounding.
-- [ ] I did not add keys, personal data or a backend.
-- [ ] My change is focused on one thing.
+## Deployment impact
 
-## Notes for reviewers
+- [ ] This is intended for production.
+- [ ] This changes the report Worker or its database.
+- [ ] This changes the iPad offline build.
 
-<!-- Anything else that would help, such as screenshots, question codes or edge cases you were unsure about. -->
+<!-- Reminder: merging into main can trigger the live Cloudflare website deployment. -->

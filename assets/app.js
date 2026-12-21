@@ -657,7 +657,7 @@ function closeOverlay() {
 // question card rendering
 function stepLi(st, i) {
   return '<li class="step"><span class="step-num" aria-hidden="true">' + (i + 1) + '</span><div class="step-body">' +
-    (st.lead ? '<div class="step-lead">' + esc(st.lead) + '</div>' : '') +
+    (st.lead ? '<div class="step-lead">' + inline(st.lead) + '</div>' : '') +
     '<div class="steptex">' + K(st.tex, true) + '</div></div></li>';
 }
 function renderLegacyBlock(b) {
@@ -1860,7 +1860,7 @@ function problemSpotHtml(s) {
   p.steps.forEach((st, i) => {
     const chosen = s.choice === i;
     const isWrong = s.revealed && i === p.wrongIndex;
-    h += '<li class="step spot-step' + (chosen ? ' chosen' : '') + (isWrong ? ' wrong-line' : '') + '"><button type="button" class="spot-pick" data-act="spotpick" data-idx="' + i + '"' + (s.revealed ? ' disabled' : '') + ' aria-pressed="' + chosen + '"><span class="step-num">' + (i + 1) + '</span><span class="step-body">' + (st.lead ? '<span class="step-lead">' + esc(st.lead) + '</span>' : '') + '<span class="steptex">' + K(st.tex, true) + '</span></span></button></li>';
+    h += '<li class="step spot-step' + (chosen ? ' chosen' : '') + (isWrong ? ' wrong-line' : '') + '"><button type="button" class="spot-pick" data-act="spotpick" data-idx="' + i + '"' + (s.revealed ? ' disabled' : '') + ' aria-pressed="' + chosen + '"><span class="step-num">' + (i + 1) + '</span><span class="step-body">' + (st.lead ? '<span class="step-lead">' + inline(st.lead) + '</span>' : '') + '<span class="steptex">' + K(st.tex, true) + '</span></span></button></li>';
   });
   h += '</ol>';
   if (s.revealed) {

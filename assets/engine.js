@@ -427,7 +427,7 @@ MC.baseGenerate = function (topicId, seed, level) {
   out.formula = out.formula || t.formula || TOPIC_FORMULAS[topicId] || [];
   out.needsCalc = needsCalculator(out);
   if (out.area === 'mechanics' && out.tex) {
-    out.prompt = out.prompt + ' Given: ' + out.tex + '.';
+    out.prompt = out.prompt + ' Given: $' + out.tex + '$.';
     out.tex = '';
   }
   return out;

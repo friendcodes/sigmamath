@@ -406,16 +406,24 @@ B.compareLocs = function (r) {
 
 B.interpret = function (r) {
   const k = pick(r, ['posCorr', 'negCorr', 'gradRain', 'gradPress']);
-  if (k === 'posCorr') return mk({
-    prompt: 'A scatter diagram of daily total rainfall against daily maximum relative humidity for 10 days shows a positive correlation. Interpret this correlation in context.',
-    answerTex: txt('As humidity increases, daily rainfall tends to increase.'), difficulty: 2, calc: false,
-    steps: [step('Model answer', txt('A positive correlation means that as humidity increases, daily rainfall tends to increase.'))],
-  });
-  if (k === 'negCorr') return mk({
-    prompt: 'A scatter diagram of daily mean visibility against daily maximum relative humidity shows a negative correlation. Interpret this correlation in context.',
-    answerTex: txt('As humidity increases, daily mean visibility tends to decrease.'), difficulty: 2, calc: false,
-    steps: [step('Model answer', txt('A negative correlation means that as humidity increases, daily mean visibility tends to decrease.'))],
-  });
+  if (k === 'posCorr') {
+    const pts = [[62, 0.2], [68, 0.8], [72, 1.4], [75, 2.1], [79, 3.0], [82, 4.2], [85, 5.5], [88, 7.1], [91, 9.0], [94, 11.2]];
+    return mk({
+      prompt: 'A scatter diagram of daily total rainfall against daily maximum relative humidity for 10 days shows a positive correlation. Interpret this correlation in context.',
+      answerTex: txt('As humidity increases, daily rainfall tends to increase.'), difficulty: 2, calc: false,
+      questionGraph: { type: 'plot', xmin: 58, xmax: 98, ymin: 0, ymax: 12.5, aria: 'Scatter diagram of daily total rainfall against daily maximum relative humidity', xlabel: 'Daily maximum relative humidity (%)', ylabel: 'Daily total rainfall (mm)', points: pts.map(p => ({ x: p[0], y: p[1], cls: 2 })) },
+      steps: [step('Model answer', txt('A positive correlation means that as humidity increases, daily rainfall tends to increase.'))],
+    });
+  }
+  if (k === 'negCorr') {
+    const pts = [[60, 3600], [64, 3300], [68, 3100], [72, 2900], [76, 2600], [80, 2300], [84, 2000], [88, 1600], [92, 1300], [96, 900]];
+    return mk({
+      prompt: 'A scatter diagram of daily mean visibility against daily maximum relative humidity shows a negative correlation. Interpret this correlation in context.',
+      answerTex: txt('As humidity increases, daily mean visibility tends to decrease.'), difficulty: 2, calc: false,
+      questionGraph: { type: 'plot', xmin: 58, xmax: 98, ymin: 500, ymax: 3800, aria: 'Scatter diagram of daily mean visibility against daily maximum relative humidity', xlabel: 'Daily maximum relative humidity (%)', ylabel: 'Daily mean visibility (dam)', points: pts.map(p => ({ x: p[0], y: p[1], cls: 2 })) },
+      steps: [step('Model answer', txt('A negative correlation means that as humidity increases, daily mean visibility tends to decrease.'))],
+    });
+  }
   if (k === 'gradRain') return mk({
     prompt: 'The equation of the regression line of daily total rainfall r mm on daily maximum relative humidity h % is r = −12.8 + 0.15h. Give an interpretation of the gradient 0.15.',
     tex: 'r = -12.8 + 0.15h', answerTex: txt('For each 1% increase in humidity, daily rainfall increases by 0.15 mm on average.'), difficulty: 2, calc: false,
@@ -538,6 +546,7 @@ B.boxReason = function (r) {
     prompt: 'A diagram labelled "Large data set: Daily Total Rainfall - Hurn 1987" shows a box plot for the data, but a student thinks the diagram has been rotated through 180°. Using your knowledge of the large data set, explain why the student is correct.',
     answerTex: txt('Daily total rainfall has many zeros and low values with a few high outliers, so the box must sit at the low (left) end and the outliers must be at the high (right) end.'),
     difficulty: 3, calc: false,
+    questionGraph: { type: 'box', min: 22, q1: 24, med: 28, q3: 29.5, max: 30, outliers: [1.5, 2.5, 4], xlabel: 'Daily total rainfall (mm)', aria: 'Box plot labelled Large data set: Daily Total Rainfall - Hurn 1987' },
     steps: [
       step('Describe the rainfall data', txt('Many days have zero or very little rain. Rain is right-skewed, with a few large values.')),
       step('Describe the correct box plot', txt('The box should be towards the low (left) end, the right whisker should be long, and any outliers should be at the high (right) end.')),
