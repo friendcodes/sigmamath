@@ -141,6 +141,40 @@ You can switch between light and dark mode. On a desktop screen you can resize t
 
 You do NOT need to create an account to use the website.
 
+## Repository and release workflow
+
+This section explains where changes belong and how they reach users.
+
+### Main branches
+
+| Branch | Purpose | How it is maintained |
+| --- | --- | --- |
+| `main` | The source of truth for the live website. | All reviewed website changes are merged here. Cloudflare Workers Builds deploys this branch to the production site. |
+| `ipad-offline` | Published standalone `SigmaMath-Offline.html` for the iPad/OneDrive workflow. | The GitHub Actions workflow rebuilds and updates this file from `main`. Avoid editing the generated HTML by hand. |
+| `ipad-auto-update` | Earlier development branch for the iPad update automation. | Retained as development history; the merged workflow now lives on `main`. |
+| `reports-integration`, `reports-production-release`, `security/codeql-html-escaping` | Earlier feature/release branches. | Their changes have been merged into `main`; they are not active development targets. |
+
+Use short-lived branches for new work, named by purpose, for example `feature/topic-name`, `fix/short-description` or `docs/short-description`. Open a focused pull request into `main`; do not develop directly on the production branch.
+
+### Deployment and generated files
+
+- **Website:** Cloudflare Workers Builds watches `main`. A merge or direct push to `main` can publish to the live website.
+- **iPad edition:** `.github/workflows/build-ipad-offline.yml` rebuilds the standalone file when relevant website files change on `main`, then commits the generated file to `ipad-offline`. It can also be run manually from GitHub Actions.
+- **iPad updates:** the offline page checks for a newer published version when it is opened with an internet connection. It displays an update link; it cannot silently replace the copy stored in OneDrive. After getting the new file, replace the old OneDrive copy.
+- **Report service:** `workers/reports/` is a separate Cloudflare Worker with its own deployment and D1 database configuration. It is not deployed by the main website's static asset build. Keep credentials in Cloudflare secrets, never in Git.
+- **Generated output:** `SigmaMath-Offline.html` is maintained on `ipad-offline` by automation. `workers/reports/dist/` and dependency folders are build output and should not be committed.
+
+### A safe contribution path
+
+1. Start from the latest `main` and create a purpose-named branch.
+2. Make one focused change and update documentation when behaviour or setup changes.
+3. Run the relevant local checks and test the affected user flow.
+4. Open a pull request into `main`, explain what changed and how it was tested, and resolve review/check failures.
+5. Merge only when the change is ready for production. Merging to `main` may deploy the live site.
+6. Keep the iPad published file in sync through the workflow; do not manually copy website source into it.
+
+The existing commit history and closed pull requests are intentionally retained as an audit trail. Prefer clear future commits and focused pull requests over rewriting history.
+
 ## How the code was made
 
 ### Tools and structure
