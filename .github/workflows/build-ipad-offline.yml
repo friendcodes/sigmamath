@@ -1,4 +1,5 @@
 name: Build iPad offline edition
+
 on:
   push:
     branches: [main]
@@ -8,26 +9,43 @@ on:
       - 'scripts/build-offline.mjs'
       - '.github/workflows/build-ipad-offline.yml'
   workflow_dispatch:
+
 permissions:
   contents: write
+
+concurrency:
+  group: ipad-offline-publish
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out website
+      - name: Check out website source
         uses: actions/checkout@v4
         with:
           ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate build script
+        run: node --check scripts/build-offline.mjs
+
       - name: Build standalone HTML
         run: node scripts/build-offline.mjs
         env:
           SOURCE_SHA: ${{ github.sha }}
-      - name: Check out offline branch
+
+      - name: Check out offline publishing branch
         uses: actions/checkout@v4
         with:
           ref: ipad-offline
           path: offline-branch
           token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Publish updated HTML
         run: |
           cp SigmaMath-Offline.html offline-branch/SigmaMath-Offline.html
