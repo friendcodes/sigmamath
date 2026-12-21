@@ -143,7 +143,7 @@ You do NOT need to create an account to use the website.
 
 ## Repository and release workflow
 
-This section explains where changes belong and how they reach users.
+This section explains where changes belong and how they reach users. See [the iPad standalone edition guide](docs/IPAD-OFFLINE.md) for build, update and progress-backup details.
 
 ### Main branches
 
@@ -160,7 +160,7 @@ Use short-lived branches for new work, named by purpose, for example `feature/to
 
 - **Website:** Cloudflare Workers Builds watches `main`. A merge or direct push to `main` can publish to the live website.
 - **iPad edition:** `.github/workflows/build-ipad-offline.yml` rebuilds the standalone file when relevant website files change on `main`, then commits the generated file to `ipad-offline`. It can also be run manually from GitHub Actions.
-- **iPad updates:** the offline page checks for a newer published version when it is opened with an internet connection. It displays an update link; it cannot silently replace the copy stored in OneDrive. After getting the new file, replace the old OneDrive copy.
+- **iPad updates:** the standalone page checks for a newer published version when opened online, offers a replacement download, and includes progress backup/restore controls. It cannot silently replace a file stored in OneDrive; download the new HTML and replace the old copy. The existing `alevel_maths_v1` progress key is retained. The NumWorks simulator remains an external, internet-dependent feature.
 - **Report service:** `workers/reports/` is a separate Cloudflare Worker with its own deployment and D1 database configuration. It is not deployed by the main website's static asset build. Keep credentials in Cloudflare secrets, never in Git.
 - **Generated output:** `SigmaMath-Offline.html` is maintained on `ipad-offline` by automation. `workers/reports/dist/` and dependency folders are build output and should not be committed.
 
