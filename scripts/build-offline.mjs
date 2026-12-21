@@ -38,7 +38,7 @@ const updater = `
  });
 })();
 `;
-html=html.replace('</body>','<script>\\n'+updater.replace('__VERSION__',sourceSha)+'\\n</script>\\n</body>');
-html=html.replace('</head>','<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.foot-link[data-act="report"],[data-act="report"]{display:none!important}</style>\\n</head>');
+html=html.replace('</body>','<script>\n'+updater.replace('__VERSION__',sourceSha)+'\n</script>\n</body>');
+html=html.replace('</head>','<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.foot-link[data-act="report"],[data-act="report"]{display:none!important}</style>\n</head>');
 fs.writeFileSync(path.join(root,'SigmaMath-Offline.html'),html);
 console.log('Built standalone edition for '+sourceSha);
