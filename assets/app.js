@@ -22,6 +22,7 @@ const SORT_OPTIONS = [
 
 // small helpers
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function safeToken(s) { const value = String(s === undefined || s === null ? '' : s); return /^[a-z0-9_-]+$/i.test(value) ? value : ''; }
 function K(tex, display) {
   if (tex === undefined || tex === null || tex === '') return '';
   try { return katex.renderToString(String(tex), { displayMode: !!display, throwOnError: false, strict: 'ignore' }); }
@@ -492,10 +493,11 @@ function currentStripTone() {
   return t ? t.area : 'mixed';
 }
 function pillArea(area, label) {
-  return '<span class="pill pill-area area-' + area + '"><i class="area-dot area-' + area + '"></i>' + esc(label || (AREA_BY_ID[area] || {}).name || area) + '</span>';
+  const token = safeToken(area);
+  return '<span class="pill pill-area area-' + token + '"><i class="area-dot area-' + token + '"></i>' + esc(label || (AREA_BY_ID[area] || {}).name || area) + '</span>';
 }
-function pillYear(year) { return '<span class="pill pill-year y' + year + '">' + MC.YEAR_LABEL[year] + '</span>'; }
-function pillRag(rag) { return '<span class="pill pill-rag rag-' + rag + '"><i class="rag-dot rag-' + rag + '"></i>' + ragLabel(rag) + '</span>'; }
+function pillYear(year) { const token = safeToken(year); return '<span class="pill pill-year y' + token + '">' + esc(MC.YEAR_LABEL[year] || year) + '</span>'; }
+function pillRag(rag) { const token = safeToken(rag); return '<span class="pill pill-rag rag-' + token + '"><i class="rag-dot rag-' + token + '"></i>' + esc(ragLabel(rag)) + '</span>'; }
 function renderStrip() {
   const head = $('#topicHead'), v = state.view;
   if (!(MIXED[v] || TOPIC_BY_ID[v] || v === 'custom')) { head.hidden = true; head.innerHTML = ''; return; }
@@ -528,7 +530,7 @@ function renderStrip() {
     badges = pillArea(t.area) + pillYear(t.year) + pillRag(rag);
     tags = '<span class="strip-tag">Spec ' + esc(t.specCode || '') + '</span><span class="strip-tag">' + esc(t.group) + '</span><span class="strip-tag">Worked solution</span><span class="strip-tag">Hints</span>';
   }
-  head.className = 'topic-strip tone-' + tone;
+  head.className = 'topic-strip tone-' + safeToken(tone);
   head.hidden = false;
   head.innerHTML = '<div class="strip-glyph tone-' + tone + '" aria-hidden="true">' + glyph + '</div>' +
     '<div class="strip-body"><div class="strip-top"><h2 class="strip-title' + (titleRag ? ' rag-' + titleRag : '') + '">' + esc(title) + '</h2>' + badges + '</div>' +
@@ -1347,7 +1349,7 @@ function renderRevisit() {
     const t = TOPIC_BY_ID[r.topicId];
     const rag = ragFor(r.topicId);
     const marks = estimateMarks(q);
-    h += '<article class="review-item area-' + q.area + '"><div class="review-main"><div class="review-meta">' +
+    h += '<article class="review-item area-' + safeToken(q.area) + '"><div class="review-main"><div class="review-meta">' +
       '<span class="pill pill-topic"><i class="rag-dot rag-' + rag + '"></i>' + esc(q.topicName) + '</span>' +
       (t ? pillYear(t.year) : '') + pillArea(q.area) +
       '<span class="qstat-chip">' + marks + (marks === 1 ? ' mark' : ' marks') + '</span>' +
