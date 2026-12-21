@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e1740">
+<title>SigmaMath - Free A Level Maths Practice</title>
+<meta name="description" content="SigmaMath is a free A Level Maths revision site for quickfire practice across Pure, Statistics and Mechanics. Warm up, standard and challenge questions with hints and full worked solutions.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%236c4bf4'/%3E%3Ctext x='32' y='45' font-size='40' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
+<script>
+  (function () {
+    try {
+      var t = JSON.parse(localStorage.getItem('alevel_maths_v1') || '{}').theme;
+      if (t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
+    } catch (e) {}
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,900;1,9..144,600&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/katex.css">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#view">Skip to questions</a>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar" aria-label="Topics">
+    <div class="side-top">
+      <a class="brand" href="#" id="brandLink" aria-label="SigmaMath home">
+        <span class="brand-mark" aria-hidden="true">∑</span>
+        <span class="brand-text"><strong>SigmaMath</strong><span>Free A Level practice</span></span>
+      </a>
+      <button class="side-close" id="sidebarClose" type="button" aria-label="Close topics menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <nav class="side-nav" id="sideNav" aria-label="Choose a topic"></nav>
+    <div class="side-foot"></div>
+    <div class="side-resize" id="sideResize" role="separator" aria-orientation="vertical" aria-label="Resize topics panel" tabindex="0"></div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main class="main" id="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open topics menu" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="topbar-title">
+          <div class="crumb" id="crumb">Quickfire practice</div>
+          <h1 id="pageTitle">Home</h1>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="stats" id="stats" aria-live="polite"></div>
+        <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="Switch between light and dark theme" title="Switch theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.5 8.5 0 1 0 10.8 10.8z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="view" id="view" tabindex="-1">
+      <div id="homeHost" hidden></div>
+      <div id="practice">
+        <section class="topic-strip" id="topicHead" aria-label="About this practice set"></section>
+        <div id="controls" class="controls"></div>
+        <div id="questionHost"></div>
+      </div>
+      <div id="revisit" hidden></div>
+      <div id="testHost" hidden></div>
+      <div id="pickHost" hidden></div>
+      <div id="progressHost" hidden></div>
+      <div id="problemHost" hidden></div>
+    </div>
+
+    <footer class="foot">
+      <span class="foot-brand"><strong>SigmaMath</strong> · 100% free, no paywalls, no ads.</span>
+      <span class="foot-sep">/</span>
+      <a href="https://github.com/friendcodes/sigmamath/" target="_blank" rel="noopener">Open source on GitHub</a>
+      <span class="foot-sep">/</span>
+      <span>Made by Mayukhjit</span>
+    </footer>
+  </main>
+</div>
+
+<!-- NumWorks calculator modal, opened by the Calculator button on calculator-allowed questions -->
+<div class="calc-modal" id="calcModal" hidden>
+  <div class="calc-backdrop" data-act="closecalc"></div>
+  <div class="calc-dialog" role="dialog" aria-modal="true" aria-labelledby="calcTitle">
+    <div class="calc-head">
+      <div class="calc-title" id="calcTitle"><span class="calc-title-dot" aria-hidden="true"></span><strong>NumWorks</strong><span class="calc-sub">graphing calculator</span></div>
+      <button type="button" class="icon-btn calc-close" id="calcClose" data-act="closecalc" aria-label="Close calculator" title="Close calculator">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="calc-frame-wrap" id="calcFrameWrap"></div>
+    <div class="calc-foot">
+      <span>The calculator is allowed for this question.</span>
+      <a href="https://www.numworks.com/simulator/" target="_blank" rel="noopener">Open in a new tab</a>
+    </div>
+  </div>
+</div>
+
+<noscript><p style="padding:24px;font-family:sans-serif">SigmaMath needs JavaScript to generate questions.</p></noscript>
+
+<script src="assets/katex.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/graph.js"></script>
+<script src="assets/topics-algebra.js"></script>
+<script src="assets/topics-calculus.js"></script>
+<script src="assets/topics-stats.js"></script>
+<script src="assets/topics-mechanics.js"></script>
+<script src="assets/legacy.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/problem.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

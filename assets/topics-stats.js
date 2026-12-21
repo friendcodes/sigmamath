@@ -1,0 +1,1229 @@
+/* Statistics: data, probability, distributions and hypothesis testing */
+(function (root) {
+'use strict';
+const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;
+const { rng, fmt, fixed, sig, rat, ratTex, ratVal, ratAdd, ratMul, ratNeg, int, pick, wpick, nCr, normCdf, binomPmf, binomCdf, txt } = U;
+
+function dataList(arr) { return arr.join(', \\; '); }
+function supTail(n, p, k) { if (k <= 0) return 1; if (k > n) return 0; return 1 - binomCdf(n, p, k - 1); }
+function stepNum(x) { return String(Number(Number(x).toFixed(5))); }
+function plainDec(x, dp) { let s = fixed(x, dp); if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, ''); return s; }
+function regEqTex(aS, bS) {
+  const neg = bS.charAt(0) === '-', mag = neg ? bS.slice(1) : bS, body = mag === '1' ? 'x' : mag + 'x';
+  if (aS === '0') return 'y = ' + (neg ? '-' : '') + body;
+  return 'y = ' + aS + (neg ? ' - ' : ' + ') + body;
+}
+function tableTex(headers, rows) {
+  return '\\begin{array}{' + headers.map(() => 'c').join('|') + '} ' + headers.join(' & ') + ' \\\\ \\hline ' +
+    rows.map(r => r.map(c => String(c).replace(/\|/g, '\\vert ')).join(' & ')).join(' \\\\ ') + ' \\end{array}';
+}
+function freqStats(vals, freqs) {
+  const n = freqs.reduce((a, b) => a + b, 0);
+  const S = vals.reduce((a, v, i) => a + v * freqs[i], 0);
+  const S2 = vals.reduce((a, v, i) => a + v * v * freqs[i], 0);
+  const mean = S / n, sd = Math.sqrt(S2 / n - mean * mean);
+  return { n, S, S2, mean, sd };
+}
+function histBars(classes) { return classes.map(c => ({ lo: c[0], hi: c[1], freq: c[2], fd: c[2] / (c[1] - c[0]) })); }
+
+// =====================================================================
+// 1. Data summary
+// =====================================================================
+topic({
+  id: 'data-summary', area: 'stats', group: 'Data & sampling', order: 10,
+  name: 'Mean, median & spread', blurb: 'Use summary statistics, coding and combined groups to find averages and spread.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed);
+    if (level === 1) {
+      if (r() < 0.5) {
+        // Unordered data in context: median and IQR (interpolation by position).
+        let arr; do { arr = []; for (let i = 0; i < 10; i++) arr.push(int(r, 6, 48)); } while (new Set(arr).size < 7);
+        const sorted = arr.slice().sort((a, b) => a - b);
+        const q1 = (sorted[2] + sorted[3]) / 2, med = (sorted[4] + sorted[5]) / 2, q3 = (sorted[7] + sorted[8]) / 2, iqr = q3 - q1;
+        const vals = arr.map((v, i) => i % 2 ? v : v + int(r, 0, 3) * 0).join(', ');
+        return mk({
+          prompt: 'Ten runners recorded these times, in seconds, for a hill race: ' + vals + '. The data are not in order. Find the median and the interquartile range.',
+          tex: '', answerTex: '\\text{median} = ' + fmt(med, 2) + '\\text{ s}, \\qquad \\text{IQR} = ' + fmt(iqr, 2) + '\\text{ s}', difficulty: 1, calc: false,
+          steps: [
+            step('Put the data in order', 'x_1, x_2, \\ldots, x_{10} = ' + dataList(sorted)),
+            step('Median is the mean of the 5th and 6th values', 'Q_2 = \\frac{' + sorted[4] + ' + ' + sorted[5] + '}{2} = ' + fmt(med, 2)),
+            step('Lower quartile is the mean of the 3rd and 4th values', 'Q_1 = \\frac{' + sorted[2] + ' + ' + sorted[3] + '}{2} = ' + fmt(q1, 2)),
+            step('Upper quartile is the mean of the 8th and 9th values', 'Q_3 = \\frac{' + sorted[7] + ' + ' + sorted[8] + '}{2} = ' + fmt(q3, 2)),
+            step('Subtract to find the IQR', '\\text{IQR} = Q_3 - Q_1 = ' + fmt(q3, 2) + ' - ' + fmt(q1, 2) + ' = ' + fmt(iqr, 2)),
+          ],
+          solutionGraph: { type: 'box', min: sorted[0], q1, med, q3, max: sorted[9], outliers: [], xlabel: 'Time (seconds)', aria: 'Box plot of race times' },
+        });
+      }
+      // Find missing value from mean, then standard deviation.
+      const base = []; for (let i = 0; i < 7; i++) base.push(int(r, 5, 30));
+      const B = base.reduce((a, b) => a + b, 0), n = 8;
+      let x = n * Math.ceil((B + 4) / n) - B; if (x > 42) x = n * Math.floor(42 / n) - B; if (x < 4) x += n;
+      const all = base.concat([x]), S = B + x, mean = S / n, S2 = all.reduce((a, b) => a + b * b, 0), sd = Math.sqrt(S2 / n - mean * mean);
+      return mk({
+        prompt: 'A set of ' + n + ' measurements has mean ' + fmt(mean, 2) + '. Seven of the measurements are ' + dataList(base) + ', and the eighth is $x$. Find $x$, then find the standard deviation of all ' + n + ' measurements to 3 significant figures.',
+        tex: '', answerTex: 'x = ' + x + ', \\qquad \\sigma = ' + sig(sd, 3), difficulty: 1, calc: true,
+        steps: [
+          step('Use the mean to find the total', '\\sum x = ' + n + ' \\times ' + fmt(mean, 2) + ' = ' + S),
+          step('Add the seven known values', '\\text{sum of known values} = ' + B),
+          step('Subtract to find x', 'x = ' + S + ' - ' + B + ' = ' + x),
+          step('Find the sum of squares of all eight values', '\\sum x^{2} = ' + S2),
+          step('Use the standard deviation formula', '\\sigma = \\sqrt{\\frac{' + S2 + '}{' + n + '} - ' + fmt(mean, 4) + '^{2}} = ' + sig(sd, 3) + ' \\; (3 \\text{ s.f.})'),
+        ],
+      });
+    }
+    if (level === 2) {
+      if (r() < 0.5) {
+        // Coded summary statistics: x = c + d*y.
+        const c = pick(r, [10, 20, 30, 50]), d = pick(r, [2, 4, 5, 10]), n = pick(r, [8, 10, 12]);
+        let ys = []; for (let i = 0; i < n; i++) ys.push(int(r, 2, 18)); ys.sort((a, b) => a - b);
+        const S = ys.reduce((a, b) => a + b, 0), S2 = ys.reduce((a, b) => a + b * b, 0), my = S / n, sy = Math.sqrt(S2 / n - my * my);
+        const mx = c + d * my, sx = d * sy;
+        return mk({
+          prompt: 'The masses, in grams, of ' + n + ' apples are coded using $y = \\frac{x - ' + c + '}{' + d + '}$. For the coded values, $\\sum y = ' + S + '$ and $\\sum y^{2} = ' + S2 + '$. Find the mean and the standard deviation of the original masses $x$. Give your answers to 3 significant figures.',
+          tex: '', answerTex: '\\bar{x} = ' + sig(mx, 3) + '\\text{ g}, \\qquad \\sigma_x = ' + sig(sx, 3) + '\\text{ g}', difficulty: 2, calc: true,
+          steps: [
+            step('Find the mean of the coded values', '\\bar{y} = \\frac{' + S + '}{' + n + '} = ' + stepNum(my)),
+            step('Find the variance of the coded values', '\\sigma_y^{2} = \\frac{' + S2 + '}{' + n + '} - \\bar{y}^{2} = ' + stepNum(sy * sy) + ', \\qquad \\sigma_y = ' + sig(sy, 4)),
+            step('Undo the coding: x = ' + c + ' + ' + d + 'y', '\\bar{x} = ' + c + ' + ' + d + '\\bar{y} = ' + sig(mx, 3)),
+            step('Standard deviation is affected by the scale factor only', '\\sigma_x = ' + d + '\\sigma_y = ' + sig(sx, 3)),
+          ],
+        });
+      }
+      // Frequency table: mean and SD.
+      const xs = [1, 2, 3, 4, 5], fs = xs.map(() => int(r, 2, 14));
+      const st = freqStats(xs, fs), meanS = sig(st.mean, 3), sdS = sig(st.sd, 3);
+      return mk({
+        prompt: 'A survey recorded the number of coffees bought by ' + st.n + ' students in one week, giving the frequency table shown. Find the mean and the standard deviation of the number of coffees. Give your answers to 3 significant figures.',
+        tex: tableTex(['x', '0', '1', '2', '3', '4', '5'], [['\\text{Frequency}', 0].concat(fs)]),
+        answerTex: '\\bar{x} = ' + meanS + ', \\qquad \\sigma = ' + sdS, difficulty: 2, calc: true,
+        steps: [
+          step('Find the total frequency', 'n = ' + st.n),
+          step('Find Σxf and Σxf²', '\\sum xf = ' + st.S + ', \\qquad \\sum x^{2}f = ' + st.S2),
+          step('Use the mean formula', '\\bar{x} = \\frac{\\sum xf}{n} = ' + meanS + ' \\; (3 \\text{ s.f.})'),
+          step('Use the standard deviation formula', '\\sigma = \\sqrt{\\frac{\\sum x^{2}f}{n} - \\bar{x}^{2}} = ' + sdS + ' \\; (3 \\text{ s.f.})'),
+        ],
+        solutionGraph: { type: 'hist', bars: [0].concat(fs).map((f, i) => ({ lo: i - 0.5, hi: i + 0.5, fd: f })), xlabel: 'Number of coffees', ylabel: 'Frequency', aria: 'Bar chart of coffee purchases' },
+      });
+    }
+    // Level 3: two branches.
+    if (r() < 0.5) {
+      // Combine two groups using raw sums of squares.
+      const n1 = pick(r, [12, 15, 18, 20]), n2 = pick(r, [10, 14, 16, 22]);
+      const m1 = pick(r, [12, 15, 18, 20, 24]), m2 = pick(r, [18, 22, 26, 30, 34]);
+      const s1 = pick(r, [2, 3, 4, 5]), s2 = pick(r, [3, 4, 5, 6]);
+      const S1 = n1 * m1, S2 = n2 * m2, Q1 = n1 * (s1 * s1 + m1 * m1), Q2 = n2 * (s2 * s2 + m2 * m2);
+      const N = n1 + n2, M = (S1 + S2) / N, V = (Q1 + Q2) / N - M * M, SD = Math.sqrt(V);
+      return mk({
+        prompt: 'Group A has ' + n1 + ' students with mean score ' + m1 + ' and standard deviation ' + s1 + '. Group B has ' + n2 + ' students with mean score ' + m2 + ' and standard deviation ' + s2 + '. The two groups are combined. Find the mean and standard deviation of the combined group. Give the standard deviation to 3 significant figures.',
+        tex: '', answerTex: '\\bar{x} = ' + stepNum(M) + ', \\qquad \\sigma = ' + sig(SD, 3), difficulty: 3, calc: true,
+        steps: [
+          step('Find the total of each group', '\\sum x_A = ' + n1 + ' \\times ' + m1 + ' = ' + S1 + ', \\qquad \\sum x_B = ' + n2 + ' \\times ' + m2 + ' = ' + S2),
+          step('Combined mean', '\\bar{x} = \\frac{' + S1 + ' + ' + S2 + '}{' + N + '} = ' + stepNum(M)),
+          step('Recover the sum of squares for each group from σ² = Σx²/n − x̄²', '\\sum x_A^{2} = ' + Q1 + ', \\qquad \\sum x_B^{2} = ' + Q2),
+          step('Use the combined sum of squares', '\\sigma^{2} = \\frac{' + (Q1 + Q2) + '}{' + N + '} - ' + stepNum(M) + '^{2} = ' + stepNum(V)),
+          step('Take the square root', '\\sigma = ' + sig(SD, 3) + ' \\; (3 \\text{ s.f.})'),
+        ],
+      });
+    }
+    // Remove one value: find new mean and SD from summary.
+    const n = pick(r, [9, 10, 11, 12]), mean = pick(r, [12, 14, 15, 16, 18]), sd0 = pick(r, [2, 3, 4]);
+    let raw = []; for (let i = 0; i < n; i++) raw.push(int(r, 5, 25));
+    const S = raw.reduce((a, b) => a + b, 0), Q = raw.reduce((a, b) => a + b * b, 0);
+    const m0 = S / n, v0 = Math.max(0.1, Q / n - m0 * m0), s0 = Math.sqrt(v0);
+    const rem = raw[0], N = n - 1, Snew = S - rem, Qnew = Q - rem * rem, mNew = Snew / N, vNew = Qnew / N - mNew * mNew, sNew = Math.sqrt(Math.max(0, vNew));
+    return mk({
+      prompt: 'A set of ' + n + ' observations has mean ' + stepNum(m0) + ' and standard deviation ' + stepNum(s0) + '. One observation, equal to ' + rem + ', is removed from the set. Find the mean and standard deviation of the remaining ' + N + ' observations. Give your answers to 3 significant figures.',
+      tex: '', answerTex: '\\bar{x}_{\\text{new}} = ' + sig(mNew, 3) + ', \\qquad \\sigma_{\\text{new}} = ' + sig(sNew, 3), difficulty: 3, calc: true,
+      steps: [
+        step('Find the original total and sum of squares', '\\sum x = ' + n + ' \\times ' + stepNum(m0) + ' = ' + stepNum(n * m0) + ', \\qquad \\sum x^{2} = ' + n + '\\left(' + stepNum(s0) + '^{2} + ' + stepNum(m0) + '^{2}\\right) \\approx ' + stepNum(n * (s0 * s0 + m0 * m0))),
+        step('Remove the observation by subtracting ' + rem + ' and ' + rem + '²', '\\text{new total} \\approx ' + stepNum(Snew) + ', \\qquad \\text{new sum of squares} \\approx ' + stepNum(Qnew)),
+        step('New mean', '\\bar{x}_{\\text{new}} = \\frac{' + stepNum(Snew) + '}{' + N + '} = ' + sig(mNew, 3)),
+        step('New standard deviation', '\\sigma_{\\text{new}} = \\sqrt{\\frac{' + stepNum(Qnew) + '}{' + N + '} - \\bar{x}_{\\text{new}}^{2}} = ' + sig(sNew, 3)),
+      ],
+    });
+  },
+});
+
+// =====================================================================
+// 2. Histograms
+// =====================================================================
+topic({
+  id: 'histograms', area: 'stats', group: 'Data & sampling', order: 20,
+  name: 'Histograms', blurb: 'Interpret frequency density, recover frequencies and estimate values from grouped data.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed);
+    if (level === 1) {
+      const edges = [0, 10, 20, 30, 50, 70];
+      const freqs = [pick(r, [10, 15, 20, 25]), pick(r, [12, 18, 24, 30]), pick(r, [18, 24, 30, 36]), pick(r, [24, 32, 40, 48]), pick(r, [18, 24, 30, 36])];
+      const hidden = 1, total = freqs.reduce((a, b) => a + b, 0), known = total - freqs[hidden];
+      const bars = histBars(edges.slice(0, -1).map((lo, i) => [lo, edges[i + 1], freqs[i]]));
+      const tb = bars[3], est = tb.fd * 10;
+      const rowLabels = ['\\text{Time } t \\text{ (min)}', ...edges.slice(0, -1).map((lo, i) => lo + ' \\le t < ' + edges[i + 1])];
+      const rows = [['\\text{Frequency}', ...freqs.map((f, i) => i === hidden ? '?' : f)], ['\\text{Frequency density}', ...bars.map((b, i) => i === hidden ? '?' : fmt(b.fd, 3))]];
+      return mk({
+        prompt: 'The partially completed table shows the times taken by ' + total + ' runners to finish a course. One frequency and its frequency density are missing. Find the missing frequency and frequency density, then use the frequency density of the $30 \\le t < 50$ class to estimate how many runners took longer than 40 minutes.',
+        tex: tableTex(rowLabels, rows),
+        answerTex: '\\text{frequency} = ' + freqs[hidden] + ', \\quad \\text{FD} = ' + fmt(bars[hidden].fd, 3) + ', \\quad \\text{estimate} = ' + fmt(est, 2), difficulty: 1, calc: false,
+        steps: [
+          step('The frequencies add to ' + total, 'f_{10 \\le t < 20} = ' + total + ' - ' + known + ' = ' + freqs[hidden]),
+          step('Divide the missing frequency by the class width 10', '\\text{FD} = \\frac{' + freqs[hidden] + '}{10} = ' + fmt(bars[hidden].fd, 3)),
+          step('For the 30 ≤ t < 50 class, divide its frequency by width 20', '\\text{FD} = \\frac{' + tb.freq + '}{20} = ' + fmt(tb.fd, 3)),
+          step('The part from 40 to 50 minutes has width 10, so multiply FD by 10', '\\text{estimate} = ' + fmt(tb.fd, 3) + ' \\times 10 = ' + fmt(est, 2) + ' \\text{ runners}'),
+        ],
+        solutionGraph: { type: 'hist', bars: bars, xlabel: 'Time (minutes)', ylabel: 'Frequency density', aria: 'Histogram of runner times' },
+      });
+    }
+    if (level === 2) {
+      // Given a histogram (graph), recover frequencies, total and modal class.
+      const edges = [0, 5, 10, 20, 30, 40, 60];
+      const fds = [2, 4, 5, 4, 3, 2];
+      const bars = edges.slice(0, -1).map((lo, i) => ({ lo, hi: edges[i + 1], fd: fds[i], freq: fds[i] * (edges[i + 1] - lo) }));
+      const total = bars.reduce((a, b) => a + b.freq, 0);
+      const modal = bars.reduce((a, b) => b.freq > a.freq ? b : a);
+      const rangeIdx = pick(r, [[1, 3], [2, 4], [3, 5]]);
+      const targetLo = edges[rangeIdx[0]], targetHi = edges[rangeIdx[1]];
+      const estCount = bars.slice(rangeIdx[0], rangeIdx[1]).reduce((a, b) => a + b.freq, 0);
+      const midMean = bars.reduce((a, b) => a + ((b.lo + b.hi) / 2) * b.freq, 0) / total;
+      const graph = {
+        type: 'hist', bars: bars.map(b => ({ lo: b.lo, hi: b.hi, fd: b.fd })), xlabel: 'Mass (kg)', ylabel: 'Frequency density', aria: 'Histogram of masses',
+      };
+      return mk({
+        prompt: 'The histogram shows the masses of parcels at a sorting office. The vertical axis gives frequency density. (a) Find the total number of parcels. (b) Estimate how many parcels have mass from ' + targetLo + ' kg to ' + targetHi + ' kg. (c) Estimate the mean mass.',
+        tex: '', questionGraph: graph,
+        answerTex: '\\text{total} = ' + total + ', \\qquad ' + targetLo + ' \\le m < ' + targetHi + ': ' + estCount + ', \\qquad \\bar{m} \\approx ' + sig(midMean, 3) + '\\text{ kg}', difficulty: 2, calc: true,
+        steps: [
+          step('Frequency = frequency density × class width for each bar', bars.map(b => fmt(b.fd, 2) + '\\times ' + (b.hi - b.lo) + ' = ' + b.freq).join(', \\; ')),
+          step('Add the frequencies to get the total', '\\text{total} = ' + bars.map(b => b.freq).join(' + ') + ' = ' + total),
+          step('Add the frequencies over the intervals from ' + targetLo + ' to ' + targetHi, '\\text{estimate} = ' + bars.slice(rangeIdx[0], rangeIdx[1]).map(b => b.freq).join(' + ') + ' = ' + estCount),
+          step('Use each class midpoint as the estimate for all values in the class', '\\bar{m} \\approx \\frac{' + bars.map(b => ((b.lo + b.hi) / 2) + '\\times ' + b.freq).join(' + ') + '}{' + total + '} = ' + sig(midMean, 3) + '\\text{ kg}'),
+        ],
+      });
+    }
+    // Level 3: two branches.
+    if (r() < 0.5) {
+      // Missing frequencies + estimate mean + interpolation for median.
+      const edges = [0, 10, 20, 30, 40, 60, 80];
+      const fs = [pick(r, [8, 12, 16]), pick(r, [14, 18, 22]), pick(r, [20, 24, 28]), pick(r, [16, 20, 24]), pick(r, [12, 16, 20]), pick(r, [6, 8, 10])];
+      const bars = histBars(edges.slice(0, -1).map((lo, i) => [lo, edges[i + 1], fs[i]]));
+      const total = fs.reduce((a, b) => a + b, 0), half = total / 2;
+      let cum = 0, medClass = 0;
+      for (let i = 0; i < fs.length; i++) { if (cum + fs[i] >= half) { medClass = i; break; } cum += fs[i]; }
+      const mc = bars[medClass], medEst = mc.lo + ((half - cum) / mc.freq) * (mc.hi - mc.lo);
+      const midMean = bars.reduce((a, b) => a + ((b.lo + b.hi) / 2) * b.freq, 0) / total;
+      return mk({
+        prompt: 'The table gives the waiting times, in minutes, of ' + total + ' patients at a clinic. (a) Estimate the mean waiting time. (b) Use linear interpolation to estimate the median waiting time.',
+        tex: tableTex(['\\text{Waiting time } t', ...bars.map(b => b.lo + ' \\le t < ' + b.hi)], [['\\text{Frequency}', ...fs]]),
+        answerTex: '\\bar{t} \\approx ' + sig(midMean, 3) + '\\text{ min}, \\qquad \\text{median} \\approx ' + sig(medEst, 3) + '\\text{ min}', difficulty: 3, calc: true,
+        steps: [
+          step('Use class midpoints to estimate the mean', '\\sum ft \\approx ' + bars.map((b, i) => ((b.lo + b.hi) / 2) + '\\times ' + fs[i]).join(' + ') + ' = ' + stepNum(bars.reduce((a, b) => a + ((b.lo + b.hi) / 2) * b.freq, 0))),
+          step('Divide by the total frequency', '\\bar{t} \\approx ' + sig(midMean, 3)),
+          step('The median is the ' + stepNum(half) + 'th value. Find the class containing it', '\\text{cumulative frequencies: } ' + bars.map((b, i) => fs.slice(0, i + 1).reduce((a, c) => a + c, 0)).join(', ')),
+          step('Interpolate inside ' + mc.lo + ' ≤ t < ' + mc.hi, '\\text{median} \\approx ' + mc.lo + ' + \\frac{' + stepNum(half) + ' - ' + cum + '}{' + mc.freq + '} \\times ' + (mc.hi - mc.lo) + ' = ' + sig(medEst, 3)),
+        ],
+        solutionGraph: { type: 'hist', bars: bars.map(b => ({ lo: b.lo, hi: b.hi, fd: b.fd })), xlabel: 'Waiting time (minutes)', ylabel: 'Frequency density', aria: 'Histogram of waiting times' },
+      });
+    }
+    // Compare mean estimate: change class widths / find missing frequency given mean.
+    const edges = [0, 5, 10, 20, 30, 50];
+    const fs = [pick(r, [10, 12, 14]), pick(r, [16, 18, 20]), pick(r, [24, 28, 32]), pick(r, [20, 24, 28]), 0];
+    const known = fs.slice(0, 4).reduce((a, b) => a + b, 0);
+    const meanTarget = pick(r, [14, 15, 16, 17, 18]);
+    // Choose missing f so estimated mean = meanTarget exactly with midpoints 2.5,7.5,15,25,40: solve f5.
+    let f5 = 0, midSum = 0;
+    for (let i = 0; i < 4; i++) midSum += ((edges[i] + edges[i + 1]) / 2) * fs[i];
+    f5 = Math.round((meanTarget * known - midSum) / (40 - meanTarget));
+    if (f5 < 4 || f5 > 40) f5 = 8;
+    fs[4] = f5;
+    const bars = histBars(edges.slice(0, -1).map((lo, i) => [lo, edges[i + 1], fs[i]]));
+    const total = known + f5, exactMean = bars.reduce((a, b) => a + ((b.lo + b.hi) / 2) * b.freq, 0) / total;
+    const medClass = bars[2];
+    return mk({
+      prompt: 'The table shows the distances, in km, travelled to work by ' + total + ' employees. The frequency for the $30 \\le d < 50$ class is missing. The estimated mean, using class midpoints, is ' + sig(exactMean, 3) + ' km. Find the missing frequency, then estimate the median distance.',
+      tex: tableTex(['\\text{Distance } d', ...bars.map(b => b.lo + ' \\le d < ' + b.hi)], [['\\text{Frequency}', ...fs.map((f, i) => i === 4 ? '?' : f)]]),
+      answerTex: 'f_{30 \\le d < 50} = ' + f5 + ', \\qquad \\text{median} \\approx ' + sig(medianFromBars(bars), 3) + '\\text{ km}', difficulty: 3, calc: true,
+      steps: [
+        step('Let f be the missing frequency. Form the estimated mean equation', '\\frac{' + bars.slice(0, 4).map((b, i) => ((b.lo + b.hi) / 2) + '\\times ' + fs[i]).join(' + ') + ' + 40f}{' + known + ' + f} = ' + sig(exactMean, 3)),
+        step('Solve for f', 'f = ' + f5),
+        step('Total frequency is ' + total + ', so the median is the ' + stepNum(total / 2) + 'th value', '\\text{cumulative frequencies: } ' + bars.map((b, i) => fs.slice(0, i + 1).reduce((a, c) => a + c, 0)).join(', ')),
+        step('Interpolate in the ' + medClass.lo + ' ≤ d < ' + medClass.hi + ' class', '\\text{median} \\approx ' + sig(medianFromBars(bars), 3) + '\\text{ km}'),
+      ],
+      solutionGraph: { type: 'hist', bars: bars.map(b => ({ lo: b.lo, hi: b.hi, fd: b.fd })), xlabel: 'Distance (km)', ylabel: 'Frequency density', aria: 'Histogram of distances' },
+    });
+  },
+});
+function medianFromBars(bars) {
+  const total = bars.reduce((a, b) => a + b.freq, 0), half = total / 2;
+  let cum = 0;
+  for (const b of bars) {
+    if (cum + b.freq >= half) return b.lo + ((half - cum) / b.freq) * (b.hi - b.lo);
+    cum += b.freq;
+  }
+  const last = bars[bars.length - 1]; return last.hi;
+}
+
+// =====================================================================
+// 3. Box plots and outliers
+// =====================================================================
+topic({
+  id: 'boxplots-outliers', area: 'stats', group: 'Data & sampling', order: 30,
+  name: 'Box plots & outliers', blurb: 'Use quartiles, fences and outliers, and compare distributions.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed);
+    if (level === 1) {
+      const q1 = int(r, 20, 40), iqr = int(r, 8, 18), q3 = q1 + iqr, med = q1 + int(r, Math.ceil(iqr * 0.3), Math.floor(iqr * 0.7));
+      const lf = q1 - 1.5 * iqr, uf = q3 + 1.5 * iqr;
+      const min = Math.max(Math.floor(lf) + int(r, 2, 5), q1 - int(r, 4, Math.max(5, Math.floor(iqr * 0.7))));
+      const lowOut = Math.floor(lf) - int(r, 2, 7);
+      const max = Math.ceil(uf) + int(r, 3, 9);
+      return mk({
+        prompt: 'The box plot shows the weekly spend, in pounds, of a sample of customers. An outlier is defined as a value below $Q_1 - 1.5\\,\\text{IQR}$ or above $Q_3 + 1.5\\,\\text{IQR}$. (a) Find the lower fence and the upper fence. (b) The smallest observation is $' + lowOut + '$ and the largest is $' + max + '$. Determine which of these two observations are outliers.',
+        tex: '', questionGraph: { type: 'box', min, q1, med, q3, max, outliers: [], xlabel: 'Weekly spend (£)', aria: 'Box plot of weekly spend' },
+        answerTex: '\\text{lower fence} = ' + fmt(lf, 1) + ', \\; \\text{upper fence} = ' + fmt(uf, 1) + '; \\quad ' + (lowOut < lf ? lowOut + ' \\text{ and } ' : '') + (max > uf ? max + ' \\text{ are outliers}' : 'no outliers'), difficulty: 1, calc: false,
+        steps: [
+          step('Find the interquartile range from the box', '\\text{IQR} = Q_3 - Q_1 = ' + q3 + ' - ' + q1 + ' = ' + iqr),
+          step('Find 1.5 × IQR', '1.5 \\times ' + iqr + ' = ' + fmt(1.5 * iqr, 1)),
+          step('Evaluate both fences', '\\text{lower} = ' + q1 + ' - ' + fmt(1.5 * iqr, 1) + ' = ' + fmt(lf, 1) + ', \\qquad \\text{upper} = ' + q3 + ' + ' + fmt(1.5 * iqr, 1) + ' = ' + fmt(uf, 1)),
+          step('Compare the extreme values with the fences', lowOut + (lowOut < lf ? ' < ' : ' > ') + fmt(lf, 1) + ', \\qquad ' + max + (max > uf ? ' > ' : ' < ') + fmt(uf, 1)),
+          step('State the conclusion', (lowOut < lf ? lowOut + ' \\text{ is an outlier (below the lower fence). } ' : '') + (max > uf ? max + ' \\text{ is an outlier (above the upper fence).}' : 'Neither value is an outlier.')),
+        ],
+      });
+    }
+    if (level === 2) {
+      if (r() < 0.5) {
+        // Outliers using mean ± 3 SD.
+        const mean = pick(r, [40, 45, 50, 60, 70]), sd = pick(r, [4, 5, 6, 8]);
+        const lo = mean - 3 * sd, hi = mean + 3 * sd;
+        const vals = [mean - int(r, 4, 7) * sd, mean - int(r, 1, 2) * sd, mean + int(r, 1, 2) * sd, mean + int(r, 3, 4) * sd];
+        vals.sort((a, b) => a - b);
+        const out = vals.filter(v => v < lo || v > hi);
+        return mk({
+          prompt: 'A machine fills bags with an average mass of ' + mean + ' g and a standard deviation of ' + sd + ' g. A bag is classed as an outlier if its mass is more than 3 standard deviations from the mean. Four bags have masses ' + vals.join(' g, ') + ' g. Find the outlier limits and identify any outlying bags.',
+          tex: '', answerTex: '\\text{limits: } ' + fmt(lo, 1) + '\\text{ g and } ' + fmt(hi, 1) + '\\text{ g}; \\quad ' + (out.length ? '\\text{outliers: } ' + out.join(', ') + '\\text{ g}' : '\\text{no outliers}'), difficulty: 2, calc: false,
+          steps: [
+            step('Find 3 standard deviations', '3 \\times ' + sd + ' = ' + (3 * sd) + '\\text{ g}'),
+            step('Lower and upper limits are mean ± 3 SD', fmt(lo, 1) + '\\text{ g} \\le m \\le ' + fmt(hi, 1) + '\\text{ g}'),
+            step('Compare each mass with the limits', vals.map(v => v + (v < lo || v > hi ? ' \\text{ outlier}' : ' \\text{ not outlier}')).join(', \\; ')),
+            step('State the outlying masses', out.length ? out.join(', ') + '\\text{ g}' : '\\text{None of the bags is an outlier.}'),
+          ],
+        });
+      }
+      // Compare two box plots / distributions using summary stats.
+      const names = ['Class A', 'Class B'];
+      const sets = names.map(() => { const q1 = int(r, 20, 40), iqr = int(r, 8, 16), med = q1 + int(r, Math.ceil(iqr * 0.25), Math.floor(iqr * 0.75)); return { q1, q3: q1 + iqr, med, iqr }; });
+      const minA = sets[0].q1 - int(r, 4, 12), maxA = sets[0].q3 + int(r, 5, 14);
+      const minB = sets[1].q1 - int(r, 2, 8), maxB = sets[1].q3 + int(r, 8, 18);
+      const rangeA = maxA - minA, rangeB = maxB - minB;
+      const upperA = sets[0].q3 + 1.5 * sets[0].iqr, upperB = sets[1].q3 + 1.5 * sets[1].iqr;
+      const outA = maxA > upperA, outB = maxB > upperB;
+      return mk({
+        prompt: 'Two classes sit the same test. Class A has minimum ' + minA + ', $Q_1 = ' + sets[0].q1 + '$, median ' + sets[0].med + ', $Q_3 = ' + sets[0].q3 + '$ and maximum ' + maxA + '. Class B has minimum ' + minB + ', $Q_1 = ' + sets[1].q1 + '$, median ' + sets[1].med + ', $Q_3 = ' + sets[1].q3 + '$ and maximum ' + maxB + '. (a) Find the range and IQR of each class. (b) Using the 1.5 × IQR rule, state which maximum, if any, is an outlier. (c) Compare the two classes in context.',
+        tex: '', answerTex: 'A: range ' + rangeA + ', IQR ' + sets[0].iqr + '; B: range ' + rangeB + ', IQR ' + sets[1].iqr + '; \\quad ' + (outA ? 'A max outlier; ' : '') + (outB ? 'B max outlier' : '') + (outA || outB ? '' : 'no outliers') + '; \\quad B has the higher median but more spread', difficulty: 2, calc: false,
+        steps: [
+          step('Range = maximum − minimum', 'A: ' + maxA + ' - ' + minA + ' = ' + rangeA + ', \\qquad B: ' + maxB + ' - ' + minB + ' = ' + rangeB),
+          step('IQR = Q₃ − Q₁', 'A: ' + sets[0].iqr + ', \\qquad B: ' + sets[1].iqr),
+          step('Find the upper fences', 'A: ' + sets[0].q3 + ' + 1.5(' + sets[0].iqr + ') = ' + fmt(upperA, 1) + ', \\qquad B: ' + sets[1].q3 + ' + 1.5(' + sets[1].iqr + ') = ' + fmt(upperB, 1)),
+          step('Compare the maxima with the upper fences', 'A: ' + maxA + (outA ? ' > ' : ' < ') + fmt(upperA, 1) + ', \\qquad B: ' + maxB + (outB ? ' > ' : ' < ') + fmt(upperB, 1)),
+          step('Compare median and spread in context', 'Class B has the higher median (' + sets[1].med + ' vs ' + sets[0].med + ') but the larger IQR (' + sets[1].iqr + ' vs ' + sets[0].iqr + '), so its middle 50% is more spread out.'),
+        ],
+      });
+    }
+    // Level 3: two branches.
+    if (r() < 0.5) {
+      // Raw data: quartiles, outlier detection, then mean after removing outlier.
+      let arr; do { arr = []; for (let i = 0; i < 11; i++) arr.push(int(r, 30, 80)); } while (new Set(arr).size < 8);
+      arr.sort((a, b) => a - b);
+      const q1 = (arr[2] + arr[3]) / 2, med = arr[5], q3 = (arr[7] + arr[8]) / 2, iqr = q3 - q1;
+      const lf = q1 - 1.5 * iqr, uf = q3 + 1.5 * iqr;
+      const out = arr.filter(v => v < lf || v > uf);
+      const kept = arr.filter(v => !(v < lf || v > uf));
+      const meanK = kept.reduce((a, b) => a + b, 0) / kept.length;
+      return mk({
+        prompt: 'The daily takings, in pounds, of a shop over 11 days are: ' + dataList(arr) + '. (a) Find the quartiles and the interquartile range. (b) Use the rule $Q_1 - 1.5\\,\\text{IQR}$ and $Q_3 + 1.5\\,\\text{IQR}$ to identify any outliers. (c) Remove any outliers and find the mean of the remaining data.',
+        tex: '', answerTex: 'Q_1 = ' + fmt(q1, 2) + ', \\; Q_2 = ' + med + ', \\; Q_3 = ' + fmt(q3, 2) + ', \\; \\text{IQR} = ' + fmt(iqr, 2) + '; \\quad ' + (out.length ? '\\text{outlier(s): } ' + out.join(', ') : '\\text{no outliers}') + '; \\quad \\text{mean} = ' + sig(meanK, 3), difficulty: 3, calc: true,
+        steps: [
+          step('The data are ordered. With n = 11, the median is the 6th value', 'Q_2 = ' + med),
+          step('Q₁ is the median of the lower five values; Q₃ is the median of the upper five', 'Q_1 = \\frac{' + arr[2] + ' + ' + arr[3] + '}{2} = ' + fmt(q1, 2) + ', \\qquad Q_3 = \\frac{' + arr[7] + ' + ' + arr[8] + '}{2} = ' + fmt(q3, 2)),
+          step('IQR = Q₃ − Q₁', '\\text{IQR} = ' + fmt(q3, 2) + ' - ' + fmt(q1, 2) + ' = ' + fmt(iqr, 2)),
+          step('Find both fences', '\\text{lower} = ' + fmt(lf, 2) + ', \\qquad \\text{upper} = ' + fmt(uf, 2)),
+          step('Check each extreme value against the fences', out.length ? '\\text{Outlier(s): } ' + out.join(', ') : '\\text{No value lies outside the fences.}'),
+          step('Find the mean of the remaining values', kept.length ? '\\bar{x} = \\frac{' + kept.join(' + ') + '}{' + kept.length + '} = ' + sig(meanK, 3) : 'All values removed.'),
+        ],
+        solutionGraph: { type: 'box', min: arr[0], q1, med, q3, max: arr[10], outliers: out, xlabel: 'Daily takings (£)', aria: 'Box plot of daily takings' },
+      });
+    }
+    // Reverse question: change a summary value so a fence condition holds.
+    const q1 = int(r, 24, 44), iqr = int(r, 8, 16), q3 = q1 + iqr, med = q1 + Math.floor(iqr / 2);
+    const uf = q3 + 1.5 * iqr, lf = q1 - 1.12 * iqr;
+    const greatestInt = Math.floor(q3 + 1.5 * iqr);
+    const minPossible = Math.ceil(q1 - 1.5 * iqr);
+    const n = pick(r, [20, 21, 24]);
+    return mk({
+      prompt: 'A data set of ' + n + ' integer values has $Q_1 = ' + q1 + '$, median ' + med + ' and $Q_3 = ' + q3 + '$. (a) Find the upper fence and lower fence using the 1.5 × IQR rule. (b) A student says the maximum value cannot be an outlier because it is the largest value in the set. Explain why this is wrong and find the greatest integer maximum that is not an outlier. (c) Find the smallest possible range of the data set if it has no outliers.',
+      tex: '', answerTex: '\\text{fences: } ' + fmt(q1 - 1.5 * iqr, 1) + ', \\; ' + fmt(uf, 1) + '; \\quad \\max_{\\text{non-outlier}} = ' + greatestInt + '; \\quad \\text{smallest range} = ' + (q3 - Math.ceil(q1 - 1.5 * iqr)) + '', difficulty: 3, calc: false,
+      steps: [
+        step('Find the IQR', '\\text{IQR} = Q_3 - Q_1 = ' + q3 + ' - ' + q1 + ' = ' + iqr),
+        step('Evaluate both fences', '\\text{lower} = ' + q1 + ' - 1.5(' + iqr + ') = ' + fmt(q1 - 1.5 * iqr, 1) + ', \\qquad \\text{upper} = ' + q3 + ' + 1.5(' + iqr + ') = ' + fmt(uf, 1)),
+        step('A maximum above the upper fence is an outlier; being the largest value does not stop this', '\\text{An outlier is any value outside the fences, including an extreme maximum.}'),
+        step('Largest integer not above the upper fence', '\\max = ' + greatestInt),
+        step('For no outliers, the minimum must be at least the lower fence; with integer data', '\\min \\ge \\lceil ' + fmt(q1 - 1.5 * iqr, 1) + ' \\rceil = ' + minPossible + ' \\;\\\\Rightarrow\\\\; \\text{smallest range} = ' + q3 + ' - ' + minPossible + ' = ' + (q3 - minPossible)),
+      ],
+      solutionGraph: { type: 'box', min: minPossible, q1, med, q3, max: greatestInt, outliers: [], xlabel: 'Value', aria: 'Box plot with non-outlier extreme values' },
+    });
+  },
+});
+
+// =====================================================================
+// 4. Regression and correlation
+// =====================================================================
+topic({
+  id: 'regression-correlation', area: 'stats', group: 'Data & sampling', order: 40,
+  name: 'Regression & correlation', blurb: 'Use raw data, summary statistics and logarithmic models to find regression lines and PMCC.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed);
+    function lineFromData(xs, ys) {
+      const n = xs.length, Sx = xs.reduce((a, b) => a + b, 0), Sy = ys.reduce((a, b) => a + b, 0);
+      const Sxx2 = xs.reduce((a, b) => a + b * b, 0), Syy2 = ys.reduce((a, b) => a + b * b, 0);
+      const Sxy = xs.reduce((a, b, i) => a + b * ys[i], 0);
+      const Sxx = Sxx2 - Sx * Sx / n, Syy = Syy2 - Sy * Sy / n, SxyS = Sxy - Sx * Sy / n;
+      const xbar = Sx / n, ybar = Sy / n, b = SxyS / Sxx, a = ybar - b * xbar;
+      return { n, Sx, Sy, Sxx2, Syy2, Sxy, Sxx, Syy, SxyS, xbar, ybar, b, a, r: SxyS / Math.sqrt(Sxx * Syy) };
+    }
+    if (level === 1) {
+      const xs = [1, 2, 3, 4, 5], b0 = pick(r, [1.5, 2, 2.5, -1.5, -2]);
+      const ys = xs.map(x => Math.round(pick(r, [18, 20, 22, 24, 26]) + b0 * x + int(r, -2, 2)));
+      const st = lineFromData(xs, ys), eq = regEqTex(sig(st.a, 3), sig(st.b, 3));
+      return mk({
+        prompt: 'A fitness coach records the number of training sessions, $x$, and the resting heart rate, $y$ beats per minute, for five students: ' + xs.map((x, i) => '(' + x + ', ' + ys[i] + ')').join(', ') + '. Find the equation of the least-squares regression line of $y$ on $x$, giving the coefficients to 3 significant figures, and interpret the gradient in context.',
+        tex: '', questionGraph: { type: 'plot', xmin: 0, xmax: 6.2, ymin: Math.min.apply(null, ys) - 4, ymax: Math.max.apply(null, ys) + 4, aria: 'Scatter diagram of training sessions and resting heart rate', xlabel: 'Training sessions (x)', ylabel: 'Resting heart rate (y)', points: xs.map((x, i) => ({ x, y: ys[i], cls: 2 })) },
+        answerTex: eq + '; \\quad \\text{each extra session changes heart rate by about } ' + sig(st.b, 3) + '\\text{ bpm}', difficulty: 1, calc: true,
+        steps: [
+          step('Find the sums', 'n = 5, \\; \\sum x = ' + st.Sx + ', \\; \\sum y = ' + st.Sy + ', \\; \\sum x^{2} = ' + st.Sxx2 + ', \\; \\sum xy = ' + st.Sxy),
+          step('Find Sxx and Sxy', 'S_{xx} = ' + st.Sxx2 + ' - \\frac{' + st.Sx + '^{2}}{5} = ' + stepNum(st.Sxx) + ', \\qquad S_{xy} = ' + st.Sxy + ' - \\frac{' + st.Sx + ' \\times ' + st.Sy + '}{5} = ' + stepNum(st.SxyS)),
+          step('Gradient b = Sxy / Sxx', 'b = ' + stepNum(st.b) + ' \\approx ' + sig(st.b, 3)),
+          step('Intercept a = ȳ − b x̄', '\\bar{x} = ' + stepNum(st.xbar) + ', \\; \\bar{y} = ' + stepNum(st.ybar) + ', \\; a = ' + stepNum(st.a) + ' \\approx ' + sig(st.a, 3)),
+          step('Write the line and interpret the gradient', eq + '; \\quad \\text{heart rate changes by about } ' + sig(st.b, 3) + '\\text{ bpm per session}'),
+        ],
+      });
+    }
+    if (level === 2) {
+      if (r() < 0.5) {
+        // Summary stats: find r and regression line, then predict and critique extrapolation.
+        const n = pick(r, [8, 10, 12]), xbar = pick(r, [4, 5, 6]), ybar = pick(r, [20, 25, 30]);
+        const Sxx = pick(r, [30, 40, 50, 60]), Syy = pick(r, [24, 36, 45, 50]);
+        const targetR = pick(r, [0.72, 0.78, 0.84, 0.9, -0.76, -0.86]);
+        const Sxy = Number((targetR * Math.sqrt(Sxx * Syy)).toFixed(2));
+        const b = Sxy / Sxx, a = ybar - b * xbar, rval = Sxy / Math.sqrt(Sxx * Syy);
+        const x0 = xbar + pick(r, [2, 3]), xext = xbar + pick(r, [12, 15]);
+        const eq = regEqTex(sig(a, 3), sig(b, 3));
+        return mk({
+          prompt: 'For ' + n + ' pairs of observations, $\\sum x = ' + stepNum(n * xbar) + '$, $\\sum y = ' + stepNum(n * ybar) + '$, $S_{xx} = ' + Sxx + '$, $S_{yy} = ' + Syy + '$ and $S_{xy} = ' + Sxy + '$. (a) Find Pearson\'s product moment correlation coefficient $r$. (b) Find the regression line of $y$ on $x$. (c) Estimate $y$ when $x = ' + x0 + '$, and explain why using the same line to predict $y$ at $x = ' + xext + '$ is unreliable.',
+          tex: '', answerTex: 'r = ' + sig(rval, 3) + ', \\qquad ' + eq + ', \\qquad y(' + x0 + ') \\approx ' + sig(a + b * x0, 3) + '; \\; \\text{extrapolation may be unreliable}', difficulty: 2, calc: true,
+          steps: [
+            step('Use r = Sxy / √(Sxx Syy)', 'r = \\frac{' + Sxy + '}{\\sqrt{' + Sxx + ' \\times ' + Syy + '}} = ' + sig(rval, 3)),
+            step('Find the gradient', 'b = \\frac{S_{xy}}{S_{xx}} = \\frac{' + Sxy + '}{' + Sxx + '} = ' + sig(b, 3)),
+            step('Find the means and intercept', '\\bar{x} = ' + stepNum(xbar) + ', \\; \\bar{y} = ' + stepNum(ybar) + ', \\; a = ' + stepNum(ybar) + ' - (' + stepNum(b) + ')(' + stepNum(xbar) + ') = ' + sig(a, 3)),
+            step('Write the line and substitute x = ' + x0, eq + ', \\qquad y \\approx ' + sig(a + b * x0, 3)),
+            step('Comment on x = ' + xext, 'This value lies outside the range of the explanatory variable, so predicting there is extrapolation and may be unreliable.'),
+          ],
+        });
+      }
+      // Log-linear model: log10 y = a + b x, find y = k b^x and predict.
+      const a10 = pick(r, [1.2, 1.4, 1.6, 1.8]), b10 = pick(r, [0.08, 0.1, 0.12, 0.15]);
+      const k = Math.pow(10, a10), b = Math.pow(10, b10), x0 = pick(r, [3, 4, 5]);
+      const yPred = k * Math.pow(b, x0);
+      return mk({
+        prompt: 'A scientist models the number of bacteria $y$ after $x$ hours using a relationship of the form $y = kb^{x}$. The data are plotted as $\\log_{10} y$ against $x$ and give a straight line with equation $\\log_{10} y = ' + a10 + ' + ' + b10 + 'x$. Find $k$ and $b$ to 3 significant figures, and predict $y$ when $x = ' + x0 + '$, giving your answer to 3 significant figures.',
+        tex: '', answerTex: 'k = ' + sig(k, 3) + ', \\qquad b = ' + sig(b, 3) + ', \\qquad y \\approx ' + sig(yPred, 3), difficulty: 2, calc: true,
+        steps: [
+          step('Exponentiate both sides', 'y = 10^{' + a10 + ' + ' + b10 + 'x} = 10^{' + a10 + '}\\left(10^{' + b10 + '}\\right)^{x}'),
+          step('Compare with y = kbˣ', 'k = 10^{' + a10 + '} = ' + sig(k, 3) + ', \\qquad b = 10^{' + b10 + '} = ' + sig(b, 3)),
+          step('Substitute x = ' + x0, 'y = ' + sig(k, 4) + ' \\times ' + sig(b, 4) + '^{' + x0 + '} \\approx ' + sig(yPred, 3)),
+        ],
+      });
+    }
+    // Level 3: two branches.
+    if (r() < 0.5) {
+      // Raw bivariate data: r, regression line and prediction with reliability comment.
+      const n = 6, xs = [1, 2, 3, 4, 5, 6], b0 = pick(r, [2.2, 2.5, -2.1, -2.4]);
+      const ys = xs.map(x => Math.round(pick(r, [30, 32, 34]) + b0 * x + int(r, -3, 3)));
+      const st = lineFromData(xs, ys), eq = regEqTex(sig(st.a, 3), sig(st.b, 3));
+      const x0 = pick(r, [3.5, 4.5, 5.5]), pred = st.a + st.b * x0;
+      return mk({
+        prompt: 'A study records advertising spend, $x$ thousand pounds, and weekly sales, $y$ thousand pounds, for six weeks: ' + xs.map((x, i) => '(' + x + ', ' + ys[i] + ')').join(', ') + '. (a) Calculate Pearson\'s product moment correlation coefficient $r$. (b) Find the least-squares regression line of $y$ on $x$, giving coefficients to 3 significant figures. (c) Predict weekly sales for an advertising spend of £' + x0 + ' thousand and comment on whether the prediction is interpolation or extrapolation.',
+        tex: '', questionGraph: { type: 'plot', xmin: 0.4, xmax: 6.6, ymin: Math.min.apply(null, ys) - 5, ymax: Math.max.apply(null, ys) + 5, aria: 'Scatter diagram of advertising spend and sales', xlabel: 'Advertising spend (x)', ylabel: 'Weekly sales (y)', points: xs.map((x, i) => ({ x, y: ys[i], cls: 2 })) },
+        answerTex: 'r = ' + sig(st.r, 3) + ', \\qquad ' + eq + ', \\qquad y \\approx ' + sig(pred, 3) + '; \\quad \\text{interpolation}', difficulty: 3, calc: true,
+        steps: [
+          step('Compute the sums and Sxx, Syy, Sxy', 'S_{xx} = ' + stepNum(st.Sxx) + ', \\; S_{yy} = ' + stepNum(st.Syy) + ', \\; S_{xy} = ' + stepNum(st.SxyS)),
+          step('Calculate r', 'r = \\frac{S_{xy}}{\\sqrt{S_{xx}S_{yy}}} = ' + sig(st.r, 3)),
+          step('Find b and a', 'b = \\frac{S_{xy}}{S_{xx}} = ' + sig(st.b, 3) + ', \\qquad a = \\bar{y} - b\\bar{x} = ' + sig(st.a, 3)),
+          step('Write the regression line and predict at x = ' + x0, eq + ', \\qquad y \\approx ' + sig(pred, 3)),
+          step('Comment', x0 + ' lies inside the observed range of x (1 to 6), so this is interpolation.'),
+        ],
+      });
+    }
+    // Coded variables: x' = x - c, y' = (y - d)/k. Given stats for coded data, find line for y on x.
+    const c = pick(r, [10, 20]), d = pick(r, [5, 10]), k = pick(r, [2, 5]);
+    const n = pick(r, [10, 12]), xb = pick(r, [3, 4, 5]), yb = pick(r, [4, 5, 6]), Sxx = pick(r, [20, 25, 30, 40]), Syy = pick(r, [18, 24, 30]);
+    const rr = pick(r, [0.8, 0.85, 0.9, -0.8, -0.85]);
+    const Sxy = Number((rr * Math.sqrt(Sxx * Syy)).toFixed(2));
+    const xbar = c + xb, ybar = d + k * yb, b = k * Sxy / Sxx, a = ybar - b * xbar, rval = Sxy / Math.sqrt(Sxx * Syy);
+    const x0 = xbar + pick(r, [1, 2]);
+    return mk({
+      prompt: 'Variables are coded as $u = x - ' + c + '$ and $v = \\frac{y - ' + d + '}{' + k + '}$. For ' + n + ' pairs, the coded summary statistics are $\\bar{u} = ' + xb + '$, $\\bar{v} = ' + yb + '$, $S_{uu} = ' + Sxx + '$, $S_{vv} = ' + Syy + '$ and $S_{uv} = ' + Sxy + '$. (a) Find $r$ for the original variables. (b) Find the regression line of $y$ on $x$. (c) Estimate $y$ when $x = ' + x0 + '$.' ,
+      tex: '', answerTex: 'r = ' + sig(rval, 3) + ', \\qquad ' + regEqTex(sig(a, 3), sig(b, 3)) + ', \\qquad y \\approx ' + sig(a + b * x0, 3), difficulty: 3, calc: true,
+      steps: [
+        step('Coding does not change the correlation coefficient', 'r = \\frac{S_{uv}}{\\sqrt{S_{uu}S_{vv}}} = ' + sig(rval, 3)),
+        step('Find the gradient: v = Sxy/Sxx gives dy/dx = k × Sxy/Sxx', 'b = ' + k + ' \\times \\frac{' + Sxy + '}{' + Sxx + '} = ' + sig(b, 3)),
+        step('Undo the coding for the means', '\\bar{x} = ' + c + ' + ' + xb + ' = ' + xbar + ', \\qquad \\bar{y} = ' + d + ' + ' + k + '(' + yb + ') = ' + ybar),
+        step('Intercept and line', 'a = ' + ybar + ' - ' + sig(b, 3) + ' \\times ' + xbar + ' = ' + sig(a, 3) + ', \\qquad ' + regEqTex(sig(a, 3), sig(b, 3))),
+        step('Predict at x = ' + x0, 'y \\approx ' + sig(a + b * x0, 3)),
+      ],
+    });
+  },
+});
+
+// =====================================================================
+// 5. Probability rules
+// =====================================================================
+topic({
+  id: 'probability-rules', area: 'stats', group: 'Probability', order: 10,
+  name: 'Probability rules', blurb: 'Use addition, independence, set notation and two-way tables in multi-step problems.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed);
+    if (level === 1) {
+      if (r() < 0.5) {
+        const N = pick(r, [60, 80, 100]), both = pick(r, [8, 10, 12, 15]), a = both + pick(r, [16, 20, 24]), b = both + pick(r, [14, 18, 22]);
+        const uni = a + b - both, neither = N - uni;
+        return mk({
+          prompt: 'In a group of ' + N + ' students, ' + a + ' play football, ' + b + ' play tennis and ' + both + ' play both. A student is chosen at random. Find the probability that the student plays football or tennis (or both), and the probability that the student plays neither sport. Are the events “plays football” and “plays tennis” independent? Give a reason.',
+          tex: '', answerTex: 'P(F \\cup T) = ' + ratTex(rat(uni, N)) + ', \\quad P(\\text{neither}) = ' + ratTex(rat(neither, N)) + '; \\quad \\text{not independent}', difficulty: 1, calc: false,
+          steps: [
+            step('Use n(F ∪ T) = n(F) + n(T) − n(F ∩ T)', '= ' + a + ' + ' + b + ' - ' + both + ' = ' + uni),
+            step('Divide by the total', 'P(F \\cup T) = \\frac{' + uni + '}{' + N + '} = ' + ratTex(rat(uni, N))),
+            step('Find the complement', 'P(\\text{neither}) = 1 - ' + ratTex(rat(uni, N)) + ' = ' + ratTex(rat(neither, N))),
+            step('Check independence using P(F)P(T)', 'P(F)P(T) = \\frac{' + a + '}{' + N + '} \\times \\frac{' + b + '}{' + N + '} \\ne \\frac{' + both + '}{' + N + '} = P(F \\cap T), \\text{ so not independent}'),
+          ],
+        });
+      }
+      const fp = pick(r, [[1, 2], [1, 3], [2, 5], [3, 5], [3, 4]]);
+      const P = rat(fp[0], fp[1]);
+      const f = pick(r, [[1, 3], [1, 4], [2, 5], [3, 5], [1, 2]]), Q = rat(f[0], f[1]);
+      const both = ratMul(P, Q), uni = ratAdd(ratAdd(P, Q), ratNeg(both));
+      const aOnly = ratAdd(P, ratNeg(both));
+      return mk({
+        prompt: 'The events $A$ and $B$ are independent, with $P(A) = ' + ratTex(P) + '$ and $P(B) = ' + ratTex(Q) + '$. (a) Find $P(A \\cap B)$ and $P(A \\cup B)$. (b) Find the probability that exactly one of $A$ and $B$ occurs.',
+        tex: '', answerTex: 'P(A \\cap B) = ' + ratTex(both) + ', \\; P(A \\cup B) = ' + ratTex(uni) + ', \\; P(\\text{exactly one}) = ' + ratTex(ratAdd(aOnly, ratAdd(Q, ratNeg(both)))), difficulty: 1, calc: false,
+        steps: [
+          step('For independent events, P(A ∩ B) = P(A)P(B)', '= ' + ratTex(P) + ' \\times ' + ratTex(Q) + ' = ' + ratTex(both)),
+          step('Use the addition rule', 'P(A \\cup B) = P(A) + P(B) - P(A \\cap B) = ' + ratTex(uni)),
+          step('Exactly one means (A and not B) or (B and not A)', 'P(A \\cap B\') + P(A\' \\cap B) = \\left(' + ratTex(P) + ' - ' + ratTex(both) + '\\right) + \\left(' + ratTex(Q) + ' - ' + ratTex(both) + '\\right) = ' + ratTex(ratAdd(aOnly, ratAdd(Q, ratNeg(both))))),
+        ],
+      });
+    }
+    if (level === 2) {
+      if (r() < 0.5) {
+        // Two-way table with unknown intersection count x.
+        let N, a, b, both;
+        do {
+          N = pick(r, [50, 60, 80, 100]); a = int(r, Math.ceil(N * 0.4), Math.floor(N * 0.7)); b = int(r, Math.ceil(N * 0.35), Math.floor(N * 0.6)); both = int(r, Math.ceil(N * 0.12), Math.floor(N * 0.3));
+        } while (both >= Math.min(a, b) || a + b - both > N || a + b - both < 1);
+        const uni = a + b - both;
+        return mk({
+          prompt: 'In a year group of ' + N + ' students, ' + a + ' study history (H), ' + b + ' study geography (G) and $x$ study both. It is given that $P(H \\cup G) = ' + ratTex(rat(uni, N)) + '$. (a) Find $x$. (b) Find $P(H \\mid G)$. (c) Find the probability that a student studies exactly one of history and geography.',
+          tex: '', answerTex: 'x = ' + both + ', \\qquad P(H \\mid G) = ' + ratTex(rat(both, b)) + ', \\qquad P(\\text{exactly one}) = ' + ratTex(rat(a + b - 2 * both, N)), difficulty: 2, calc: false,
+          steps: [
+            step('Use the addition rule for sets', 'n(H \\cup G) = n(H) + n(G) - x = ' + a + ' + ' + b + ' - x = ' + uni + ' \\;\\Rightarrow\\; x = ' + both),
+            step('Use the conditional probability formula', 'P(H \\mid G) = \\frac{P(H \\cap G)}{P(G)} = \\frac{' + both + '}{' + b + '} = ' + ratTex(rat(both, b))),
+            step('Exactly one means H only or G only', 'n(\\text{exactly one}) = (' + a + ' - ' + both + ') + (' + b + ' - ' + both + ') = ' + (a + b - 2 * both) + ' \\;\\Rightarrow\\; P = ' + ratTex(rat(a + b - 2 * both, N))),
+          ],
+        });
+      }
+      // Complement region from A ∪ B, then independence test.
+      const f1 = pick(r, [[2, 5], [1, 2], [3, 5], [3, 4]]), f2 = pick(r, [[1, 3], [2, 5], [1, 4], [3, 5]]);
+      const P = rat(f1[0], f1[1]), Q = rat(f2[0], f2[1]);
+      const k = pick(r, [0.2, 0.25, 0.3, 0.4]);
+      const both = ratMul(ratMul(P, Q), rat(pick(r, [2, 3, 4]), 1));
+      const uni = ratAdd(ratAdd(P, Q), ratNeg(both)), neither = ratAdd(rat(1), ratNeg(uni));
+      return mk({
+        prompt: 'Events $A$ and $B$ satisfy $P(A) = ' + ratTex(P) + '$, $P(B) = ' + ratTex(Q) + '$ and $P(A\' \\cap B\') = ' + ratTex(neither) + '$. (a) Find $P(A \\cup B)$ and $P(A \\cap B)$. (b) Determine whether $A$ and $B$ are independent, showing your reasoning.',
+        tex: '', answerTex: 'P(A \\cup B) = ' + ratTex(uni) + ', \\; P(A \\cap B) = ' + ratTex(both) + '; \\quad ' + (ratVal(both) === ratVal(ratMul(P, Q)) ? '\\text{independent}' : '\\text{not independent}'), difficulty: 2, calc: false,
+        steps: [
+          step('Use P(A′ ∩ B′) = 1 − P(A ∪ B)', 'P(A \\cup B) = 1 - ' + ratTex(neither) + ' = ' + ratTex(uni)),
+          step('Use the addition rule to find the intersection', 'P(A \\cap B) = P(A) + P(B) - P(A \\cup B) = ' + ratTex(both)),
+          step('Compare with P(A)P(B)', 'P(A)P(B) = ' + ratTex(P) + ' \\times ' + ratTex(Q) + ' = ' + ratTex(ratMul(P, Q))),
+          step('Conclude', ratTex(both) + (ratVal(both) === ratVal(ratMul(P, Q)) ? ' = ' : ' \\ne ') + ratTex(ratMul(P, Q)) + (ratVal(both) === ratVal(ratMul(P, Q)) ? ' \\;\\Rightarrow\\; \\text{independent}' : ' \\;\\Rightarrow\\; \\text{not independent}')),
+        ],
+      });
+    }
+    // Level 3: two branches.
+    if (r() < 0.5) {
+      // Quadratic independence problem: P(A)=2P(B), independent, given P(A∪B).
+      const opt = pick(r, [{ x: [1, 4], u: [5, 8], tex: '\\frac{1}{4}', utex: '\\frac{5}{8}' }, { x: [1, 3], u: [7, 9], tex: '\\frac{1}{3}', utex: '\\frac{7}{9}' }, { x: [2, 5], u: [22, 25], tex: '\\frac{2}{5}', utex: '\\frac{22}{25}' }]);
+      const X = rat(opt.x[0], opt.x[1]), U = rat(opt.u[0], opt.u[1]), A = ratMul(rat(2), X), both = ratMul(A, X), other = ratAdd(rat(1), ratNeg(ratAdd(ratAdd(A, X), ratNeg(both))));
+      return mk({
+        prompt: 'Events $A$ and $B$ are independent. $P(A) = 2P(B)$ and $P(A \\cup B) = ' + opt.utex + '$. (a) Find $P(B)$ and $P(A)$. (b) Find the probability that neither $A$ nor $B$ occurs. (c) Show that $P(A \\mid B) = P(A)$.',
+        tex: '', answerTex: 'P(B) = ' + opt.tex + ', \\; P(A) = ' + ratTex(A) + ', \\; P(A\' \\cap B\') = ' + ratTex(other) + '; \\; P(A \\mid B) = ' + ratTex(A) + ' = P(A)', difficulty: 3, calc: false,
+        steps: [
+          step('Let P(B) = x, so P(A) = 2x', 'Because A and B are independent, P(A \\cap B) = 2x^{2}'),
+          step('Use the addition rule', '2x + x - 2x^{2} = ' + opt.utex + ' \\;\\Rightarrow\\; 2x^{2} - 3x + ' + opt.utex + ' = 0'),
+          step('Solve the quadratic', 'x = ' + opt.tex + ' \\text{ or } x > 1 \\text{ (reject)}, \\quad \\text{so } P(B) = ' + opt.tex + ', \\; P(A) = ' + ratTex(A)),
+          step('Find the complement', 'P(A\' \\cap B\') = 1 - ' + opt.utex + ' = ' + ratTex(other)),
+          step('Use conditional probability', 'P(A \\mid B) = \\frac{P(A \\cap B)}{P(B)} = \\frac{2x^{2}}{x} = 2x = P(A)'),
+        ],
+      });
+    }
+    // Three-set / diagram-style reasoning with a survey in context.
+    const N = 120, only = pick(r, [18, 22, 26]), bothAB = pick(r, [6, 8, 10]), bothBC = pick(r, [4, 6, 8]), t0 = pick(r, [3, 4, 5]), none = 36;
+    const nN = only + bothAB + t0, nB = only + bothAB + bothBC + t0, nP = only + bothBC + t0;
+    const one = 3 * only, pBP = rat(bothBC + t0, nP);
+    return mk({
+      prompt: 'A survey of ' + N + ' people asked whether they read novels (N), biographies (B) or poetry (P). ' + nN + ' read novels, ' + nB + ' read biographies and ' + nP + ' read poetry. ' + bothAB + ' read novels and biographies only, ' + bothBC + ' read biographies and poetry only, nobody read novels and poetry only, and ' + none + ' read none of the three. (a) Draw a Venn diagram and find how many read all three genres. (b) Find the probability that a randomly chosen person reads exactly one genre. (c) A person is chosen from those who read poetry. Find the probability that they also read biographies.',
+      tex: '', answerTex: '\\text{all three} = ' + t0 + ', \\quad P(\\text{exactly one}) = ' + ratTex(rat(one, N)) + ', \\quad P(B \\mid P) = ' + ratTex(pBP), difficulty: 3, calc: false,
+      steps: [
+        step('Let t be the number who read all three. The number who read at least one is ' + N + ' minus ' + none, N + ' \\cup B \\cup P \\text{ has } ' + (N - none) + ' \\text{ people}'),
+        step('Use inclusion-exclusion', nN + ' + ' + nB + ' + ' + nP + ' - [(' + bothAB + ' + t) + (' + bothBC + ' + t) + t] + t = ' + (N - none)),
+        step('Simplify and solve for t', (nN + nB + nP - bothAB - bothBC) + ' - 2t = ' + (N - none) + ' \\;\\Rightarrow\\; t = ' + t0),
+        step('Exactly one genre means the three only regions', '\\text{only N} = ' + nN + ' - ' + bothAB + ' - ' + t0 + ' = ' + only + ', \\; \\text{similarly only B} = ' + only + ', \\; \\text{only P} = ' + only + ', \\quad P(\\text{exactly one}) = \\frac{' + one + '}{' + N + '} = ' + ratTex(rat(one, N))),
+        step('Restrict to poetry readers and use conditional probability', 'P(B \\mid P) = \\frac{n(B \\cap P)}{n(P)} = \\frac{' + (bothBC + t0) + '}{' + nP + '} = ' + ratTex(pBP)),
+      ],
+    });
+  },
+});
+
+// =====================================================================
+// 6. Conditional probability (tree diagrams)
+// =====================================================================
+topic({
+  id: 'conditional-probability', area: 'stats', group: 'Probability', order: 20,
+  name: 'Tree diagrams', blurb: 'Use tree diagrams, without replacement and Bayes-style reasoning.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed);
+    if (level === 1) {
+      if (r() < 0.5) {
+        const red = int(r, 4, 9), blue = int(r, 4, 9), n = red + blue;
+        const pRB = rat(2 * red * blue, n * (n - 1));
+        const pSame = rat(red * (red - 1) + blue * (blue - 1), n * (n - 1));
+        return mk({
+          prompt: 'A bag contains ' + red + ' red and ' + blue + ' blue counters. Two counters are taken at random without replacement. (a) Find the probability that the counters are different colours. (b) Find the probability that they are the same colour. (c) Given that the first counter is red, find the probability that the second is also red.',
+          tex: '', answerTex: '(a) ' + ratTex(pRB) + ', \\quad (b) ' + ratTex(pSame) + ', \\quad (c) ' + ratTex(rat(red - 1, n - 1)), difficulty: 1, calc: false,
+          steps: [
+            step('Different colours can be RB or BR', 'P(RB) + P(BR) = \\frac{' + red + '}{' + n + '}\\times\\frac{' + blue + '}{' + (n - 1) + '} + \\frac{' + blue + '}{' + n + '}\\times\\frac{' + red + '}{' + (n - 1) + '} = ' + ratTex(pRB)),
+            step('Same colour means RR or BB', 'P(RR) + P(BB) = \\frac{' + red + '( ' + (red - 1) + ')}{' + n + '(' + (n - 1) + ')} + \\frac{' + blue + '(' + (blue - 1) + ')}{' + n + '(' + (n - 1) + ')} = ' + ratTex(pSame)),
+            step('Given the first is red, one red and one counter have gone', 'P(\\text{second red} \\mid \\text{first red}) = \\frac{' + (red - 1) + '}{' + (n - 1) + '} = ' + ratTex(rat(red - 1, n - 1))),
+          ],
+        });
+      }
+      const total = pick(r, [40, 50, 60, 80]), both = pick(r, [6, 8, 10, 12]), maths = both + pick(r, [10, 12, 14, 16]), phys = both + pick(r, [8, 10, 12, 14]);
+      return mk({
+        prompt: 'In a class of ' + total + ' students, ' + maths + ' passed maths, ' + phys + ' passed physics and ' + both + ' passed both. A student is chosen at random from the class. (a) Find the probability that the student passed physics given that they passed maths. (b) Find the probability that the student passed maths given that they passed physics.',
+        tex: '', answerTex: '(a) ' + ratTex(rat(both, maths)) + ', \\qquad (b) ' + ratTex(rat(both, phys)), difficulty: 1, calc: false,
+        steps: [
+          step('Restrict to the students who passed maths', 'P(P \\mid M) = \\frac{n(P \\cap M)}{n(M)} = \\frac{' + both + '}{' + maths + '} = ' + ratTex(rat(both, maths))),
+          step('Restrict to the students who passed physics', 'P(M \\mid P) = \\frac{n(M \\cap P)}{n(P)} = \\frac{' + both + '}{' + phys + '} = ' + ratTex(rat(both, phys))),
+        ],
+      });
+    }
+    if (level === 2) {
+      if (r() < 0.5) {
+        // Bayes with counters, given second is red.
+        const red = int(r, 5, 9), blue = int(r, 4, 8), n = red + blue;
+        const pRR = rat(red * (red - 1), n * (n - 1)), pBR = rat(blue * red, n * (n - 1));
+        const pSecondR = ratAdd(pRR, pBR), pFirstRGivenSecond = rat(pRR.n * pSecondR.d, pRR.d * pSecondR.n);
+        return mk({
+          prompt: 'A bag contains ' + red + ' red and ' + blue + ' blue counters. Two counters are taken at random without replacement. (a) Find the probability that the second counter is red. (b) Given that the second counter is red, find the probability that the first counter was red.',
+          tex: '', answerTex: '(a) ' + ratTex(pSecondR) + ', \\qquad (b) ' + ratTex(pFirstRGivenSecond), difficulty: 2, calc: false,
+          steps: [
+            step('The second counter is red via RR or BR', 'P(\\text{2nd red}) = \\frac{' + red + '}{' + n + '}\\times\\frac{' + (red - 1) + '}{' + (n - 1) + '} + \\frac{' + blue + '}{' + n + '}\\times\\frac{' + red + '}{' + (n - 1) + '} = ' + ratTex(pSecondR)),
+            step('Use P(first red | second red) = P(RR) / P(second red)', 'P(RR) = ' + ratTex(pRR) + ', \\quad P(\\text{first red} \\mid \\text{second red}) = \\frac{' + ratTex(pRR) + '}{' + ratTex(pSecondR) + '} = ' + ratTex(pFirstRGivenSecond)),
+          ],
+        });
+      }
+      // Generic two-stage tree with given conditional probabilities.
+      const f = pick(r, [[1, 5], [1, 4], [1, 3], [2, 5]]), a = rat(f[0], f[1]);
+      const b1 = pick(r, [[1, 2], [2, 3], [3, 4], [3, 5]]), b2 = pick(r, [[1, 3], [1, 4], [2, 5], [1, 2]]);
+      const B1 = rat(b1[0], b1[1]), B2 = rat(b2[0], b2[1]);
+      const pB = ratAdd(ratMul(a, B1), ratMul(ratAdd(rat(1), ratNeg(a)), B2));
+      const pAgB = rat(ratMul(a, B1).n * pB.d, ratMul(a, B1).d * pB.n);
+      return mk({
+        prompt: 'For a certain type of component, machine A makes ' + ratTex(a) + ' of the output and machine B makes the rest. Of the components made by A, ' + ratTex(B1) + ' are defective; of those made by B, ' + ratTex(B2) + ' are defective. A component is chosen at random. (a) Find the probability that it is defective. (b) Given that it is defective, find the probability that it was made by machine A.',
+        tex: '', answerTex: '(a) ' + ratTex(pB) + ', \\qquad (b) ' + ratTex(pAgB), difficulty: 2, calc: false,
+        solutionGraph: { type: 'tree', aria: 'Tree diagram for the two-stage component problem', nodes: [{ id: 'root', label: 'Start', x: 60, y: 180, cls: 1 }, { id: 'A', label: 'A', x: 220, y: 100, cls: 2 }, { id: 'B', label: 'B', x: 220, y: 260, cls: 2 }, { id: 'AD', label: 'D', x: 400, y: 60, cls: 3 }, { id: 'AG', label: 'G', x: 400, y: 140, cls: 3 }, { id: 'BD', label: 'D', x: 400, y: 220, cls: 3 }, { id: 'BG', label: 'G', x: 400, y: 300, cls: 3 }], edges: [{ from: 'root', to: 'A', label: ratTex(a) }, { from: 'root', to: 'B', label: ratTex(ratAdd(rat(1), ratNeg(a))) }, { from: 'A', to: 'AD', label: ratTex(B1) }, { from: 'A', to: 'AG', label: ratTex(ratAdd(rat(1), ratNeg(B1))) }, { from: 'B', to: 'BD', label: ratTex(B2) }, { from: 'B', to: 'BG', label: ratTex(ratAdd(rat(1), ratNeg(B2))) }] },
+        steps: [
+          step('Use the law of total probability', 'P(D) = P(A)P(D \\mid A) + P(B)P(D \\mid B) = ' + ratTex(a) + '\\times' + ratTex(B1) + ' + ' + ratTex(ratAdd(rat(1), ratNeg(a))) + '\\times' + ratTex(B2) + ' = ' + ratTex(pB)),
+          step('Use Bayes\' formula', 'P(A \\mid D) = \\frac{P(A \\cap D)}{P(D)} = \\frac{' + ratTex(ratMul(a, B1)) + '}{' + ratTex(pB) + '} = ' + ratTex(pAgB)),
+        ],
+      });
+    }
+    // Level 3: two branches.
+    if (r() < 0.5) {
+      // Three draws without replacement.
+      const red = int(r, 5, 9), blue = int(r, 4, 8), n = red + blue;
+      const p2 = rat(nCr(red, 2) * blue, nCr(n, 3)), p3 = rat(nCr(red, 3), nCr(n, 3));
+      const pThird = rat(red - 2, n - 2);
+      return mk({
+        prompt: 'A bag contains ' + red + ' red and ' + blue + ' blue counters. Three counters are taken at random without replacement. (a) Find the probability that exactly two are red. (b) Find the probability that at least two are red. (c) Given that the first two counters were red, find the probability that the third is red.',
+        tex: '', answerTex: '(a) ' + ratTex(p2) + ', \\quad (b) ' + ratTex(ratAdd(p2, p3)) + ', \\quad (c) ' + ratTex(pThird), difficulty: 3, calc: false,
+        steps: [
+          step('Count ways to choose 2 red from ' + red + ' and 1 blue from ' + blue, 'n(\\text{exactly 2 red}) = \\binom{' + red + '}{2}\\binom{' + blue + '}{1} = ' + (nCr(red, 2) * blue) + ', \\quad \\text{total} = \\binom{' + n + '}{3} = ' + nCr(n, 3)),
+          step('Probability of exactly two red', 'P = \\frac{' + (nCr(red, 2) * blue) + '}{' + nCr(n, 3) + '} = ' + ratTex(p2)),
+          step('Add the probability of three red', 'P(\\text{at least 2 red}) = ' + ratTex(p2) + ' + \\frac{\\binom{' + red + '}{3}}{\\binom{' + n + '}{3}} = ' + ratTex(ratAdd(p2, p3))),
+          step('Condition on the first two being red', 'Two red counters have gone, leaving ' + (red - 2) + ' red out of ' + (n - 2) + ', so P = ' + ratTex(pThird)),
+        ],
+      });
+    }
+    // Two factories with different defect rates: Bayes plus critique.
+    const pA = pick(r, [0.4, 0.45, 0.55, 0.6]), dA = pick(r, [0.02, 0.03, 0.04]), dB = pick(r, [0.05, 0.06, 0.08]);
+    const pB = 1 - pA, pD = pA * dA + pB * dB, pAgD = pA * dA / pD, pBgD = pB * dB / pD;
+    return mk({
+      prompt: 'Factory A supplies ' + fmt(pA * 100, 0) + '% of a company\'s components and factory B supplies the rest. ' + fmt(dA * 100, 1) + '% of A\'s components are faulty, compared with ' + fmt(dB * 100, 1) + '% of B\'s. A component is chosen at random from the combined supply. (a) Find the probability that it is faulty. (b) Given that it is faulty, find the probability that it came from factory A. (c) The company wants to reduce the proportion of faulty components most efficiently. Which factory should it target, and why?',
+      tex: '', answerTex: 'P(F) = ' + sig(pD, 4) + ', \\quad P(A \\mid F) = ' + sig(pAgD, 3) + '; \\quad \\text{target the factory contributing the larger share of faulty items}', difficulty: 3, calc: true,
+      steps: [
+        step('Use the law of total probability', 'P(F) = (' + fmt(pA, 3) + ')(' + fmt(dA, 3) + ') + (' + fmt(pB, 3) + ')(' + fmt(dB, 3) + ') = ' + sig(pD, 4)),
+        step('Use Bayes\' formula', 'P(A \\mid F) = \\frac{' + fmt(pA * dA, 4) + '}{' + fmt(pD, 4) + '} = ' + sig(pAgD, 3)),
+        step('Find the share from B as a check', 'P(B \\mid F) = \\frac{' + fmt(pB * dB, 4) + '}{' + fmt(pD, 4) + '} = ' + sig(pBgD, 3)),
+        step('Compare the shares of faulty components', (pAgD > pBgD ? 'Factory A produces the larger share (' + sig(pAgD * 100, 3) + '% vs ' + sig(pBgD * 100, 3) + '%), so target A.' : 'Factory B produces the larger share (' + sig(pBgD * 100, 3) + '% vs ' + sig(pAgD * 100, 3) + '%), so target B.')),
+      ],
+    });
+  },
+});
+
+topic({
+  id: 'discrete-random-variables', area: 'stats', group: 'Distributions', order: 10,
+  name: 'Discrete random variables', blurb: 'Find E(X) and Var(X) from a probability distribution.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed); let w;
+    do { w = [int(r, 1, 4), int(r, 1, 4), int(r, 1, 4), 1]; w[3] = 10 - w[0] - w[1] - w[2]; } while (w[3] < 1 || w[3] > 4);
+    const P = w.map(v => rat(v, 10));
+    const mu = ratAdd(ratAdd(P[1], ratMul(P[2], rat(2))), ratMul(P[3], rat(3)));
+    const e2 = ratAdd(ratAdd(P[1], ratMul(P[2], rat(4))), ratMul(P[3], rat(9)));
+    const vr = ratAdd(e2, ratNeg(ratMul(mu, mu)));
+    // Level 1 (warm up): find the missing probability k
+    if (level === 1) {
+      const u = pick(r, [1, 2, 3]);
+      const pTex = P.map((p, i) => i === u ? 'k' : ratTex(p));
+      const others = P.reduce((acc, p, i) => i === u ? acc : ratAdd(acc, p), rat(0));
+      const ans = ratAdd(rat(1), ratNeg(others));
+      const row = 'x & 0 & 1 & 2 & 3 \\\\ \\hline P(X = x) & ' + pTex.join(' & ');
+      return mk({
+        prompt: 'The random variable $X$ has the probability distribution shown, where $k$ is a constant. Find the value of $k$.',
+        tex: '\\begin{array}{c|cccc} ' + row + ' \\\\ \\end{array}',
+        answerTex: 'k = ' + ratTex(ans), difficulty: 1, calc: false,
+        steps: [
+          step('The probabilities must add to 1', pTex.join(' + ') + ' = 1'),
+          step('Sum the known probabilities', others ? ratTex(others) : '0'),
+          step('Subtract from 1', 'k = 1 - ' + (others ? ratTex(others) : '0') + ' = ' + ratTex(ans)),
+        ],
+      });
+    }
+    // Level 3 (challenge): recover k from E(X), then find Var(X)
+    if (level === 3) {
+      const u = pick(r, [1, 2]);
+      const pTex = P.map((p, i) => i === u ? 'k' : ratTex(p));
+      const row = 'x & 0 & 1 & 2 & 3 \\\\ \\hline P(X = x) & ' + pTex.join(' & ');
+      const muS = ratTex(mu);
+      const e2Terms = [1, 2, 3].map(i => ratMul(P[i], rat(i * i)));
+      const e2S = ratAdd(ratAdd(e2Terms[0], e2Terms[1]), e2Terms[2]);
+      const kCoeff = u, constant = [1, 2, 3].reduce((acc, i) => i === u ? acc : ratAdd(acc, ratMul(P[i], rat(u))), rat(0));
+      const knownInE = [1, 2, 3].reduce((acc, i) => i === u ? acc : ratAdd(acc, ratMul(P[i], rat(i))), rat(0));
+      return mk({
+        prompt: 'The random variable $X$ has the probability distribution shown, where $k$ is a constant. Given that $E(X) = ' + muS + '$, find the value of $k$ and the value of $\\operatorname{Var}(X)$.',
+        tex: '\\begin{array}{c|cccc} ' + row + ' \\end{array}',
+        answerTex: 'k = ' + ratTex(P[u]) + ', \\qquad \\operatorname{Var}(X) = ' + ratTex(vr), difficulty: 3, calc: false,
+        steps: [
+          step('Write E(X) in terms of k', 'E(X) = ' + (knownInE ? ratTex(knownInE) : '0') + ' + ' + u + 'k = ' + muS),
+          step('Solve for k', u + 'k = ' + ratTex(ratAdd(mu, ratNeg(knownInE))) + ' \\;\\Rightarrow\\; k = ' + ratTex(P[u])),
+          step('Find E(X²) using the value of k', 'E(X^{2}) = ' + ratTex(e2S)),
+          step('Use Var(X) = E(X²) − [E(X)]²', '\\operatorname{Var}(X) = ' + ratTex(e2S) + ' - \\left(' + muS + '\\right)^{2} = ' + ratTex(vr)),
+        ],
+      });
+    }
+    // Level 2 (standard): find E(X) and Var(X)
+    const row = 'x & 0 & 1 & 2 & 3 \\\\ \\hline P(X = x) & ' + P.map(p => ratTex(p)).join(' & ') + ' \\\\ \\hline xP(X=x) & 0 & ' + ratTex(P[1]) + ' & ' + ratTex(ratMul(P[2], rat(2))) + ' & ' + ratTex(ratMul(P[3], rat(3)));
+    return mk({
+      prompt: 'The random variable $X$ has the probability distribution shown. Find $E(X)$ and $\\operatorname{Var}(X)$.',
+      tex: '\\begin{array}{c|cccc} ' + row + ' \\\\ \\end{array}', answerTex: 'E(X) = ' + ratTex(mu) + ', \\qquad \\operatorname{Var}(X) = ' + ratTex(vr), difficulty: 2, calc: false,
+      steps: [
+        step('Check the probabilities add to 1', P.map(p => ratTex(p)).join(' + ') + ' = 1 \\;\\checkmark'),
+        step('Expected value E(X) = Σ x P(X = x)', 'E(X) = 0 + 1\\left(' + ratTex(P[1]) + '\\right) + 2\\left(' + ratTex(P[2]) + '\\right) + 3\\left(' + ratTex(P[3]) + '\\right) = ' + ratTex(mu)),
+        step('Find E(X²)', 'E(X^{2}) = 1^{2}\\left(' + ratTex(P[1]) + '\\right) + 2^{2}\\left(' + ratTex(P[2]) + '\\right) + 3^{2}\\left(' + ratTex(P[3]) + '\\right) = ' + ratTex(e2)),
+        step('Use Var(X) = E(X²) − [E(X)]²', '\\operatorname{Var}(X) = ' + ratTex(e2) + ' - \\left(' + ratTex(mu) + '\\right)^{2} = ' + ratTex(vr)),
+      ],
+    });
+  },
+});
+topic({
+  id: 'binomial-distribution', area: 'stats', group: 'Distributions', order: 20,
+  name: 'Binomial distribution', blurb: 'Calculate binomial probabilities, means and variances.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed), n = int(r, 5, 10), p = pick(r, [0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8]);
+    // Level 1 (warm up): mean and variance
+    if (level === 1) {
+      const mean = n * p, vr = n * p * (1 - p);
+      return mk({
+        prompt: 'The random variable $X \\sim \\mathrm{B}(' + n + ', ' + p + ')$. Write down the mean and the variance of $X$.',
+        tex: '', answerTex: 'E(X) = ' + fmt(mean, 3) + ', \\qquad \\operatorname{Var}(X) = ' + fmt(vr, 3), difficulty: 1, calc: false,
+        steps: [
+          step('For X ~ B(n, p), the mean is np', 'E(X) = np = ' + n + ' \\times ' + p + ' = ' + fmt(mean, 3)),
+          step('The variance is np(1 − p)', '\\operatorname{Var}(X) = np(1 - p) = ' + n + ' \\times ' + p + ' \\times ' + fmt(1 - p, 2) + ' = ' + fmt(vr, 3)),
+        ],
+      });
+    }
+    // Level 3 (challenge): smallest sample size so P(at least one) > T
+    if (level === 3) {
+      const p0 = pick(r, [0.1, 0.15, 0.2, 0.25, 0.3]), T = pick(r, [0.9, 0.95, 0.99]);
+      let m = 1; while (1 - Math.pow(1 - p0, m) <= T + 1e-12 && m < 500) m++;
+      const rhs = Math.log(1 - T), lhs = Math.log(1 - p0), ratio = rhs / lhs;
+      const rhsS = fixed(rhs, 4), lhsS = fixed(lhs, 4), ratioS = fixed(ratio, 4);
+      return mk({
+        prompt: 'In a large population, a proportion $' + p0 + '$ of people have a certain characteristic. A random sample of $n$ people is taken. The probability that at least one person in the sample has the characteristic is greater than $' + T + '$. Find the smallest possible value of $n$.',
+        tex: '', answerTex: 'n = ' + m, difficulty: 3,
+        steps: [
+          step('Use the complement', 'P(\\text{at least one}) = 1 - P(\\text{none})'),
+          step('The probability that none has the characteristic is (1 − p)ⁿ', 'P(\\text{none}) = (' + fmt(1 - p0, 2) + ')^{n}'),
+          step('Form the inequality', '1 - (' + fmt(1 - p0, 2) + ')^{n} > ' + T + ' \\;\\Rightarrow\\; (' + fmt(1 - p0, 2) + ')^{n} < ' + fmt(1 - T, 2)),
+          step('Take logarithms (ln of a number below 1 is negative, so reverse the inequality)', 'n \\ln(' + fmt(1 - p0, 2) + ') < \\ln(' + fmt(1 - T, 2) + ') \\;\\Rightarrow\\; n > \\frac{' + rhsS + '}{' + lhsS + '} = ' + ratioS),
+          step('n must be a whole number, so round up', 'n = ' + m),
+        ],
+      });
+    }
+    // Level 2 (standard): P(X = k) or a cumulative probability
+    const kind = wpick(r, [['prob', 3], ['cum', 3]]);
+    if (kind === 'cum') {
+      const upper = r() < 0.5;
+      let k = 0, prob = 0;
+      do { k = int(r, 0, n); prob = upper ? binomCdf(n, p, k) : 1 - binomCdf(n, p, k - 1); } while (prob < 0.05 || prob > 0.95);
+      const ansS = sig(prob, 3);
+      const comp = upper ? 'P(X \\le ' + k + ')' : 'P(X \\ge ' + k + ')';
+      const sumExpr = upper ? '\\sum_{r=0}^{' + k + '}' : '\\sum_{r=' + k + '}^{' + n + '}';
+      const terms = [];
+      if (upper) { for (let i = 0; i <= k; i++) terms.push(fmt(binomPmf(n, p, i), 6)); }
+      else { for (let i = k; i <= n; i++) terms.push(fmt(binomPmf(n, p, i), 6)); }
+      const termText = terms.length <= 6 ? terms.join(' + ') : '\\text{(add the required binomial probabilities)}';
+      return mk({
+        prompt: 'The random variable $X \\sim \\mathrm{B}(' + n + ', ' + p + ')$. Find $' + comp + '$. Give your answer to 3 significant figures.',
+        tex: '', answerTex: comp + ' \\approx ' + ansS, difficulty: 2,
+        steps: [
+          step('Use the binomial probability formula for each value of r', 'P(X = r) = \\binom{' + n + '}{r}(' + p + ')^{r}(' + fmt(1 - p, 2) + ')^{' + n + '-r}'),
+          step('Write the required probability as a sum', comp + ' = ' + sumExpr + ' \\binom{' + n + '}{r}(' + p + ')^{r}(' + fmt(1 - p, 2) + ')^{' + n + '-r}'),
+          step('Evaluate the probabilities and add', comp + ' = ' + termText + ' \\approx ' + ansS),
+        ],
+      });
+    }
+    const k = int(r, 1, n - 1), C = nCr(n, k), prob = binomPmf(n, p, k), ansS = sig(prob, 3);
+    return mk({
+      prompt: 'The random variable $X \\sim \\mathrm{B}(' + n + ', ' + p + ')$. Find $P(X = ' + k + ')$. Give your answer to 3 significant figures.',
+      tex: '', answerTex: 'P(X = ' + k + ') \\approx ' + ansS, difficulty: 2,
+      steps: [
+        step('Use the binomial probability formula', 'P(X = k) = \\binom{n}{k}p^{k}(1 - p)^{n - k}'),
+        step('Substitute n = ' + n + ', p = ' + p + ', k = ' + k, 'P(X = ' + k + ') = \\binom{' + n + '}{' + k + '}(' + p + ')^{' + k + '}(' + fmt(1 - p, 2) + ')^{' + (n - k) + '}'),
+        step('Evaluate', '= ' + C + ' \\times ' + plainDec(Math.pow(p, k), 10) + ' \\times ' + plainDec(Math.pow(1 - p, n - k), 10) + ' \\approx ' + ansS),
+      ],
+    });
+  },
+});
+topic({
+  id: 'normal-distribution', area: 'stats', group: 'Distributions', order: 30,
+  name: 'Normal distribution', blurb: 'Standardise values and find normal probabilities.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed), mu = int(r, 4, 20) * 5, sd = pick(r, [2, 4, 5, 6, 8, 10, 12, 15]), sigma2 = sd * sd;
+    const pdf = x => Math.exp(-((x - mu) * (x - mu)) / (2 * sigma2)) / (sd * Math.sqrt(2 * Math.PI));
+    const base = { xmin: mu - 4 * sd, xmax: mu + 4 * sd, ymin: 0, ymax: pdf(mu) * 1.25 };
+    const makeGraph = (a, b) => ({
+      type: 'plot', xmin: base.xmin, xmax: base.xmax, ymin: 0, ymax: base.ymax, aria: 'Normal curve with shaded probability region', xlabel: 'x', ylabel: 'Probability density',
+      curves: [{ fn: pdf, cls: 1, label: 'X ~ N(' + mu + ', ' + sigma2 + ')' }],
+      shaded: [{ fn: pdf, a, b, cls: 's1', label: '' }], vlines: [{ x: a, label: '' }].concat(b !== undefined ? [{ x: b, label: '' }] : []),
+    });
+    // Level 1 (warm up): standardise a single value
+    if (level === 1) {
+      const z = pick(r, [-2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2]), a = mu + z * sd;
+      return mk({
+        prompt: 'The random variable $X \\sim \\mathrm{N}(' + mu + ', ' + sigma2 + ')$. Find the standardised value (z-score) of $x = ' + fmt(a, 2) + '$.',
+        tex: '', answerTex: 'z = ' + z, difficulty: 1, calc: false,
+        steps: [
+          step('Standardise using z = (x − μ) / σ', 'z = \\frac{' + fmt(a, 2) + ' - ' + mu + '}{' + sd + '}'),
+          step('Evaluate', 'z = ' + z),
+        ],
+      });
+    }
+    // Level 3 (challenge): find μ and σ from two given probabilities
+    if (level === 3) {
+      const pairs = [[0.05, 0.9, -1.645, 1.282], [0.1, 0.9, -1.282, 1.282], [0.1, 0.8, -1.282, 0.842], [0.25, 0.75, -0.674, 0.674]];
+      const pr = pick(r, pairs), p1 = pr[0], p2 = pr[1], z1 = pr[2], z2 = pr[3];
+      const aR = Number((mu + z1 * sd).toFixed(1)), bR = Number((mu + z2 * sd).toFixed(1));
+      const sdAns = (bR - aR) / (z2 - z1), muAns = aR - z1 * sdAns;
+      const muS = sig(muAns, 3), sdS = sig(sdAns, 3);
+      return mk({
+        prompt: 'The random variable $X \\sim \\mathrm{N}(\\mu, \\sigma^{2})$. It is given that $P(X < ' + aR + ') = ' + p1 + '$ and $P(X < ' + bR + ') = ' + p2 + '$. You may use $z = ' + z1 + '$ when $\\Phi(z) = ' + p1 + '$, and $z = ' + z2 + '$ when $\\Phi(z) = ' + p2 + '$. Find the values of $\\mu$ and $\\sigma$, giving each to 3 significant figures.',
+        tex: '', answerTex: '\\mu = ' + muS + ', \\qquad \\sigma = ' + sdS, difficulty: 3,
+        steps: [
+          step('Standardise the first probability', '\\frac{' + aR + ' - \\mu}{\\sigma} = ' + z1 + ' \\;\\Rightarrow\\; ' + aR + ' = \\mu ' + (z1 < 0 ? '- ' + (-z1) + '\\sigma' : '+ ' + z1 + '\\sigma')),
+          step('Standardise the second probability', '\\frac{' + bR + ' - \\mu}{\\sigma} = ' + z2 + ' \\;\\Rightarrow\\; ' + bR + ' = \\mu + ' + z2 + '\\sigma'),
+          step('Subtract to eliminate μ', bR + ' - ' + aR + ' = (' + z2 + ' - (' + z1 + '))\\sigma \\;\\Rightarrow\\; ' + fmt(bR - aR, 2) + ' = ' + fmt(z2 - z1, 3) + '\\sigma'),
+          step('Solve for σ', '\\sigma = \\frac{' + fmt(bR - aR, 2) + '}{' + fmt(z2 - z1, 3) + '} = ' + sdS + ' \\; (3 \\text{ s.f.})'),
+          step('Substitute back to find μ', '\\mu \\approx ' + aR + ' - (' + z1 + ')(' + fmt(sdAns, 4) + ') = ' + muS + ' \\; (3 \\text{ s.f.})'),
+        ],
+      });
+    }
+    // Level 2 (standard): P(X < a), P(a < X < b) or an inverse normal problem
+    const kind = wpick(r, [['less', 2], ['between', 2], ['inverse', 1]]);
+    if (kind === 'less') {
+      const z = pick(r, [-2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2]), a = mu + z * sd, prob = normCdf(z), probS = sig(prob, 3);
+      const sym = z < 0 ? [step('Use the symmetry of the normal curve', '\\Phi(-' + (-z) + ') = 1 - \\Phi(' + (-z) + ') = 1 - ' + fixed(normCdf(-z), 4) + ' = ' + fixed(prob, 4))] : [step('Read the cumulative probability', '\\Phi(' + z + ') = ' + fixed(prob, 4))];
+      return mk({
+        prompt: 'The random variable $X \\sim \\mathrm{N}(' + mu + ', ' + sigma2 + ')$. Find $P(X < ' + fmt(a, 2) + ')$. Give your answer to 3 significant figures.',
+        tex: '', answerTex: 'P(X < ' + fmt(a, 2) + ') \\approx ' + probS, difficulty: 2,
+        steps: [
+          step('Standardise: Z = (X − μ)/σ', 'z = \\frac{' + fmt(a, 2) + ' - ' + mu + '}{' + sd + '} = ' + z),
+          step('', 'So P(X < ' + fmt(a, 2) + ') = P(Z < ' + z + ') = Φ(' + z + ')'),
+          ...sym,
+          step('Answer to 3 significant figures', 'P(X < ' + fmt(a, 2) + ') \\approx ' + probS),
+        ],
+        solutionGraph: makeGraph(base.xmin, a),
+      });
+    }
+    if (kind === 'between') {
+      const k1 = pick(r, [0.5, 1, 1.5, 2]), k2 = pick(r, [0.5, 1, 1.5, 2]), a = mu - k1 * sd, b = mu + k2 * sd;
+      const prob = normCdf(k2) - normCdf(-k1), probS = sig(prob, 3);
+      return mk({
+        prompt: 'The random variable $X \\sim \\mathrm{N}(' + mu + ', ' + sigma2 + ')$. Find $P(' + fmt(a, 2) + ' < X < ' + fmt(b, 2) + ')$. Give your answer to 3 significant figures.',
+        tex: '', answerTex: 'P(' + fmt(a, 2) + ' < X < ' + fmt(b, 2) + ') \\approx ' + probS, difficulty: 2,
+        steps: [
+          step('Standardise both limits', 'z_1 = \\frac{' + fmt(a, 2) + ' - ' + mu + '}{' + sd + '} = ' + (-k1) + ', \\qquad z_2 = \\frac{' + fmt(b, 2) + ' - ' + mu + '}{' + sd + '} = ' + k2),
+          step('Write as a difference of cumulative probabilities', 'P(' + (-k1) + ' < Z < ' + k2 + ') = \\Phi(' + k2 + ') - \\Phi(' + (-k1) + ')'),
+          step('Use Φ(−k) = 1 − Φ(k)', '= \\Phi(' + k2 + ') - \\left[1 - \\Phi(' + k1 + ')\\right] = ' + fixed(normCdf(k2), 4) + ' + ' + fixed(normCdf(k1), 4) + ' - 1'),
+          step('Evaluate to 3 significant figures', 'P(' + fmt(a, 2) + ' < X < ' + fmt(b, 2) + ') \\approx ' + probS),
+        ],
+        solutionGraph: makeGraph(a, b),
+      });
+    }
+    const inv = pick(r, [[1.645, 0.95], [1.96, 0.975], [2.326, 0.99], [1.282, 0.9]]), z = inv[0], a = mu + z * sd, aS = sig(a, 3);
+    return mk({
+      prompt: 'The random variable $X \\sim \\mathrm{N}(' + mu + ', ' + sigma2 + ')$. It is given that $P(Z < ' + z + ') = ' + inv[1] + '$ for a standard normal variable $Z$. Find the value of $a$ such that $P(X < a) = ' + inv[1] + '$. Give your answer to 3 significant figures.',
+      tex: '', answerTex: 'a = ' + aS, difficulty: 2,
+      steps: [
+        step('Standardise', 'P(X < a) = P\\left(Z < \\frac{a - ' + mu + '}{' + sd + '}\\right) = ' + inv[1]),
+        step('Compare with the given probability', '\\frac{a - ' + mu + '}{' + sd + '} = ' + z),
+        step('Solve for a', 'a = ' + mu + ' + ' + z + ' \\times ' + sd + ' = ' + aS + ' \\quad (3 \\text{ s.f.})'),
+      ],
+      solutionGraph: makeGraph(base.xmin, a),
+    });
+  },
+});
+topic({
+  id: 'hypothesis-testing', area: 'stats', group: 'Hypothesis testing', order: 10,
+  name: 'Hypothesis testing', blurb: 'Carry out a one-tailed binomial hypothesis test.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed), n = pick(r, [12, 15, 18, 20, 24]), p0 = 1 / 6, alpha = 0.05;
+    let c = 1; while (c <= n && supTail(n, p0, c) > alpha) c++;
+    const tailC = supTail(n, p0, c), tailPrev = supTail(n, p0, c - 1);
+    const reject = r() < 0.5;
+    // Level 1 (warm up): state the conclusion from a given critical region
+    if (level === 1) {
+      const xobs = reject ? Math.min(n, c + int(r, 0, 2)) : Math.max(0, c - 1 - int(r, 0, Math.min(3, c - 1)));
+      const decision = reject ? '\\text{Reject } H_0' : '\\text{Do not reject } H_0';
+      const concl = reject ? 'There is sufficient evidence that the die is biased towards six.' : 'There is insufficient evidence that the die is biased towards six.';
+      return mk({
+        prompt: 'A die is rolled ' + n + ' times and a six appears ' + xobs + ' times. To test whether the die is biased towards six at the 5% significance level, the critical region is $X \\ge ' + c + '$, where $X$ is the number of sixes. State the conclusion of the test.',
+        tex: '', answerTex: decision + '; \\quad \\text{' + concl + '}', difficulty: 1, calc: false,
+        steps: [
+          step('State the hypotheses', 'H_0: p = \\frac{1}{6}, \\qquad H_1: p > \\frac{1}{6}'),
+          step('Compare the observed value with the critical region', 'X \\ge ' + c + ', \\quad x = ' + xobs + ' \\;\\Rightarrow\\; ' + decision),
+          step('Conclusion in context', txt(concl)),
+        ],
+      });
+    }
+    // Level 2 (standard): find the critical region
+    if (level === 2) {
+      const nn = pick(r, [12, 15, 18, 20]);
+      let cc = 1; while (cc <= nn && supTail(nn, p0, cc) > alpha) cc++;
+      const tc = supTail(nn, p0, cc), tp = supTail(nn, p0, cc - 1);
+      return mk({
+        prompt: 'A die is rolled ' + nn + ' times. To test at the 5% significance level whether the die is biased towards six, the number of sixes $X$ is modelled by $X \\sim \\mathrm{B}\\left(' + nn + ', \\frac{1}{6}\\right)$ under $H_0$. Find the critical region for this one-tailed test.',
+        tex: '', answerTex: 'X \\ge ' + cc, difficulty: 2,
+        steps: [
+          step('State the hypotheses', 'H_0: p = \\frac{1}{6}, \\qquad H_1: p > \\frac{1}{6}'),
+          step('The test is one-tailed, so find the smallest c with P(X ≥ c) ≤ 0.05', 'P(X \\ge ' + cc + ') = ' + fixed(tc, 4) + ' \\le 0.05, \\quad P(X \\ge ' + (cc - 1) + ') = ' + fixed(tp, 4) + ' > 0.05'),
+          step('Write the critical region', 'X \\ge ' + cc),
+        ],
+      });
+    }
+    // Level 3 (challenge): carry out the full test
+    let xobs;
+    if (reject) xobs = Math.min(n, c + int(r, 0, 2)); else xobs = Math.max(0, c - 1 - int(r, 0, Math.min(3, c - 1)));
+    const decision = reject ? '\\text{Reject } H_0' : '\\text{Do not reject } H_0';
+    const concl = reject ? 'There is sufficient evidence that the die is biased towards six.' : 'There is insufficient evidence that the die is biased towards six.';
+    return mk({
+      prompt: 'A die is rolled ' + n + ' times and a six appears ' + xobs + ' times. A student claims the die is biased towards six. Test this claim at the 5% significance level.',
+      tex: '', answerTex: 'X \\ge ' + c + '; \\quad x = ' + xobs + ' \\Rightarrow ' + decision, difficulty: 3,
+      steps: [
+        step('State the hypotheses', 'H_0: p = \\frac{1}{6}, \\qquad H_1: p > \\frac{1}{6}'),
+        step('Let X be the number of sixes. Under H₀', 'X \\sim \\mathrm{B}\\left(' + n + ', \\frac{1}{6}\\right)'),
+        step('The test is one-tailed, so we need the smallest c with P(X ≥ c) ≤ 0.05', 'P(X \\ge ' + c + ') = ' + fixed(tailC, 4) + ' \\le 0.05, \\quad P(X \\ge ' + (c - 1) + ') = ' + fixed(tailPrev, 4) + ' > 0.05'),
+        step('Critical region', 'X \\ge ' + c),
+        step('Compare the observed value with the critical region', 'x = ' + xobs + (reject ? ' \\ge ' : ' < ') + c + ' \\;\\Rightarrow\\; ' + decision),
+        step('Conclusion in context', txt(concl)),
+      ],
+    });
+  },
+});
+topic({
+  id: 'correlation-hypothesis', area: 'stats', group: 'Hypothesis testing', order: 20,
+  name: 'Correlation hypothesis testing', blurb: 'Calculate the product moment correlation coefficient and carry out a hypothesis test for correlation.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed);
+    // Level 1 (warm up): calculate r from Sxx, Syy and Sxy
+    if (level === 1) {
+      const Sxx = pick(r, [24, 30, 36, 40, 48, 60, 80]), Syy = pick(r, [20, 28, 32, 45, 50, 72, 90]);
+      const sign = pick(r, [1, 1, -1]), mag = pick(r, [0.55, 0.7, 0.85, 0.92, 0.98]);
+      const SxyS = Math.round(sign * mag * Math.sqrt(Sxx * Syy) * 10) / 10;
+      const rval = SxyS / Math.sqrt(Sxx * Syy);
+      return mk({
+        prompt: 'For a sample of paired data, $S_{xx} = ' + Sxx + '$, $S_{yy} = ' + Syy + '$ and $S_{xy} = ' + SxyS + '$. Find Pearson\'s product moment correlation coefficient $r$, to 3 significant figures.',
+        tex: 'S_{xx} = ' + Sxx + ', \\qquad S_{yy} = ' + Syy + ', \\qquad S_{xy} = ' + SxyS,
+        answerTex: 'r = ' + sig(rval, 3), difficulty: 1,
+        steps: [
+          step('Use the formula for r', 'r = \\frac{S_{xy}}{\\sqrt{S_{xx} S_{yy}}}'),
+          step('Substitute and evaluate', 'r = \\frac{' + SxyS + '}{\\sqrt{' + Sxx + ' \\times ' + Syy + '}} = ' + sig(rval, 3)),
+        ],
+      });
+    }
+    const cvOne = { 8: 0.6215, 9: 0.5822, 10: 0.5494, 11: 0.5214, 12: 0.4973 };
+    const cvTwo = { 8: 0.7067, 9: 0.6664, 10: 0.6319, 11: 0.6021, 12: 0.5760 };
+    // Level 2 (standard): test a given value of r
+    if (level === 2) {
+      const n = pick(r, [8, 9, 10, 11, 12]);
+      const kind = pick(r, ['positive', 'negative', 'two']);
+      const cv = kind === 'two' ? cvTwo[n] : cvOne[n], cvS = fixed(cv, 4);
+      const reject = r() < 0.5;
+      const gap = reject ? int(r, 6, 14) / 100 : int(r, 6, 18) / 100;
+      let mag, rval;
+      if (kind === 'two') {
+        mag = reject ? Math.min(0.98, cv + gap) : Math.max(0.05, cv - gap);
+        rval = pick(r, [1, -1]) * mag;
+      } else {
+        mag = reject ? Math.min(0.99, cv + gap) : Math.max(0.02, cv - gap);
+        rval = kind === 'negative' ? -mag : mag;
+      }
+      const rS = sig(rval, 3), isRej = kind === 'two' ? Math.abs(rval) > cv : kind === 'positive' ? rval > cv : rval < -cv;
+      const phrase = kind === 'two' ? 'whether the correlation between the two variables is non-zero' : 'whether there is a ' + kind + ' correlation between the two variables';
+      const cvLine = kind === 'two' ? 'The critical value for a two-tailed test at the 5% significance level is $\\pm ' + cvS + '$.' : 'The critical value for a one-tailed test at the 5% significance level is $' + cvS + '$.';
+      const hyp = kind === 'positive' ? 'H_0: \\rho = 0, \\qquad H_1: \\rho > 0' : kind === 'negative' ? 'H_0: \\rho = 0, \\qquad H_1: \\rho < 0' : 'H_0: \\rho = 0, \\qquad H_1: \\rho \\ne 0';
+      const crit = kind === 'positive' ? 'r > ' + cvS : kind === 'negative' ? 'r < -' + cvS : '|r| > ' + cvS;
+      const compare = kind === 'positive' ? 'r = ' + rS + (isRej ? ' > ' : ' < ') + cvS : kind === 'negative' ? 'r = ' + rS + (isRej ? ' < -' : ' > -') + cvS : '|r| = ' + sig(Math.abs(rval), 3) + (isRej ? ' > ' : ' < ') + cvS;
+      const decision = isRej ? '\\text{Reject } H_0' : '\\text{Do not reject } H_0';
+      const corrWord = kind === 'two' ? 'a non-zero correlation' : 'a ' + kind + ' correlation';
+      const conclusion = isRej
+        ? 'There is sufficient evidence at the 5% level to conclude that there is ' + corrWord + ' between the two variables.'
+        : 'There is insufficient evidence at the 5% level to conclude that there is ' + corrWord + ' between the two variables.';
+      return mk({
+        prompt: 'A sample of ' + n + ' pairs of data gives Pearson\'s product moment correlation coefficient $r = ' + rS + '$. Test at the 5% significance level ' + phrase + '. ' + cvLine,
+        tex: 'n = ' + n + ', \\qquad r = ' + rS, answerTex: 'r = ' + rS + '; \\quad ' + decision, difficulty: 2, calc: false,
+        steps: [
+          step('State the hypotheses', hyp),
+          step('The critical region is', crit),
+          step('Compare the test statistic with the critical region', compare + ' \\;\\Rightarrow\\; ' + decision),
+          step('Conclusion in context', txt(conclusion)),
+        ],
+      });
+    }
+    // Level 3 (challenge): calculate r from summary statistics and carry out the test
+    const n = pick(r, [8, 9, 10, 11, 12]);
+    const kind = wpick(r, [['positive', 2], ['negative', 2], ['two', 2]]);
+    const reject = r() < 0.5;
+    const cv = kind === 'two' ? cvTwo[n] : cvOne[n], cvS = fixed(cv, 4);
+    let xs, ys, Sx, Sy, Sxx2, Syy2, Sxy, Sxx, Syy, SxyS, rval, tries = 0, okSign = false, okReject = false;
+    do {
+      tries++;
+      xs = []; for (let i = 1; i <= n; i++) xs.push(i);
+      ys = xs.map(x => {
+        if (reject) {
+          const b = pick(r, [2, 2.5, 3]), noise = int(r, -2, 2);
+          if (kind === 'negative') return Math.max(1, Math.round(48 - b * x + noise));
+          return Math.max(1, Math.round(6 + b * x + noise));
+        }
+        return int(r, 5, 40);
+      });
+      Sx = xs.reduce((a, b) => a + b, 0); Sy = ys.reduce((a, b) => a + b, 0);
+      Sxx2 = xs.reduce((a, b) => a + b * b, 0); Syy2 = ys.reduce((a, b) => a + b * b, 0);
+      Sxy = xs.reduce((a, b, i) => a + b * ys[i], 0);
+      Sxx = Sxx2 - Sx * Sx / n; Syy = Syy2 - Sy * Sy / n; SxyS = Sxy - Sx * Sy / n;
+      rval = SxyS / Math.sqrt(Sxx * Syy);
+      okSign = kind === 'two' ? true : kind === 'positive' ? rval >= 0 : rval <= 0;
+      okReject = reject
+        ? (kind === 'two' ? Math.abs(rval) > cv + 0.04 : kind === 'positive' ? rval > cv + 0.04 : rval < -cv - 0.04)
+        : Math.abs(rval) < cv - 0.04;
+    } while (tries < 400 && !(okSign && okReject));
+    const rS = sig(rval, 3), rAbs = sig(Math.abs(rval), 3);
+    const xbar = Sx / n, ybar = Sy / n, bReg = SxyS / Sxx, aReg = ybar - bReg * xbar;
+    const summary = 'n = ' + n + ', \\quad \\sum x = ' + Sx + ', \\quad \\sum y = ' + Sy + ' \\\\ \\sum x^{2} = ' + Sxx2 + ', \\quad \\sum y^{2} = ' + Syy2 + ', \\quad \\sum xy = ' + Sxy;
+    const phrase = kind === 'two' ? 'whether the correlation between the two variables is non-zero' : 'whether there is a ' + kind + ' correlation between the two variables';
+    const cvLine = kind === 'two' ? 'The critical values for a two-tailed test at the 5% significance level are $\\pm ' + cvS + '$. ' : 'The critical value for a one-tailed test at the 5% significance level is $' + cvS + '$. ';
+    const isRej = kind === 'two' ? Math.abs(rval) > cv : kind === 'positive' ? rval > cv : rval < -cv;
+    const decision = isRej ? '\\text{Reject } H_0' : '\\text{Do not reject } H_0';
+    const hyp = kind === 'positive' ? 'H_0: \\rho = 0, \\qquad H_1: \\rho > 0' : kind === 'negative' ? 'H_0: \\rho = 0, \\qquad H_1: \\rho < 0' : 'H_0: \\rho = 0, \\qquad H_1: \\rho \\ne 0';
+    const crit = kind === 'positive' ? 'r > ' + cvS : kind === 'negative' ? 'r < -' + cvS : '|r| > ' + cvS;
+    const compare = kind === 'positive' ? 'r = ' + rS + (isRej ? ' > ' : ' < ') + cvS : kind === 'negative' ? 'r = ' + rS + (isRej ? ' < -' : ' > -') + cvS : '|r| = ' + rAbs + (isRej ? ' > ' : ' < ') + cvS;
+    const corrWord = kind === 'two' ? 'a non-zero correlation' : 'a ' + kind + ' correlation';
+    const conclusion = isRej
+      ? 'There is sufficient evidence at the 5% level to conclude that there is ' + corrWord + ' between the two variables.'
+      : 'There is insufficient evidence at the 5% level to conclude that there is ' + corrWord + ' between the two variables.';
+    const graph = {
+      type: 'plot', xmin: 0.5, xmax: n + 0.5, ymin: Math.min.apply(null, ys) - 4, ymax: Math.max.apply(null, ys) + 4, aria: 'Scatter diagram with regression line', xlabel: 'x', ylabel: 'y',
+      points: xs.map((x, i) => ({ x, y: ys[i], cls: 2 })),
+      curves: [{ fn: x => aReg + bReg * x, cls: 1, label: 'regression line', from: 0.5, to: n + 0.5 }],
+    };
+    return mk({
+      prompt: 'For a sample of ' + n + ' paired observations, the summary statistics are shown. Find Pearson\'s product moment correlation coefficient $r$, to 3 significant figures, and test at the 5% significance level ' + phrase + '. ' + cvLine,
+      tex: '\\begin{array}{l} ' + summary + ' \\end{array}', answerTex: 'r = ' + rS + '; \\quad ' + decision, difficulty: 3,
+      steps: [
+        step('Find Sxx', 'S_{xx} = \\sum x^{2} - \\frac{(\\sum x)^{2}}{n} = ' + Sxx2 + ' - \\frac{' + Sx + '^{2}}{' + n + '} = ' + stepNum(Sxx)),
+        step('Find Syy', 'S_{yy} = \\sum y^{2} - \\frac{(\\sum y)^{2}}{n} = ' + Syy2 + ' - \\frac{' + Sy + '^{2}}{' + n + '} = ' + stepNum(Syy)),
+        step('Find Sxy', 'S_{xy} = \\sum xy - \\frac{\\sum x \\sum y}{n} = ' + Sxy + ' - \\frac{' + Sx + ' \\times ' + Sy + '}{' + n + '} = ' + stepNum(SxyS)),
+        step('Use r = Sxy / √(Sxx Syy)', 'r = \\frac{' + stepNum(SxyS) + '}{\\sqrt{' + stepNum(Sxx) + ' \\times ' + stepNum(Syy) + '}} = ' + rS),
+        step('State the hypotheses', hyp),
+        step('The critical value at the 5% level is ' + cvS + ', so the critical region is', crit),
+        step('Compare the test statistic with the critical region', compare + ' \\;\\Rightarrow\\; ' + decision),
+        step('Conclusion in context', txt(conclusion)),
+      ],
+      solutionGraph: graph,
+    });
+  },
+});
+topic({
+  id: 'sampling-methods', area: 'stats', group: 'Data & sampling', order: 40,
+  name: 'Sampling methods', blurb: 'Name sampling methods and describe their strengths and weaknesses.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed);
+    // Level 1 (warm up): name the sampling method
+    if (level === 1) {
+      const pool = [
+        { prompt: 'A researcher divides the population into groups (for example, year groups) and takes a random sample from each group, in proportion to the size of the group. Name this sampling method.', answerTex: '\\text{Stratified sampling}', steps: ['The population is split into strata.', 'A random sample is taken from every stratum.', 'The sample sizes match the proportions in the population.'] },
+        { prompt: 'A researcher chooses a random starting point on a list and then selects every 10th name. Name this sampling method.', answerTex: '\\text{Systematic sampling}', steps: ['Choose a random starting point.', 'Select every kth member of the ordered list.', 'Here k = 10.'] },
+        { prompt: 'A researcher selects the people who are easiest to reach, for example shoppers outside a supermarket. Name this sampling method.', answerTex: '\\text{Opportunity (convenience) sampling}', steps: ['The sample is chosen because the members are easy to reach.', 'This method is quick but is likely to be biased.'] },
+        { prompt: 'A sample is built to match the proportions of known groups in the population, but the members of each group are chosen non-randomly. Name this sampling method.', answerTex: '\\text{Quota sampling}', steps: ['The population is divided into groups with a fixed quota for each group.', 'The interviewer chooses members within each quota.', 'It is not a random method.'] },
+        { prompt: 'Each member of the population has an equal chance of being selected, and the sample is chosen using random numbers. Name this sampling method.', answerTex: '\\text{Simple random sampling}', steps: ['Give every member of the population a unique number.', 'Use a random number generator to choose the sample.', 'Every member has an equal chance of selection.'] },
+        { prompt: 'A researcher asks the first 20 students who arrive at a library to complete a survey. Name this sampling method.', answerTex: '\\text{Opportunity (convenience) sampling}', steps: ['The sample is chosen because the students are easy to reach.', 'It is quick, but students who arrive early may not represent all students.'] },
+      ];
+      const it = pick(r, pool);
+      return mk({ prompt: it.prompt, tex: '', answerTex: it.answerTex, steps: it.steps.map((s, i) => step(i === 0 ? 'Model answer' : '', txt(s))), difficulty: 1, calc: false });
+    }
+    // Level 2 (standard): advantage or disadvantage of a method
+    if (level === 2) {
+      const pool = [
+        { prompt: 'Give one disadvantage of a systematic sample.', answerTex: '\\text{A repeating pattern in the list can bias the sample.}', steps: ['If the list is ordered in a way that repeats with the same period as the sampling interval,', 'the sample may over-represent or miss a particular group.'] },
+        { prompt: 'Give one advantage of a stratified sample over a simple random sample.', answerTex: '\\text{It guarantees that every group is represented in proportion.}', steps: ['The population is split into strata.', 'A random sample is taken from each stratum in proportion to its size.', 'This can give more representative results than a simple random sample.'] },
+        { prompt: 'Give one disadvantage of opportunity sampling.', answerTex: '\\text{The sample may be biased and is unlikely to be representative.}', steps: ['Opportunity sampling chooses the people who are easiest to reach.', 'The sample may over-represent some groups and miss others.', 'Results may not generalise to the whole population.'] },
+        { prompt: 'Give one advantage of systematic sampling over simple random sampling.', answerTex: '\\text{It is quick and easy to carry out once the list is ordered.}', steps: ['Choose a random starting point and then every kth member.', 'This is faster than giving every member a random number.', 'The sample is spread evenly through the list.'] },
+        { prompt: 'Give one disadvantage of a stratified sample.', answerTex: '\\text{The population must be divided into strata, which takes time and information that may not be available.}', steps: ['The researcher needs to know the size of each stratum in the population.', 'The population must be divided into groups before sampling.', 'This takes extra time and may not be possible.'] },
+        { prompt: 'Give one advantage of a simple random sample.', answerTex: '\\text{Every member has an equal chance of being selected, so it is free from researcher bias.}', steps: ['Every member of the population is given a unique number.', 'A random number generator selects the sample.', 'Every member has an equal chance of being chosen, which removes selection bias.'] },
+      ];
+      const it = pick(r, pool);
+      return mk({ prompt: it.prompt, tex: '', answerTex: it.answerTex, steps: it.steps.map((s, i) => step(i === 0 ? 'Model answer' : '', txt(s))), difficulty: 2, calc: false });
+    }
+    // Level 3 (challenge): scenario with a calculation or an evaluation
+    const pool = [
+      {
+        prompt: 'A college has 720 students on an alphabetical list. A systematic sample of 60 students is needed. (a) State the sampling interval. (b) Describe how the sample should be chosen.',
+        answerTex: '\\text{interval } k = 12; \\text{ choose a random start from 1 to 12, then select every 12th name}',
+        steps: ['Sampling interval = population size ÷ sample size = 720 ÷ 60 = 12.', 'Choose a random starting point from 1 to 12.', 'Select that student and then every 12th name on the list.', 'This gives 60 students spread evenly through the list.'],
+      },
+      {
+        prompt: 'A school has 300 students in Year 1 and 500 students in Year 2. A stratified sample of 80 students is needed. (a) State how many Year 1 students should be in the sample. (b) Give one advantage of using a stratified sample here.',
+        answerTex: '\\text{Year 1: } 30 \\text{ students; stratified sampling guarantees both year groups are represented in proportion}',
+        steps: ['Total number of students = 300 + 500 = 800.', 'Proportion in Year 1 = 300 ÷ 800 = 0.375.', 'Number of Year 1 students = 0.375 × 80 = 30.', 'A stratified sample guarantees that both year groups are represented in the correct proportions.'],
+      },
+      {
+        prompt: 'A researcher wants to find the average daily screen time of students at a college. They survey only students in the college canteen at lunchtime. (a) Name this sampling method. (b) Give one reason why the results may be biased.',
+        answerTex: '\\text{Opportunity (convenience) sampling; students in the canteen at lunchtime may not represent all students}',
+        steps: ['The sample is chosen because the students are easy to reach, so this is opportunity (convenience) sampling.', 'Students who use the canteen at lunchtime may differ from students who do not.', 'So the sample is unlikely to be representative of all students at the college.'],
+      },
+      {
+        prompt: 'A market researcher is told to interview 50 men and 50 women in a shopping centre. (a) Name this sampling method. (b) State one difference between this method and a stratified sample.',
+        answerTex: '\\text{Quota sampling; in quota sampling members are chosen non-randomly, whereas a stratified sample is chosen randomly within each group}',
+        steps: ['The researcher has a fixed quota for each group, so this is quota sampling.', 'In quota sampling the interviewer chooses members within each quota non-randomly.', 'In a stratified sample, a random sample is taken from each group.'],
+      },
+      {
+        prompt: 'A hospital has 400 staff. A simple random sample of 25 staff is needed. Describe how this sample could be selected.',
+        answerTex: '\\text{Give each member of staff a unique number from 1 to 400, then use a random number generator to select 25 different numbers}',
+        steps: ['Give each member of staff a unique number from 1 to 400.', 'Use a random number generator to produce numbers between 1 and 400.', 'Select the staff with the first 25 different numbers produced, ignoring any repeats.'],
+      },
+    ];
+    const it = pick(r, pool);
+    return mk({ prompt: it.prompt, tex: '', answerTex: it.answerTex, steps: it.steps.map((s, i) => step(i === 0 ? 'Model answer' : '', txt(s))), difficulty: 3, calc: false });
+  },
+});
+
+
+
+
+topic({
+  id: 'large-data-set', area: 'stats', group: 'Data & sampling', order: 50,
+  name: 'Large data set (Edexcel)', blurb: 'Use the Edexcel A Level large data set to summarise and compare data.',
+  gen(seed, level) {
+    level = (level === 1 || level === 3) ? level : 2;
+    const r = rng(seed);
+    const data = {
+      'Leuchars': [5.2, 4.8, 6.1, 5.5, 4.9, 5.3, 5.0],
+      'Hurn': [8.1, 7.9, 8.4, 8.0, 7.8, 8.2, 8.0],
+      'Camborne': [9.0, 9.2, 8.8, 9.1, 9.3, 8.9, 9.0],
+      'Heathrow': [7.5, 7.8, 7.4, 7.6, 7.9, 7.7, 7.5],
+      'Leeming': [4.5, 4.8, 4.6, 4.7, 4.9, 4.6, 4.7],
+    };
+    const names = Object.keys(data);
+    const mean = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+    const sd = arr => {
+      const m = mean(arr);
+      return Math.sqrt(arr.reduce((a, b) => a + (b - m) * (b - m), 0) / arr.length);
+    };
+    if (level === 1) {
+      const name = pick(r, names);
+      const arr = data[name];
+      const m = mean(arr);
+      return mk({
+        prompt: 'The table shows the daily mean temperature (°C) for ' + name + ' over 7 days, taken from the Edexcel A Level large data set. Calculate the mean temperature.',
+        tex: name + ':\\ ' + arr.join(',\\ '), answerTex: '\\bar x = ' + (Math.round(m * 100) / 100) + '^\\circ\\text{C}', difficulty: 1, calc: true,
+        steps: [step('Add the values and divide by 7', '\\bar x = \\frac{' + arr.join(' + ') + '}{7} = \\frac{' + (Math.round(arr.reduce((a, b) => a + b, 0) * 100) / 100) + '}{7} \\approx ' + (Math.round(m * 100) / 100))],
+      });
+    }
+    if (level === 2) {
+      const name = pick(r, names);
+      const arr = data[name];
+      const m = mean(arr), s = sd(arr);
+      return mk({
+        prompt: 'The table shows the daily mean temperature (°C) for ' + name + ' over 7 days, taken from the Edexcel A Level large data set. Calculate the standard deviation.',
+        tex: name + ':\\ ' + arr.join(',\\ '), answerTex: '\\sigma = ' + (Math.round(s * 1000) / 1000) + '^\\circ\\text{C}', difficulty: 2, calc: true,
+        steps: [
+          step('Find the mean', '\\bar x = ' + (Math.round(m * 100) / 100)),
+          step('Use the standard deviation formula', '\\sigma = \\sqrt{\\frac{\\sum (x - \\bar x)^2}{n}} \\approx ' + (Math.round(s * 1000) / 1000)),
+        ],
+      });
+    }
+    const n1 = pick(r, names), n2 = pick(r, names.filter(n => n !== n1));
+    const a1 = data[n1], a2 = data[n2];
+    const m1 = mean(a1), m2 = mean(a2), s1 = sd(a1), s2 = sd(a2);
+    return mk({
+      prompt: 'The tables show daily mean temperatures (°C) for ' + n1 + ' and ' + n2 + ' over 7 days, taken from the Edexcel A Level large data set. Compare the two locations in terms of average temperature and consistency.',
+      tex: n1 + ':\\ ' + a1.join(',\\ ') + '\\\\qquad ' + n2 + ':\\ ' + a2.join(',\\ '), answerTex: n1 + '\\text{ has mean }' + (Math.round(m1 * 100) / 100) + '^\\circ\\text{C and }\\sigma = ' + (Math.round(s1 * 1000) / 1000) + ';\\ ' + n2 + '\\text{ has mean }' + (Math.round(m2 * 100) / 100) + '^\\circ\\text{C and }\\sigma = ' + (Math.round(s2 * 1000) / 1000), difficulty: 3, calc: true,
+      steps: [
+        step('Calculate the mean for each location', n1 + ':\\ \\bar x = ' + (Math.round(m1 * 100) / 100) + ',\\quad ' + n2 + ':\\ \\bar x = ' + (Math.round(m2 * 100) / 100)),
+        step('Calculate the standard deviation for each location', n1 + ':\\ \\sigma = ' + (Math.round(s1 * 1000) / 1000) + ',\\quad ' + n2 + ':\\ \\sigma = ' + (Math.round(s2 * 1000) / 1000)),
+        step('Compare', 'The location with the larger mean is warmer on average; the location with the smaller standard deviation is more consistent.'),
+      ],
+    });
+  },
+});
+
+
+})(typeof window !== 'undefined' ? window : globalThis);
