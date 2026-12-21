@@ -133,7 +133,10 @@ function linearFactor(a, b, v = 'x') {
   return a < 0 ? '-(' + bt + ' + ' + at + ')' : '(' + at + ' - ' + bt + ')';
 }
 function paren(s) { return '\\left(' + s + '\\right)'; }
-function txt(s) { return '\\text{' + String(s).replace(/\\/g, '\\backslash ').replace(/([{}%$#&_])/g, '\\$1') + '}'; }
+function txt(s) {
+  const replacements = { '\\': '\\backslash ', '{': '\\{', '}': '\\}', '%': '\\%', '$': '\\$', '#': '\\#', '&': '\\&', '_': '\\_', '^': '\\textasciicircum{}', '~': '\\textasciitilde{}' };
+  return '\\text{' + String(s).replace(/[\\{}%$#&_~^]/g, ch => replacements[ch]) + '}';
+}
 
 // cubic from its roots
 // multiply the factors out into descending coefficients

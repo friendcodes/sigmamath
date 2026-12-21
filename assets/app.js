@@ -22,6 +22,7 @@ const SORT_OPTIONS = [
 
 // small helpers
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function safeToken(s) { const value = String(s === undefined || s === null ? '' : s); return /^[a-z0-9_-]+$/i.test(value) ? value : ''; }
 function K(tex, display) {
   if (tex === undefined || tex === null || tex === '') return '';
   try { return katex.renderToString(String(tex), { displayMode: !!display, throwOnError: false, strict: 'ignore' }); }
@@ -492,10 +493,11 @@ function currentStripTone() {
   return t ? t.area : 'mixed';
 }
 function pillArea(area, label) {
-  return '<span class="pill pill-area area-' + area + '"><i class="area-dot area-' + area + '"></i>' + esc(label || (AREA_BY_ID[area] || {}).name || area) + '</span>';
+  const token = safeToken(area);
+  return '<span class="pill pill-area area-' + token + '"><i class="area-dot area-' + token + '"></i>' + esc(label || (AREA_BY_ID[area] || {}).name || area) + '</span>';
 }
-function pillYear(year) { return '<span class="pill pill-year y' + year + '">' + MC.YEAR_LABEL[year] + '</span>'; }
-function pillRag(rag) { return '<span class="pill pill-rag rag-' + rag + '"><i class="rag-dot rag-' + rag + '"></i>' + ragLabel(rag) + '</span>'; }
+function pillYear(year) { const token = safeToken(year); return '<span class="pill pill-year y' + token + '">' + esc(MC.YEAR_LABEL[year] || year) + '</span>'; }
+function pillRag(rag) { const token = safeToken(rag); return '<span class="pill pill-rag rag-' + token + '"><i class="rag-dot rag-' + token + '"></i>' + esc(ragLabel(rag)) + '</span>'; }
 function renderStrip() {
   const head = $('#topicHead'), v = state.view;
   if (!(MIXED[v] || TOPIC_BY_ID[v] || v === 'custom')) { head.hidden = true; head.innerHTML = ''; return; }
@@ -505,7 +507,7 @@ function renderStrip() {
     title = 'Mixed practice';
     blurb = 'One question at a time from every Pure, Statistics and Mechanics topic. Work it out, check your answer, then reveal the full working. Warm up, standard and challenge questions across the whole course.';
     tags = '<span class="strip-tag strip-tag-free"><b>100% free</b></span><span class="strip-tag">No paywalls</span><span class="strip-tag">No ads</span><span class="strip-tag">Open source</span>' +
-      '<span class="strip-tag"><b>' + TOPICS.length + '</b> topics</span>' + AREAS.map(a => '<span class="strip-tag"><i class="area-dot area-' + a.id + '"></i>' + esc(a.name) + ' <b>' + TOPICS.filter(t => t.area === a.id).length + '</b></span>').join('');
+      '<span class="strip-tag"><b>' + TOPICS.length + '</b> topics</span>' + AREAS.map(a => '<span class="strip-tag"><i class="area-dot area-' + safeToken(a.id) + '"></i>' + esc(a.name) + ' <b>' + TOPICS.filter(t => t.area === a.id).length + '</b></span>').join('');
   } else if (MIXED[v]) {
     const area = v.slice(6), a = AREA_BY_ID[area], ts = TOPICS.filter(t => t.area === area);
     title = a.name + ' mixed';
@@ -528,10 +530,10 @@ function renderStrip() {
     badges = pillArea(t.area) + pillYear(t.year) + pillRag(rag);
     tags = '<span class="strip-tag">Spec ' + esc(t.specCode || '') + '</span><span class="strip-tag">' + esc(t.group) + '</span><span class="strip-tag">Worked solution</span><span class="strip-tag">Hints</span>';
   }
-  head.className = 'topic-strip tone-' + tone;
+  head.className = 'topic-strip tone-' + safeToken(tone);
   head.hidden = false;
-  head.innerHTML = '<div class="strip-glyph tone-' + tone + '" aria-hidden="true">' + glyph + '</div>' +
-    '<div class="strip-body"><div class="strip-top"><h2 class="strip-title' + (titleRag ? ' rag-' + titleRag : '') + '">' + esc(title) + '</h2>' + badges + '</div>' +
+  head.innerHTML = '<div class="strip-glyph tone-' + safeToken(tone) + '" aria-hidden="true">' + glyph + '</div>' +
+    '<div class="strip-body"><div class="strip-top"><h2 class="strip-title' + (titleRag ? ' rag-' + safeToken(titleRag) : '') + '">' + esc(title) + '</h2>' + badges + '</div>' +
     '<p class="strip-blurb">' + esc(blurb) + '</p><div class="strip-tags">' + tags + '</div></div>';
 }
 function diffChip(d) {
@@ -1325,6 +1327,22 @@ function mark(result, opts) {
 }
 
 // review list
+function appendReviewInline(target, source) {
+  const parts = String(source === undefined || source === null ? '' : source).split('$');
+  parts.forEach((part, index) => {
+    if (index % 2) {
+      const math = document.createElement('span');
+      try { katex.render(part, math, { throwOnError: false, strict: 'ignore' }); }
+      catch (e) { math.textContent = part; }
+      target.appendChild(math);
+      return;
+    }
+    part.split('\n').forEach((line, lineIndex) => {
+      if (lineIndex) target.appendChild(document.createElement('br'));
+      target.appendChild(document.createTextNode(line));
+    });
+  });
+}
 function renderRevisit() {
   const host = $('#revisit');
   if (state.current && state.current.fromRevisit) {
@@ -1339,6 +1357,7 @@ function renderRevisit() {
     return;
   }
   let h = '<div class="review-head"><p>You have <b>' + state.revisit.length + '</b> saved question' + (state.revisit.length === 1 ? '' : 's') + '. Open one again and mark it right to remove it.</p><button type="button" class="btn ghost small danger" data-act="clear">Clear list</button></div><div class="review-list">';
+  const reviewContent = [];
   state.revisit.forEach(r => {
     let q = null;
     try { q = MC.generate(r.topicId, r.seed, r.level || 2); } catch (e) { q = null; }
@@ -1347,16 +1366,30 @@ function renderRevisit() {
     const t = TOPIC_BY_ID[r.topicId];
     const rag = ragFor(r.topicId);
     const marks = estimateMarks(q);
-    h += '<article class="review-item area-' + q.area + '"><div class="review-main"><div class="review-meta">' +
-      '<span class="pill pill-topic"><i class="rag-dot rag-' + rag + '"></i>' + esc(q.topicName) + '</span>' +
+    const contentIndex = reviewContent.length;
+    reviewContent.push({ prompt: q.prompt, tex: q.tex });
+    h += '<article class="review-item area-' + safeToken(q.area) + '"><div class="review-main"><div class="review-meta">' +
+      '<span class="pill pill-topic"><i class="rag-dot rag-' + safeToken(rag) + '"></i>' + esc(q.topicName) + '</span>' +
       (t ? pillYear(t.year) : '') + pillArea(q.area) +
       '<span class="qstat-chip">' + marks + (marks === 1 ? ' mark' : ' marks') + '</span>' +
-      '<span class="review-attempts">Needs practice' + (r.attempts > 1 ? ' after ' + r.attempts + ' attempts' : '') + '</span></div>' +
-      '<div class="item-q">' + inline(q.prompt) + (q.tex ? '<span class="item-math">' + K(q.tex, false) + '</span>' : '') + '</div></div>' +
-      '<div class="review-actions"><button type="button" class="btn primary small" data-act="retry" data-id="' + id + '">Try again</button><button type="button" class="icon-btn subtle" data-act="remove" data-id="' + id + '" aria-label="Remove from review list" title="Remove">' + svgIcon('close') + '</button></div></article>';
+      '<span class="review-attempts">Needs practice' + (r.attempts > 1 ? ' after ' + Number(r.attempts) + ' attempts' : '') + '</span></div>' +
+      '<div class="item-q" data-review-index="' + contentIndex + '"></div></div>' +
+      '<div class="review-actions"><button type="button" class="btn primary small" data-act="retry" data-id="' + esc(id) + '">Try again</button><button type="button" class="icon-btn subtle" data-act="remove" data-id="' + esc(id) + '" aria-label="Remove from review list" title="Remove">' + svgIcon('close') + '</button></div></article>';
   });
   h += '</div>';
   host.innerHTML = h;
+  host.querySelectorAll('[data-review-index]').forEach(target => {
+    const item = reviewContent[Number(target.getAttribute('data-review-index'))];
+    if (!item) return;
+    appendReviewInline(target, item.prompt);
+    if (item.tex) {
+      const math = document.createElement('span');
+      math.className = 'item-math';
+      try { katex.render(String(item.tex), math, { throwOnError: false, strict: 'ignore' }); }
+      catch (e) { math.textContent = String(item.tex); }
+      target.appendChild(math);
+    }
+  });
 }
 function retryReview(id) {
   const rec = state.revisit.find(r => (r.topicId + ':' + r.seed) === id);
