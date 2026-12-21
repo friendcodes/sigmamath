@@ -507,7 +507,7 @@ function renderStrip() {
     title = 'Mixed practice';
     blurb = 'One question at a time from every Pure, Statistics and Mechanics topic. Work it out, check your answer, then reveal the full working. Warm up, standard and challenge questions across the whole course.';
     tags = '<span class="strip-tag strip-tag-free"><b>100% free</b></span><span class="strip-tag">No paywalls</span><span class="strip-tag">No ads</span><span class="strip-tag">Open source</span>' +
-      '<span class="strip-tag"><b>' + TOPICS.length + '</b> topics</span>' + AREAS.map(a => '<span class="strip-tag"><i class="area-dot area-' + a.id + '"></i>' + esc(a.name) + ' <b>' + TOPICS.filter(t => t.area === a.id).length + '</b></span>').join('');
+      '<span class="strip-tag"><b>' + TOPICS.length + '</b> topics</span>' + AREAS.map(a => '<span class="strip-tag"><i class="area-dot area-' + safeToken(a.id) + '"></i>' + esc(a.name) + ' <b>' + TOPICS.filter(t => t.area === a.id).length + '</b></span>').join('');
   } else if (MIXED[v]) {
     const area = v.slice(6), a = AREA_BY_ID[area], ts = TOPICS.filter(t => t.area === area);
     title = a.name + ' mixed';
@@ -532,8 +532,8 @@ function renderStrip() {
   }
   head.className = 'topic-strip tone-' + safeToken(tone);
   head.hidden = false;
-  head.innerHTML = '<div class="strip-glyph tone-' + tone + '" aria-hidden="true">' + glyph + '</div>' +
-    '<div class="strip-body"><div class="strip-top"><h2 class="strip-title' + (titleRag ? ' rag-' + titleRag : '') + '">' + esc(title) + '</h2>' + badges + '</div>' +
+  head.innerHTML = '<div class="strip-glyph tone-' + safeToken(tone) + '" aria-hidden="true">' + glyph + '</div>' +
+    '<div class="strip-body"><div class="strip-top"><h2 class="strip-title' + (titleRag ? ' rag-' + safeToken(titleRag) : '') + '">' + esc(title) + '</h2>' + badges + '</div>' +
     '<p class="strip-blurb">' + esc(blurb) + '</p><div class="strip-tags">' + tags + '</div></div>';
 }
 function diffChip(d) {
@@ -1355,7 +1355,7 @@ function renderRevisit() {
       '<span class="qstat-chip">' + marks + (marks === 1 ? ' mark' : ' marks') + '</span>' +
       '<span class="review-attempts">Needs practice' + (r.attempts > 1 ? ' after ' + r.attempts + ' attempts' : '') + '</span></div>' +
       '<div class="item-q">' + inline(q.prompt) + (q.tex ? '<span class="item-math">' + K(q.tex, false) + '</span>' : '') + '</div></div>' +
-      '<div class="review-actions"><button type="button" class="btn primary small" data-act="retry" data-id="' + id + '">Try again</button><button type="button" class="icon-btn subtle" data-act="remove" data-id="' + id + '" aria-label="Remove from review list" title="Remove">' + svgIcon('close') + '</button></div></article>';
+      '<div class="review-actions"><button type="button" class="btn primary small" data-act="retry" data-id="' + esc(id) + '">Try again</button><button type="button" class="icon-btn subtle" data-act="remove" data-id="' + esc(id) + '" aria-label="Remove from review list" title="Remove">' + svgIcon('close') + '</button></div></article>';
   });
   h += '</div>';
   host.innerHTML = h;
