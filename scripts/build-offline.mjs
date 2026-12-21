@@ -48,6 +48,7 @@ html = html
   .replace(/<title>[^<]*<\/title>/, '<title>SigmaMath iPad Edition</title>')
   .replace(/<button[^>]*data-act="report"[^>]*>[\s\S]*?<\/button>/g, '')
   .replace(/<button[^>]*class="foot-link"[^>]*data-act="report"[^>]*>[\s\S]*?<\/button>/g, '')
+  .replace(/<!-- problem report modal,[\s\S]*?(?=<!-- numworks calculator popup)/g, '')
   .replace(/<meta name="sigmamath-offline-version"[^>]*>\s*/g, '')
   .replace('</head>', '<meta name="sigmamath-offline-version" content="' + sourceSha + '">\n</head>');
 
@@ -169,6 +170,7 @@ if (/capEndpoint:\s*["'][^"']+["']|reportEndpoint:\s*["'][^"']+["']/.test(html))
 if (!html.includes('name="sigmamath-offline-version"') || !html.includes('sm-backup') || !html.includes('sm-restore')) {
   throw new Error('Offline version or progress backup tools are missing.');
 }
+if (html.includes('id="reportModal"')) throw new Error('Report modal was not removed from the offline edition.');
 
 fs.writeFileSync(path.join(root, 'SigmaMath-Offline.html'), html);
 console.log('Built single-file SigmaMath iPad edition for ' + sourceSha + ' (' + html.length + ' characters).');
