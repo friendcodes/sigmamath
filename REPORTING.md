@@ -11,7 +11,7 @@ You can use it to report things like:
 - A problem with a topic or difficulty level.
 - A page or feature that is not working properly.
 
-Please include the question code if there is one. It helps me find the exact question again. Do not include passwords or other private information.
+Please include the question code if there is one. It helps me find the exact question again. Do not include passwords or other private information (common sense, but decided to keep it here :D)
 
 ## How it works
 
@@ -21,21 +21,7 @@ Please include the question code if there is one. It helps me find the exact que
 4. Complete the CAPTCHA.
 5. Submit the report.
 
-The frontend sends the report to `https://reports.sigmamath.me`. A separate Cloudflare Worker checks the CAPTCHA, stores the report in a Cloudflare D1 database and sends an email notification so I can review it.
-
-The report service is separate from the main website. Your revision progress and saved questions continue to be stored in your browser.
-
-## Website addresses
-
-The report service is set up for these website domains:
-
-- https://sigmamath.me
-- https://math.learnuk.org
-- https://sigmamath.us.ci
-
-The preview website is also allowed for testing:
-
-- https://sigmamath-preview.cinderallem.workers.dev
+The report service is separate from the main website. Your revision progress and saved questions continue to be stored in your browser. Note that except the captcha/report system, the entire website runs offline. 
 
 ## Security reports
 
@@ -50,7 +36,3 @@ The backend is in `workers/reports/`:
 - `src/index.js` handles the report API and CAPTCHA checks.
 - `schema.sql` defines the D1 database tables.
 - `wrangler.toml` contains the Worker and database configuration.
-
-I keep private keys and service tokens in Cloudflare secrets. They must never be committed to GitHub.
-
-The report Worker is deployed separately from the main website Worker. Check the Worker name and configuration before deploying so a report backend change does not accidentally target the live website Worker.
