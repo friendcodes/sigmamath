@@ -134,6 +134,9 @@ function linearFactor(a, b, v = 'x') {
 }
 function paren(s) { return '\\left(' + s + '\\right)'; }
 function txt(s) {
+  const replacements = { '\\': '\\backslash ', '{': '\\{', '}': '\\}', '%': '\\%', '$': '\\$', '#': '\\#', '&': '\\&', '_': '\\_', '^': '\\textasciicircum{}', '~': '\\textasciitilde{}' };
+  return '\\text{' + String(s).replace(/[\\{}%$#&_~^]/g, ch => replacements[ch]) + '}';
+}
   const replacements = { '\\': '\\backslash ', '{': '\\{', '}': '\\}', '%': '\\%', '
 
 // cubic from its roots
