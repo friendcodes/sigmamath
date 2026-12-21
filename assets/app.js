@@ -1342,7 +1342,6 @@ function appendReviewInline(target, source) {
     return;
   }
   let h = '<div class="review-head"><p>You have <b>' + state.revisit.length + '</b> saved question' + (state.revisit.length === 1 ? '' : 's') + '. Open one again and mark it right to remove it.</p><button type="button" class="btn ghost small danger" data-act="clear">Clear list</button></div><div class="review-list">';
-  const reviewContent = [];
   state.revisit.forEach(r => {
     let q = null;
     try { q = MC.generate(r.topicId, r.seed, r.level || 2); } catch (e) { q = null; }
@@ -1351,30 +1350,16 @@ function appendReviewInline(target, source) {
     const t = TOPIC_BY_ID[r.topicId];
     const rag = ragFor(r.topicId);
     const marks = estimateMarks(q);
-    const contentIndex = reviewContent.length;
-    reviewContent.push({ prompt: q.prompt, tex: q.tex });
-    h += '<article class="review-item area-' + safeToken(q.area) + '"><div class="review-main"><div class="review-meta">' +
-      '<span class="pill pill-topic"><i class="rag-dot rag-' + safeToken(rag) + '"></i>' + esc(q.topicName) + '</span>' +
+    h += '<article class="review-item area-' + q.area + '"><div class="review-main"><div class="review-meta">' +
+      '<span class="pill pill-topic"><i class="rag-dot rag-' + rag + '"></i>' + esc(q.topicName) + '</span>' +
       (t ? pillYear(t.year) : '') + pillArea(q.area) +
       '<span class="qstat-chip">' + marks + (marks === 1 ? ' mark' : ' marks') + '</span>' +
-      '<span class="review-attempts">Needs practice' + (r.attempts > 1 ? ' after ' + Number(r.attempts) + ' attempts' : '') + '</span></div>' +
-      '<div class="item-q" data-review-index="' + contentIndex + '"></div></div>' +
-      '<div class="review-actions"><button type="button" class="btn primary small" data-act="retry" data-id="' + esc(id) + '">Try again</button><button type="button" class="icon-btn subtle" data-act="remove" data-id="' + esc(id) + '" aria-label="Remove from review list" title="Remove">' + svgIcon('close') + '</button></div></article>';
+      '<span class="review-attempts">Needs practice' + (r.attempts > 1 ? ' after ' + r.attempts + ' attempts' : '') + '</span></div>' +
+      '<div class="item-q">' + inline(q.prompt) + (q.tex ? '<span class="item-math">' + K(q.tex, false) + '</span>' : '') + '</div></div>' +
+      '<div class="review-actions"><button type="button" class="btn primary small" data-act="retry" data-id="' + id + '">Try again</button><button type="button" class="icon-btn subtle" data-act="remove" data-id="' + id + '" aria-label="Remove from review list" title="Remove">' + svgIcon('close') + '</button></div></article>';
   });
   h += '</div>';
   host.innerHTML = h;
-  host.querySelectorAll('[data-review-index]').forEach(target => {
-    const item = reviewContent[Number(target.getAttribute('data-review-index'))];
-    if (!item) return;
-    appendReviewInline(target, item.prompt);
-    if (item.tex) {
-      const math = document.createElement('span');
-      math.className = 'item-math';
-      try { katex.render(String(item.tex), math, { throwOnError: false, strict: 'ignore' }); }
-      catch (e) { math.textContent = String(item.tex); }
-      target.appendChild(math);
-    }
-  });
 }
 function retryReview(id) {
   const rec = state.revisit.find(r => (r.topicId + ':' + r.seed) === id);
@@ -2441,7 +2426,7 @@ renderView();
       target.appendChild(math);
       return;
     }
-    part.split('\\n').forEach((line, lineIndex) => {
+    part.split('\n').forEach((line, lineIndex) => {
       if (lineIndex) target.appendChild(document.createElement('br'));
       target.appendChild(document.createTextNode(line));
     });
