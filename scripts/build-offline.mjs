@@ -157,7 +157,8 @@ const offlineTools = String.raw`
 })();
 </script>`.replace('__VERSION__', sourceSha);
 
-html = html.replace('</body>', offlineTools + '\n</body>');
+const whiteboard = fs.readFileSync(path.join(root, 'scripts/ipad-whiteboard.html'), 'utf8');
+html = html.replace('</body>', offlineTools + '\n' + whiteboard + '\n</body>');
 
 // Build-time assertions: the result must be a genuinely single-file app.
 for (const file of [...cssFiles, ...jsFiles]) {
@@ -171,6 +172,7 @@ if (!html.includes('name="sigmamath-offline-version"') || !html.includes('sm-bac
   throw new Error('Offline version or progress backup tools are missing.');
 }
 if (html.includes('id="reportModal"')) throw new Error('Report modal was not removed from the offline edition.');
+if (!html.includes('id="sm-whiteboard"') || !html.includes('sm-wb-clear') || !html.includes('sm-wb-undo')) throw new Error('iPad whiteboard is missing.');
 
 fs.writeFileSync(path.join(root, 'SigmaMath-Offline.html'), html);
 console.log('Built single-file SigmaMath iPad edition for ' + sourceSha + ' (' + html.length + ' characters).');
