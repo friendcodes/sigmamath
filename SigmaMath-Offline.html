@@ -1388,7 +1388,7 @@ body.report-open { overflow: hidden; }
 }
 
 </style>
-<meta name="sigmamath-offline-version" content="3461230930f50c40625a64f251c91ce12a944929">
+<meta name="sigmamath-offline-version" content="3c494c9e1a8616a2033f3490a72ef66dce5550ea">
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to questions</a>
@@ -13748,7 +13748,7 @@ renderView();
 (function () {
   'use strict';
   var STORE_KEY = 'alevel_maths_v1';
-  var VERSION = '3461230930f50c40625a64f251c91ce12a944929';
+  var VERSION = '3c494c9e1a8616a2033f3490a72ef66dce5550ea';
   var VERSION_URL = 'https://raw.githubusercontent.com/friendcodes/sigmamath/ipad-offline/SigmaMath-Offline.html';
   var DOWNLOAD_URL = 'https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html';
   var status = document.getElementById('sm-offline-status');
@@ -13825,7 +13825,7 @@ renderView();
 #sm-whiteboard .wb-question{padding:14px 16px;margin-bottom:14px;border:1px solid var(--line-strong);border-left:5px solid var(--pure);border-radius:14px;background:var(--surface-2)}
 #sm-whiteboard .wb-question-label{margin-bottom:8px;color:var(--pure-ink);font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 #sm-whiteboard .wb-question-content:empty:after{content:"Open a practice question to see it here.";color:var(--muted);font-size:.9rem}
-#sm-whiteboard .wb-question-content .qcard{margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+#sm-whiteboard .wb-question-content .qcard{margin:0 0 10px}
 #sm-whiteboard .wb-question-content button,#sm-whiteboard .wb-question-content input{display:none!important}
 #sm-whiteboard .wb-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;margin-bottom:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
 #sm-whiteboard .wb-size{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:700}
@@ -13896,10 +13896,11 @@ renderView();
  launcher.addEventListener('click',function(){
   refreshQuestion();
   panel.hidden=false;
+  panel.classList.add('open');
   launcher.setAttribute('aria-expanded','true');
   requestAnimationFrame(function(){fit();panel.scrollIntoView({behavior:'smooth',block:'start'});});
  });
- document.getElementById('sm-wb-close').addEventListener('click',function(){panel.hidden=true;launcher.setAttribute('aria-expanded','false');launcher.focus();});
+ document.getElementById('sm-wb-close').addEventListener('click',function(){panel.classList.remove('open');panel.hidden=true;launcher.setAttribute('aria-expanded','false');launcher.focus();});
  document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(b){b.addEventListener('click',function(){tool=b.dataset.tool;document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});});});
  document.querySelectorAll('#sm-whiteboard [data-colour]').forEach(function(b){b.addEventListener('click',function(){colour=b.dataset.colour;document.querySelectorAll('#sm-whiteboard [data-colour]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});tool='pen';document.querySelectorAll('#sm-whiteboard [data-tool]').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.tool==='pen'));});});});
  var w=document.getElementById('sm-wb-width'),er=document.getElementById('sm-wb-eraser');
