@@ -1388,7 +1388,7 @@ body.report-open { overflow: hidden; }
 }
 
 </style>
-<meta name="sigmamath-offline-version" content="f906f4c62be4a330c1b04396820bfeb5badc2a6b">
+<meta name="sigmamath-offline-version" content="f0cd4f9563b528e72fad2ba2c2062cfed32f437d">
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to questions</a>
@@ -13757,7 +13757,7 @@ renderView();
 (function () {
   'use strict';
   var STORE_KEY = 'alevel_maths_v1';
-  var VERSION = 'f906f4c62be4a330c1b04396820bfeb5badc2a6b';
+  var VERSION = 'f0cd4f9563b528e72fad2ba2c2062cfed32f437d';
   var VERSION_URL = 'https://raw.githubusercontent.com/friendcodes/sigmamath/ipad-offline/SigmaMath-Offline.html';
   var DOWNLOAD_URL = 'https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html';
   var status = document.getElementById('sm-offline-status');
@@ -13865,26 +13865,26 @@ renderView();
   <button id="sm-wb-undo" type="button">Undo</button><button id="sm-wb-clear" type="button">Clear</button>
  </div>
  <div class="wb-stage"><canvas id="sm-wb-canvas" aria-label="Drawing surface"></canvas></div>
- <div class="wb-hint">Draw with Apple Pencil or your finger. Your working is saved automatically on this device.</div>
+ <div class="wb-hint">Apple Pencil only — touch input is ignored. Your working is saved automatically on this device.</div>
 </section>
 <script id="sm-whiteboard-script">
 (function(){
  'use strict';
  var KEY='sigmamath_ipad_whiteboard_v1', panel=document.getElementById('sm-whiteboard'), canvas=document.getElementById('sm-wb-canvas'), ctx=canvas.getContext('2d');
- var strokes=[],active=null,tool='pen',colour='#20202a',width=4,eraser=24,ratio=1;
+ var strokes=[],active=null,activePointerId=null,tool='pen',colour='#20202a',width=4,eraser=24,ratio=1,legacyMigrated=false;
  function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(v))strokes=v;}catch(e){strokes=[];}}
  function save(){try{localStorage.setItem(KEY,JSON.stringify(strokes));}catch(e){}}
- function fit(){var r=canvas.getBoundingClientRect();ratio=Math.max(1,Math.min(3,window.devicePixelRatio||1));canvas.width=Math.round(r.width*ratio);canvas.height=Math.round(r.height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);draw();}
+ function fit(){var r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;ratio=Math.max(1,Math.min(3,window.devicePixelRatio||1));canvas.width=Math.round(r.width*ratio);canvas.height=Math.round(r.height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);if(!legacyMigrated){strokes.forEach(function(s){s.points.forEach(function(p){if(p.x>1||p.y>1){p.x=p.x/r.width;p.y=p.y/r.height;}});});legacyMigrated=true;save();}draw();}
  function draw(){var r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,r.width,r.height);strokes.forEach(function(s){paint(s);});if(active)paint(active);}
- function paint(s){if(!s.points.length)return;ctx.save();ctx.strokeStyle=s.colour;ctx.fillStyle=s.colour;ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=s.width; if(s.points.length===1){ctx.beginPath();ctx.arc(s.points[0].x,s.points[0].y,s.width/2,0,Math.PI*2);ctx.fill();}else{ctx.beginPath();ctx.moveTo(s.points[0].x,s.points[0].y);for(var i=1;i<s.points.length;i++){var p=s.points[i];ctx.lineTo(p.x,p.y);}ctx.stroke();}ctx.restore();}
- function point(e){var r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,p:Math.max(.15,e.pressure||.5)};}
+ function paint(s){if(!s.points.length)return;var r=canvas.getBoundingClientRect();function px(p){return{x:p.x*r.width,y:p.y*r.height};}ctx.save();ctx.strokeStyle=s.colour;ctx.fillStyle=s.colour;ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=s.width;if(s.points.length===1){var one=px(s.points[0]);ctx.beginPath();ctx.arc(one.x,one.y,s.width/2,0,Math.PI*2);ctx.fill();}else{var first=px(s.points[0]);ctx.beginPath();ctx.moveTo(first.x,first.y);for(var i=1;i<s.points.length;i++){var p=px(s.points[i]);ctx.lineTo(p.x,p.y);}ctx.stroke();}ctx.restore();}
+ function point(e){var r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)),p:Math.max(.15,e.pressure||.5)};}function pixelPoint(p){var r=canvas.getBoundingClientRect();return{x:p.x*r.width,y:p.y*r.height};}
  function dist(a,b){var dx=a.x-b.x,dy=a.y-b.y;return Math.hypot(dx,dy);}
  function segDist(p,a,b){var dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;if(!l)return dist(p,a);var t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);}
- function erasePixel(path,radius){var next=[];strokes.forEach(function(s){var run=[];function flush(){if(run.length)next.push({colour:s.colour,width:s.width,points:run});run=[];}for(var i=0;i<s.points.length;i++){var p=s.points[i],hit=false;for(var j=0;j<path.length;j++){if(j===0?dist(p,path[j])<=radius:segDist(p,path[j-1],path[j])<=radius){hit=true;break;}}if(hit){flush();}else{run.push(p);}}flush();});strokes=next;}
- function eraseStroke(path,radius){strokes=strokes.filter(function(s){for(var i=0;i<s.points.length;i++){for(var j=0;j<path.length;j++){if(j===0?dist(s.points[i],path[j])<=radius+s.width/2:segDist(s.points[i],path[j-1],path[j])<=radius+s.width/2)return false;}}return true;});}
- canvas.addEventListener('pointerdown',function(e){if(!panel.classList.contains('open'))return;e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch(err){}active={colour:tool==='pen'?colour:'#fff',width:tool==='pen'?width:eraser,points:[point(e)]};});
- canvas.addEventListener('pointermove',function(e){if(!active)return;e.preventDefault();active.points.push(point(e));if(tool==='pen'){draw();}else{draw();var p=active.points[active.points.length-1];ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,eraser/2,0,Math.PI*2);ctx.strokeStyle='#777';ctx.lineWidth=1;ctx.stroke();ctx.restore();}});
- function finish(){if(!active)return;var path=active.points;if(tool==='pen'){strokes.push(active);}else if(tool==='pixel'){erasePixel(path,eraser/2+width/2);save();}else if(tool==='stroke'){eraseStroke(path,eraser/2);save();}active=null;if(tool==='pen')save();draw();}
+ function erasePixel(path,radius){var next=[],pxPath=path.map(pixelPoint);strokes.forEach(function(s){var run=[];function flush(){if(run.length)next.push({colour:s.colour,width:s.width,points:run});run=[];}for(var i=0;i<s.points.length;i++){var p=pixelPoint(s.points[i]),hit=false;for(var j=0;j<pxPath.length;j++){if(j===0?dist(p,pxPath[j])<=radius:segDist(p,pxPath[j-1],pxPath[j])<=radius){hit=true;break;}}if(hit){flush();}else{run.push(s.points[i]);}}flush();});strokes=next;}
+ function eraseStroke(path,radius){var pxPath=path.map(pixelPoint);strokes=strokes.filter(function(s){for(var i=0;i<s.points.length;i++){var p=pixelPoint(s.points[i]);for(var j=0;j<pxPath.length;j++){if(j===0?dist(p,pxPath[j])<=radius+s.width/2:segDist(p,pxPath[j-1],pxPath[j])<=radius+s.width/2)return false;}}return true;});}
+ canvas.addEventListener('pointerdown',function(e){if(!panel.classList.contains('open')||e.pointerType!=='pen')return;e.preventDefault();activePointerId=e.pointerId;try{canvas.setPointerCapture(e.pointerId);}catch(err){}active={colour:tool==='pen'?colour:'#fff',width:tool==='pen'?width:eraser,points:[point(e)]};});
+ canvas.addEventListener('pointermove',function(e){if(!active||e.pointerId!==activePointerId||e.pointerType!=='pen')return;e.preventDefault();active.points.push(point(e));draw();if(tool!=='pen'){var p=pixelPoint(active.points[active.points.length-1]);ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,eraser/2,0,Math.PI*2);ctx.strokeStyle='#777';ctx.lineWidth=1;ctx.stroke();ctx.restore();}});
+ function finish(e){if(!active||e&&e.pointerId!==activePointerId)return;var path=active.points;if(tool==='pen'){strokes.push(active);}else if(tool==='pixel'){erasePixel(path,eraser/2+width/2);save();}else if(tool==='stroke'){eraseStroke(path,eraser/2);save();}active=null;activePointerId=null;if(tool==='pen')save();draw();}
  canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);
  function ensureToggles(){
   document.querySelectorAll('#questionHost .qcard,#revisitCardHost .qcard,#testQuestionHost .qcard').forEach(function(card){
