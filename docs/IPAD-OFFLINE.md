@@ -9,6 +9,7 @@ The iPad edition is generated from the same source files as the main SigmaMath s
 - The full practice interface, hints, worked examples, step-by-step solutions, review list, tests, progress tracking, adaptive difficulty, custom topics and themes.
 - No first-party CSS or JavaScript requests at runtime.
 - No report form, report endpoint, CAPTCHA script or CAPTCHA endpoint.
+- An iPad-only whiteboard with Apple Pencil/finger drawing, selectable colours, adjustable pen thickness, undo, clear, automatic local saving, a pixel eraser and a whole-stroke eraser.
 
 The NumWorks calculator simulator is an external service. It opens when internet access is available; it is not bundled into the HTML.
 
