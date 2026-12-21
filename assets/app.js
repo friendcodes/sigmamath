@@ -96,14 +96,7 @@ function answerRaw(q) {
   return q.answerTex || '';
 }
 function checkable(q) {
-  const raw = String(answerRaw(q) || '').trim();
-  if (!raw || raw.length > 120) return false;
-  if (/\\\\/.test(raw)) return false;
-  if (NOT_AUTO.test(raw)) return false;
-  const plain = raw.replace(/\\text\s*\{[^{}]*\}/g, ' ').replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}\\]/g, ' ').trim();
-  // only check things with a number in them, word answers are too fussy to mark
-  if (!/[0-9]/.test(plain)) return false;
-  return true;
+  return !!(MC.AnswerCheck && MC.AnswerCheck.checkable(q));
 }
 function fracToDiv(s) {
   let out = s, guard = 0;
@@ -741,12 +734,7 @@ function questionCardHtml(c, opts) {
   if (!c.revealed && c.hinted && q.hint) {
     h += '<div class="hint-box" role="note"><div class="hint-head"><span class="hint-tag">Hint</span></div><p class="hint-text">' + inline(q.hint) + '</p>' + hintFormulaHtml(q) + '</div>';
   }
-  if (!c.revealed && checkable(q)) {
-    h += '<div class="answer-box"><label class="answer-label" for="answerInput">Check your answer</label>' +
-      '<div class="answer-row"><input id="answerInput" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer, like 3/4 or 2x + 1" value="' + esc(c.typed || '') + '">' +
-      '<button type="button" class="btn check" data-act="checkanswer">Check</button></div>' +
-      '<p class="answer-note" role="status">' + esc(c.checkMsg || 'This just checks the answer. You still mark yourself after the reveal.') + '</p></div>';
-  }
+  if (!c.revealed && checkable(q)) h += answerBoxHtml(c);
   if (!c.revealed) {
     h += '<div class="qactions">';
     if (q.hint && !c.hinted) h += '<button type="button" class="btn ghost hint-btn" data-act="hint" title="Show a hint and the formula for this question.">' + svgIcon('bulb') + 'Hint</button>';
@@ -816,20 +804,128 @@ function closeCalc() {
   if (back) back.focus({ preventScroll: true });
 }
 
+// answer box: live preview, symbol keys and smart checking
+const ANSWER_NOTE_DEFAULT = 'This checks your answer. You still mark yourself after the reveal.';
+const ANSWER_INSERTS = {
+  frac: { text: '()/()', back: 4 }, pow: { text: '^()', back: 1 }, sqrt: { text: 'sqrt()', back: 1 },
+  pi: { text: 'pi', back: 0 }, theta: { text: 'theta', back: 0 }, le: { text: '<=', back: 0 }, ge: { text: '>=', back: 0 },
+  deg: { text: '°', back: 0 }, sin: { text: 'sin()', back: 1 }, cos: { text: 'cos()', back: 1 }, ln: { text: 'ln()', back: 1 },
+};
+let lastAnswerInput = null;
+function statusClass(status) {
+  if (status === 'right') return 'st-right';
+  if (status === 'close' || status === 'incomplete' || status === 'partial') return 'st-' + status;
+  if (status === 'wrong') return 'st-wrong';
+  return 'st-empty';
+}
+function getAnswers(c) {
+  if (!c.answers || typeof c.answers !== 'object') c.answers = {};
+  return c.answers;
+}
+function fieldAria(f, i, total) {
+  let name = '';
+  if (f.label) {
+    if (f.label.kind === 'math') name = String(f.label.tex || '').replace(/\\[a-zA-Z]+/g, '').replace(/[{}\s]/g, '');
+    else name = f.label.text || '';
+  }
+  if (!name) return total > 1 ? 'Your answer, part ' + (i + 1) : 'Your answer';
+  return 'Your answer for ' + name;
+}
+function answerPrefixHtml(f) {
+  if (!f.label) return '';
+  if (f.label.kind === 'part') return '<span class="ans-prefix">' + esc(f.label.text || '') + '</span>';
+  const body = f.label.kind === 'math' ? '<span class="ans-prefix-tex">' + K(f.label.tex, false) + '</span>' : esc(f.label.text || '');
+  return '<span class="ans-prefix">' + body + '<span class="ans-eq">=</span></span>';
+}
+function answerToolsHtml() {
+  const tools = [
+    ['frac', 'a/b', 'Fraction'], ['pow', 'x²', 'Power'], ['sqrt', '√', 'Square root'],
+    ['pi', 'π', 'Pi'], ['theta', 'θ', 'Theta'], ['le', '≤', 'Less than or equal'],
+    ['ge', '≥', 'Greater than or equal'], ['deg', '°', 'Degrees'], ['sin', 'sin', 'Sine'], ['cos', 'cos', 'Cosine'], ['ln', 'ln', 'Natural log'],
+  ];
+  return '<div class="answer-tools" role="group" aria-label="Insert maths symbol">' +
+    tools.map(t => '<button type="button" class="answer-tool" data-insert="' + t[0] + '" title="' + esc(t[2]) + '" aria-label="' + esc(t[2]) + '">' + esc(t[1]) + '</button>').join('') + '</div>';
+}
+function answerBoxHtml(c) {
+  const spec = MC.AnswerCheck.analyze(c.q);
+  if (!spec.checkable) return '';
+  const ans = getAnswers(c), res = c.checkResult;
+  const st = res && res.status ? statusClass(res.status) : '';
+  const note = res && res.message ? res.message : ANSWER_NOTE_DEFAULT;
+  let fields = '';
+  spec.fields.forEach((f, i) => {
+    const val = ans[f.key] || '';
+    const id = 'answerInput' + (i === 0 ? '' : '_' + f.key);
+    const prevTex = val.trim() ? MC.AnswerCheck.toLatex(val) : '';
+    fields += '<div class="answer-field' + (f.label ? ' has-prefix' : '') + '">' + answerPrefixHtml(f) +
+      '<div class="answer-field-main"><input id="' + id + '" class="answer-input" data-field="' + esc(f.key) + '" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(f.placeholder) + '" aria-label="' + esc(fieldAria(f, i, spec.fields.length)) + '" value="' + esc(val) + '">' +
+      '<div class="answer-preview' + (val.trim() ? ' show' : '') + '" aria-hidden="true">' + (prevTex ? K(prevTex, false) : '') + '</div></div></div>';
+  });
+  return '<div class="answer-box' + (st ? ' ' + st : '') + '" data-answer-box><div class="answer-label">Check your answer</div>' +
+    '<div class="answer-fields">' + fields + '</div>' + answerToolsHtml() +
+    '<div class="answer-row"><button type="button" class="btn check" data-act="checkanswer">Check</button><span class="answer-tip">Fractions and powers show as you type.</span></div>' +
+    '<p class="answer-note' + (st ? ' ' + st : '') + '" role="status">' + esc(note) + '</p></div>';
+}
+function updateAnswerPreview(input) {
+  const fieldEl = input.closest('.answer-field');
+  if (!fieldEl) return;
+  const prev = fieldEl.querySelector('.answer-preview');
+  if (!prev) return;
+  const val = input.value;
+  if (!val.trim()) { prev.innerHTML = ''; prev.classList.remove('show'); return; }
+  const tex = MC.AnswerCheck.toLatex(val);
+  prev.innerHTML = tex ? K(tex, false) : '';
+  prev.classList.toggle('show', !!tex);
+}
+function insertAnswerText(kind, input) {
+  const spec = ANSWER_INSERTS[kind];
+  if (!spec || !input) return;
+  const start = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+  const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : input.value.length;
+  const v = input.value;
+  input.value = v.slice(0, start) + spec.text + v.slice(end);
+  const pos = start + spec.text.length - spec.back;
+  input.focus({ preventScroll: true });
+  try { input.setSelectionRange(pos, pos); } catch (err) { /* ignore */ }
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function clearAnswerResultUI(input) {
+  const c = state.current;
+  if (!c || !c.checkResult) return;
+  c.checkResult = null; c.checkMsg = '';
+  const box = input.closest('.answer-box');
+  if (!box) return;
+  box.classList.remove('st-right', 'st-close', 'st-incomplete', 'st-partial', 'st-wrong', 'st-empty');
+  const note = box.querySelector('.answer-note');
+  if (note) {
+    note.classList.remove('st-right', 'st-close', 'st-incomplete', 'st-partial', 'st-wrong', 'st-empty');
+    note.textContent = ANSWER_NOTE_DEFAULT;
+  }
+}
+
 // answer actions
 function checkAnswer() {
   const c = state.current;
   if (!c || !c.q || c.revealed) return;
-  const input = $('#answerInput');
-  const typed = input ? input.value : (c.typed || '');
-  c.typed = typed;
-  const res = gradeAnswer(c.q, typed);
-  if (res === 'right') c.checkMsg = 'Nice, that matches the answer. Reveal it to see the full working.';
-  else if (res === 'wrong') c.checkMsg = 'Not quite. Check your working and try again, or reveal the answer.';
-  else c.checkMsg = 'Type something first, then press Check.';
+  const spec = MC.AnswerCheck.analyze(c.q);
+  if (!spec.checkable) return;
+  const ans = getAnswers(c);
+  document.querySelectorAll('.answer-box .answer-input').forEach(inp => {
+    const k = inp.getAttribute('data-field');
+    if (k) ans[k] = inp.value;
+  });
+  const res = MC.AnswerCheck.grade(c.q, ans);
+  c.checkResult = res;
+  c.checkMsg = res.message || '';
   renderCurrentQuestion();
-  const next = $('#answerInput');
-  if (next) { next.focus({ preventScroll: true }); if (res !== 'right' && res !== 'wrong') next.select(); }
+  const next = document.querySelectorAll('.answer-box .answer-input');
+  if (next.length) {
+    let target = next[0];
+    if (res.status === 'incomplete' || res.status === 'empty') {
+      for (const inp of next) { if (!inp.value.trim()) { target = inp; break; } }
+    }
+    target.focus({ preventScroll: true });
+  }
 }
 function revealCurrent() {
   const c = state.current;
@@ -1511,6 +1607,14 @@ document.addEventListener('click', e => {
   if (probFmtBtn) { state.problemFormat = probFmtBtn.getAttribute('data-probformat'); state.problem = null; probToken++; renderProblem(); return; }
   const routeBtn = t.closest('[data-route]');
   if (routeBtn && state.current) { state.current.route = Number(routeBtn.getAttribute('data-route')) || 0; renderCurrentQuestion(); return; }
+  const insertBtn = t.closest('[data-insert]');
+  if (insertBtn) {
+    const box = insertBtn.closest('.answer-box');
+    let input = lastAnswerInput;
+    if (!input || !document.body.contains(input) || (box && !box.contains(input))) input = box ? box.querySelector('.answer-input') : null;
+    if (input) insertAnswerText(insertBtn.getAttribute('data-insert'), input);
+    return;
+  }
   const actBtn = t.closest('[data-act]');
   if (!actBtn) return;
   const act = actBtn.getAttribute('data-act');
@@ -1544,8 +1648,19 @@ document.addEventListener('click', e => {
     case 'spotpick': case 'oddpick': problemPick(Number(actBtn.getAttribute('data-idx'))); break;
   }
 });
+document.addEventListener('focusin', e => {
+  const t = e.target;
+  if (t && t.classList && t.classList.contains('answer-input')) lastAnswerInput = t;
+});
 document.addEventListener('input', e => {
-  if (e.target && e.target.id === 'answerInput' && state.current) state.current.typed = e.target.value;
+  const t = e.target;
+  if (!t || !t.classList || !t.classList.contains('answer-input') || !state.current) return;
+  const key = t.getAttribute('data-field') || 'f0';
+  const ans = getAnswers(state.current);
+  ans[key] = t.value;
+  if (key === 'f0') state.current.typed = t.value;
+  updateAnswerPreview(t);
+  clearAnswerResultUI(t);
 });
 document.addEventListener('change', e => {
   const t = e.target;
@@ -1571,7 +1686,7 @@ document.addEventListener('keydown', e => {
       if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
     }
   }
-  if (target && target.id === 'answerInput' && e.key === 'Enter') { e.preventDefault(); checkAnswer(); return; }
+  if (target && target.classList && target.classList.contains('answer-input') && e.key === 'Enter') { e.preventDefault(); checkAnswer(); return; }
   const tag = (target && target.tagName || '').toLowerCase();
   const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
   if (isInput) return;

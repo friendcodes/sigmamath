@@ -466,16 +466,39 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .qplate .katex-display > .katex { text-align: left; }
 
 /* typed answer box, check your answer feature */
-.answer-box { margin: 0 0 16px; padding: 14px 16px 12px; background: var(--area-soft); border: 2px dashed var(--area-mid); border-radius: 18px; }
+.answer-box { margin: 0 0 16px; padding: 14px 16px 12px; background: var(--area-soft); border: 2px dashed var(--area-mid); border-radius: 18px; transition: border-color 0.15s ease; }
+.answer-box.st-right { border-color: var(--good); border-style: solid; }
+.answer-box.st-close, .answer-box.st-incomplete, .answer-box.st-partial { border-color: var(--practice); border-style: solid; }
+.answer-box.st-wrong { border-color: var(--bad); border-style: solid; }
 .answer-label { display: block; font-size: 0.78rem; font-weight: 800; color: var(--area-ink); margin-bottom: 7px; }
-.answer-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.answer-fields { display: flex; flex-direction: column; gap: 8px; }
+.answer-field { display: flex; align-items: flex-start; gap: 8px; }
+.ans-prefix { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 42px; padding: 0 2px; font-size: 0.98rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.ans-prefix-tex .katex { font-size: 1.05em; }
+.ans-eq { color: var(--muted); font-weight: 800; }
+.answer-field-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.answer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
 .answer-input {
-  flex: 1 1 220px; min-width: 0; font-family: var(--sans); font-size: 1rem; font-weight: 600; color: var(--ink);
-  background: var(--surface); border: 2px solid var(--ink-border); border-radius: 13px; padding: 10px 13px;
+  width: 100%; min-width: 0; font-family: var(--sans); font-size: 1rem; font-weight: 600; color: var(--ink);
+  background: var(--surface); border: 2px solid var(--ink-border); border-radius: 13px; padding: 9px 13px;
   box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.05);
 }
+.answer-input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
 .answer-input::placeholder { color: var(--faint); font-weight: 500; }
-.answer-note { margin: 8px 0 0; font-size: 0.76rem; line-height: 1.45; color: var(--muted); }
+.answer-preview { display: none; padding: 2px 10px 3px; font-size: 0.95rem; color: var(--ink-2); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.answer-preview.show { display: block; }
+.answer-tools { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.answer-tool {
+  font-family: var(--sans); font-size: 0.82rem; font-weight: 700; line-height: 1; padding: 6px 9px;
+  border-radius: 9px; border: 1.5px solid var(--area-mid); background: var(--surface); color: var(--ink-2); cursor: pointer;
+}
+.answer-tool:hover { border-color: var(--ink-border); color: var(--ink); }
+.answer-tool:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.answer-tip { font-size: 0.76rem; color: var(--muted); }
+.answer-note { margin: 9px 0 0; font-size: 0.82rem; line-height: 1.45; color: var(--muted); border: 1.5px solid transparent; border-radius: 11px; padding: 0; }
+.answer-note.st-right { color: var(--good); background: var(--good-soft); border-color: var(--good-line); padding: 8px 10px; font-weight: 700; }
+.answer-note.st-close, .answer-note.st-incomplete, .answer-note.st-partial { color: var(--practice-ink); background: var(--practice-soft); border-color: var(--practice-line); padding: 8px 10px; font-weight: 700; }
+.answer-note.st-wrong { color: var(--bad); background: var(--bad-soft); border-color: var(--bad); padding: 8px 10px; font-weight: 700; }
 .judge-note { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 16px; padding: 11px 14px; background: var(--surface-2); border: 2px dashed var(--line-strong); border-radius: 16px; font-size: 0.86rem; color: var(--ink-2); line-height: 1.5; }
 .judge-note svg { flex: none; width: 17px; height: 17px; margin-top: 2px; color: var(--muted); }
 
