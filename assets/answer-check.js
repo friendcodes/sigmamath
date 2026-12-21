@@ -1392,9 +1392,14 @@ function grade(q, values) {
   if (!any) return { status: 'empty', message: 'Type something first, then press Check.' };
   const results = spec.fields.map(function (f) { return gradeRequirement(f, vals[f.key], spec); });
   const statuses = results.map(function (r) { return r.status; });
+  const details = results.map(function (r, i) {
+    const f = spec.fields[i];
+    return { label: labelName(f), field: f.key, status: r.status, reason: r.reason || '', missing: !!r.missing };
+  });
+  function out(obj) { obj.details = details; return obj; }
   if (statuses.every(function (s) { return s === 'right'; })) {
-    if (spec.unchecked.length) return { status: 'partial', message: 'Your checked parts match. This answer also has a written part, so reveal it to compare.' };
-    return { status: 'right', message: 'Correct! That matches the answer. Reveal to see the full working.' };
+    if (spec.unchecked.length) return out({ status: 'partial', message: 'Your checked parts match. This answer also has a written part, so reveal it to compare.' });
+    return out({ status: 'right', message: 'Correct! That matches the answer. Reveal to see the full working.' });
   }
   const missing = [], incomplete = [], close = [], partial = [], wrong = [];
   results.forEach(function (r, i) {
@@ -1405,22 +1410,22 @@ function grade(q, values) {
     else if (r.status === 'partial') partial.push(labelName(f));
     else if (r.status === 'wrong') wrong.push(labelName(f));
   });
-  if (wrong.length) return { status: 'wrong', message: 'Not quite. Check your working and try again, or reveal the answer.' };
-  if (partial.length) return { status: 'partial', message: 'Partly right. Some parts match, but something is still wrong. Check your working and try again.' };
+  if (wrong.length) return out({ status: 'wrong', message: 'Not quite. Check your working and try again, or reveal the answer.' });
+  if (partial.length) return out({ status: 'partial', message: 'Partly right. Some parts match, but something is still wrong. Check your working and try again.' });
   if (close.length) {
-    if (missing.length || incomplete.length) return { status: 'incomplete', message: 'Almost there. Some values are close, but parts of the answer are still missing.' };
+    if (missing.length || incomplete.length) return out({ status: 'incomplete', message: 'Almost there. Some values are close, but parts of the answer are still missing.' });
     const sign = close.some(function (r) { return r.reason === 'sign'; });
-    if (close.some(function (r) { return r.missing; })) return { status: 'close', message: 'Close! Check your rounding and give all the values, separated by commas or "or".' };
-    if (sign) return { status: 'close', message: 'Close! The size is right, but check the sign.' };
-    return { status: 'close', message: 'Close! Check your rounding or arithmetic, then try again.' };
+    if (close.some(function (r) { return r.missing; })) return out({ status: 'close', message: 'Close! Check your rounding and give all the values, separated by commas or "or".' });
+    if (sign) return out({ status: 'close', message: 'Close! The size is right, but check the sign.' });
+    return out({ status: 'close', message: 'Close! Check your rounding or arithmetic, then try again.' });
   }
   if (incomplete.length || missing.length) {
     const labels = incomplete.concat(missing);
     let msg = 'Incomplete. You have part of the answer, but some values or parts are missing.';
     if (labels.length === 1 && labels[0] && labels[0] !== 'answer') msg = 'Incomplete. You still need to give ' + labels[0] + '.';
-    return { status: 'incomplete', message: msg };
+    return out({ status: 'incomplete', message: msg });
   }
-  return { status: 'wrong', message: 'Not quite. Check your working and try again, or reveal the answer.' };
+  return out({ status: 'wrong', message: 'Not quite. Check your working and try again, or reveal the answer.' });
 }
 
 // ---- live preview: typed text to latex ----------------------------------

@@ -1,0 +1,13 @@
+{
+  "name": "sigmamath-reports",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Small server for SigmaMath: static site, Cap human check and problem report delivery.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "capjs-core": "0.1.26"
+  }
+}

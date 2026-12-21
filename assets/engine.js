@@ -255,6 +255,78 @@ const TOPIC_HINTS = {
   'momentum-impulse': 'Use conservation of momentum and the impulse formulas.',
 };
 
+// likely misunderstandings shown after a wrong answer
+const TOPIC_MISCONCEPTIONS = {
+  'proof': 'A common slip is testing a few values and calling that a proof. Use algebra that works for every case, and state the conclusion clearly.',
+  'indices-surds': 'A common slip is adding surds that are not like terms, such as writing $\\sqrt{2}+\\sqrt{3}=\\sqrt{5}$. Only add roots with the same number inside.',
+  'quadratics': 'A common slip is dropping the sign of $b$, using $a$ instead of $b$ in $b^2-4ac$, or losing a negative root when factorising. Include the sign, and check both roots.',
+  'simultaneous': 'A common slip is substituting only part of the linear equation, or keeping only one solution. A quadratic and a line can meet twice.',
+  'inequalities': 'A common slip is treating the inequality like an equation. Find the critical values and test the sign on each side before you write the answer.',
+  'factor-theorem': 'A common slip is a sign error when substituting a negative root. If $(x-p)$ is a factor, substitute $x=p$ and check that $f(p)=0$.',
+  'binomial': 'A common slip is mixing up the powers of the two terms, or forgetting the binomial coefficient. Check that the powers in each term add up to $n$.',
+  'partial-fractions': 'A common slip is an error when finding the constants. Substitute convenient values of $x$ to make each constant easy to find, then check one value.',
+  'functions': 'A common slip is swapping $x$ and $y$ but then forgetting to make $y$ the subject again, or ignoring a restricted domain.',
+  'transformations': 'A common slip is applying a change inside the bracket in the same direction as the sign. Changes inside the bracket act on $x$ in the opposite way.',
+  'straight-lines': 'A common slip is using the wrong sign for the gradient or dropping the minus sign in $y-y_1=m(x-x_1)$. Subtract the coordinates in the same order on top and bottom.',
+  'circles': 'A common slip is reading the centre as $(g,f)$ instead of $(-g,-f)$ after completing the square. Watch the signs.',
+  'parametric': 'A common slip is eliminating $t$ in a way that loses a restriction, or forgetting to substitute back correctly. Make $t$ the subject of the simpler equation.',
+  'arithmetic': 'A common slip is using $n$ instead of $n-1$ in the nth term, or forgetting the first term. Write down $a$ and $d$ first.',
+  'geometric': 'A common slip is dividing by $1-r$ when $r$ is negative, or forgetting that the sum to infinity needs $|r|<1$. Check the sign of $r$.',
+  'trig-equations': 'A common slip is giving only the principal solution. Use the symmetry and period of the trig function to find every solution in the range.',
+  'trig-identities': 'A common slip is a sign error with the double-angle identity, or cancelling a factor that could be zero. Write the identity first, then substitute.',
+  'r-form': 'A common slip is swapping $a$ and $b$ when finding $\\alpha$, or forgetting to check the quadrant. Expand $R\\sin(x+\\alpha)$ and match both coefficients.',
+  'radians-sectors': 'A common slip is using degrees in the formulas. Convert the angle to radians first, and remember $\\theta$ must be in radians.',
+  'logarithms': 'A common slip is writing $\\log(x+y)=\\log x+\\log y$. The log law is for a product, not a sum. Also check for rejected solutions.',
+  'exp-modelling': 'A common slip is taking logs incorrectly or ignoring the domain. Take logs of both sides carefully, and check that the model still makes sense.',
+  'tangents-normals': 'A common slip is using the tangent gradient for the normal. The normal gradient is the negative reciprocal, $-1/m$.',
+  'stationary-points': 'A common slip is finding $dy/dx=0$ but not checking which point is which. Use the second derivative or a sign check to classify.',
+  'optimisation': 'A common slip is differentiating before writing the quantity in terms of one variable. Use the constraint first, then differentiate.',
+  'rates-of-change': 'A common slip is leaving out a term in the chain rule, or using the wrong sign for a rate that is decreasing. Write the chain rule with all the rates shown.',
+  'parametric-calculus': 'A common slip is dividing $dx/dt$ by $dy/dt$ instead of $dy/dt$ by $dx/dt$. Check that you used $\\frac{dy/dt}{dx/dt}$.',
+  'indefinite-integrals': 'A common slip is forgetting $+c$, or dividing by the new power before adding 1. Check by differentiating your answer.',
+  'definite-area': 'A common slip is substituting the limits in the wrong order, or forgetting that an area below the axis counts as negative. Use upper limit minus lower limit.',
+  'integration-substitution': 'A common slip is forgetting to change $dx$ or the limits. Replace every $x$ and the limits when you switch to $u$.',
+  'integration-parts': 'A common slip is choosing the wrong $u$, or losing the minus sign in the formula. Choose $u$ so it gets simpler when differentiated.',
+  'integration-partial-fractions': 'A common slip is forgetting the modulus in the log, or missing a constant. Integrate each fraction separately and add $+c$.',
+  'differential-equations': 'A common slip is separating the variables incorrectly, or forgetting the constant of integration. Keep all $y$ terms on one side and all $x$ terms on the other.',
+  'trapezium': 'A common slip is forgetting the two end y-values are not doubled. Only the middle y-values are multiplied by 2.',
+  'volumes-revolution': 'A common slip is forgetting to square $y$ or forgetting the factor $\\pi$. Square the function before you integrate.',
+  'vectors': 'A common slip is a sign error in the components, or using the wrong direction in a dot product. Write each component in the same order.',
+  'vectors-3d': 'A common slip is dropping one of the three components. Use all three components in the magnitude, dot product and line equation.',
+  'numerical-methods': 'A common slip is rounding too early. Keep full accuracy in each iteration and round only the final answer.',
+  'diff-essentials': 'A common slip is forgetting the inner derivative or a minus sign. Check each standard derivative, then apply the chain rule.',
+  'diff-single-rule': 'A common slip is a sign error in the quotient rule, or swapping $u$ and $v$. Write $u$ and $v$ first, then substitute carefully.',
+  'diff-combined-rules': 'A common slip is dropping one part of a combined rule. Split the expression into clear parts and differentiate each part separately.',
+  'diff-implicit': 'A common slip is forgetting to multiply the derivative of a $y$ term by $dy/dx$. Differentiate every $y$ term as a function of $x$.',
+  'diff-inverse-trig': 'A common slip is forgetting the chain rule for the inner function, or missing a minus sign. Differentiate the inner function as well.',
+  'data-summary': 'A common slip is using the wrong quartile position or dividing by $n-1$. For grouped or listed data, follow the method the question expects.',
+  'histograms': 'A common slip is using frequency instead of frequency density on the vertical axis. Frequency density is frequency divided by class width.',
+  'boxplots-outliers': 'A common slip is using the wrong quartiles or forgetting the 1.5 in the fences. Find $Q_1$, $Q_3$ and IQR first.',
+  'regression-correlation': 'A common slip is swapping the gradient and intercept, or using the regression line backwards. The line always predicts $y$ from $x$.',
+  'probability-rules': 'A common slip is adding probabilities without subtracting the overlap, or assuming independence without a reason. Check whether the events can happen together.',
+  'conditional-probability': 'A common slip is dividing by the wrong total. Conditional probability restricts the sample space to the condition, so divide by $P(B)$.',
+  'discrete-random-variables': 'A common slip is forgetting to subtract $[E(X)]^2$ in the variance, or using $E(X)^2$ instead of $E(X^2)$. Check that the probabilities sum to 1.',
+  'binomial-distribution': 'A common slip is using the wrong number of trials or forgetting the complement for at least or at most questions. Write down $n$, $p$ and what $X$ counts.',
+  'normal-distribution': 'A common slip is forgetting to standardise, or misreading the inequality direction. Sketch the normal curve and shade the area you need.',
+  'hypothesis-testing': 'A common slip is comparing with the significance level instead of the critical value or p-value, or not writing the conclusion in context. State $H_0$ and $H_1$ first.',
+  'correlation-hypothesis': 'A common slip is using the wrong degrees of freedom or the wrong tail. Check $n$ and the critical value for the correct significance level.',
+  'sampling-methods': 'A common slip is naming a method without its defining feature, or giving a reason that could apply to any sample. Link the reason to the method.',
+  'large-data-set': 'A common slip is using the wrong units or including cleaned values such as tr or n/a. Clean the data before you calculate.',
+  'distance-time-graphs': 'A common slip is reading a gradient as distance instead of speed, or confusing displacement with distance travelled. Gradient gives velocity.',
+  'suvat': 'A common slip is a sign error, or choosing an equation with two unknowns. List $s,u,v,a,t$, take one direction as positive and choose the equation with one unknown.',
+  'vertical-motion': 'A common slip is using $a=+g$ when taking upwards as positive, or ignoring the highest point. Fix the positive direction at the start and keep it.',
+  'kinematics-calculus': 'A common slip is differentiating when you should integrate, or forgetting the constant when integrating. Differentiate to go from displacement to velocity to acceleration.',
+  'projectiles': 'A common slip is using the same sign for both components, or treating horizontal velocity as changing. Resolve $u$ into parts and treat the two directions separately.',
+  'newton-laws': 'A common slip is leaving out a force, or using the wrong direction as positive. Draw a force diagram and resolve in the direction of motion.',
+  'connected-particles': 'A common slip is using different accelerations for particles joined by an inextensible string, or losing the tension. Write an equation for each particle.',
+  'friction': 'A common slip is forgetting the normal reaction, or using $F=\\mu R$ when the object is not at limiting equilibrium. Find $R$ first and check whether friction is limiting.',
+  'inclined-planes': 'A common slip is swapping sin and cos when resolving weight. The component along the plane uses $\\sin\\theta$; the perpendicular component uses $\\cos\\theta$.',
+  'moments': 'A common slip is using the wrong perpendicular distance, or forgetting a force acts at the pivot. Multiply each force by its perpendicular distance from the pivot.',
+  'work-energy-power': 'A common slip is mixing up work, kinetic energy and potential energy, or using the wrong distance. Identify the energy change first.',
+  'momentum-impulse': 'A common slip is a sign error for objects moving in opposite directions. Choose one direction as positive and keep it for every velocity.',
+};
+MC.TOPIC_MISCONCEPTIONS = TOPIC_MISCONCEPTIONS;
+
 // formulas shown under the hint, skip topics that dont need one
 const TOPIC_FORMULAS = {
   'indices-surds': ['\\sqrt{ab}=\\sqrt{a}\\sqrt{b}', '(a+\\sqrt{b})(a-\\sqrt{b})=a^{2}-b'],
@@ -318,7 +390,7 @@ const TOPIC_FORMULAS = {
 };
 MC.TOPIC_HINTS = TOPIC_HINTS;
 MC.TOPIC_FORMULAS = TOPIC_FORMULAS;
-MC.TOPICS.forEach(t => { if (!t.hint) t.hint = TOPIC_HINTS[t.id] || ''; t.formula = TOPIC_FORMULAS[t.id] || []; });
+MC.TOPICS.forEach(t => { if (!t.hint) t.hint = TOPIC_HINTS[t.id] || ''; t.formula = TOPIC_FORMULAS[t.id] || []; t.misconception = TOPIC_MISCONCEPTIONS[t.id] || ''; });
 
 // topics that default to no calculator, a single question can override this with its calc field
 const NO_CALC_TOPICS = new Set([
@@ -351,6 +423,7 @@ MC.baseGenerate = function (topicId, seed, level) {
   out.difficulty = Math.max(1, Math.min(3, Number(out.difficulty) || 2));
   out.diffLevel = out.difficulty;
   out.hint = out.hint || t.hint || TOPIC_HINTS[topicId] || '';
+  out.misconception = out.misconception || t.misconception || TOPIC_MISCONCEPTIONS[topicId] || '';
   out.formula = out.formula || t.formula || TOPIC_FORMULAS[topicId] || [];
   out.needsCalc = needsCalculator(out);
   if (out.area === 'mechanics' && out.tex) {

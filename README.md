@@ -64,14 +64,18 @@ You can choose from 67 topics across the A Level Maths course. Each topic is ali
 * Distance-time and displacement-time graphs
 <img width="1120" height="251" alt="image" src="https://github.com/user-attachments/assets/a79d9cc1-930b-4a22-9629-dc02db99cdcd" />
 
-### Get worked solutions and hints
+### Learn with hints, examples and step-by-step solutions
 
-When you answer a question, you can view a worked solution to help you understand the method. 
-You can even open a hint before you reveal the answer. The hint explains the method, and when a formula is needed for the question, the formula is shown underneath the hint. Hints don't reduce your streak or affect your score. Try not to use too many though!
+Practice helps most when it also helps you learn from mistakes.
+
+* **Two-stage hints.** Open a small hint first. If you are still stuck, ask for a stronger hint. The stronger hint gives more specific guidance and shows the formula for the question. Hints do not affect your score or streak.
+* **Worked examples.** Before you try a question, open a similar solved question. It uses the same topic and difficulty, and picks the same question style when it can, so you can see the full working before you start your own attempt.
+* **Step-by-step solutions.** When you reveal a solution, it shows one stage at a time. Try the next stage yourself, then reveal it. You can also press Show full solution to see everything at once.
+* **Explain my mistake.** If your checked answer is wrong, the site explains the likely misunderstanding. You also get an explanation after you mark an attempt as needs practice. It names the likely slip, a common trap for that topic and a way to fix it.
 
 The aim is not just to help you get the right answer. It is also to help you understand why that answer is correct.
 
-### Choose your difficulty
+### Difficulty that grows with you
 
 You can choose between three difficulty levels:
 
@@ -79,7 +83,7 @@ You can choose between three difficulty levels:
 * Standard (medium)
 * Challenge (hard)
 
-This lets you start with easier questions and work your way up when you feel ready.
+With Step up on, the site uses your past accuracy on the topic as a starting point. It moves up one level after two right answers in a row, and steps back down one level after a wrong answer. Each topic, mixed set and topic mix keeps its own level, so you can make progress at your own pace.
 
 ### Check your answers
 
@@ -127,12 +131,13 @@ You can switch between light and dark mode. On a desktop screen you can resize t
 1. Open the website.
 2. Choose Pure Maths, Statistics, Mechanics or mixed practice.
 3. Pick a topic.
-4. Choose your difficulty.
-5. Answer the question.
-6. Open a hint if you want one.
-7. Reveal the answer and read the solution.
-8. Mark yourself right or wrong.
-9. Keep practising and track your progress.
+4. Choose your difficulty. With Step up on, the site raises the level as you get questions right.
+5. Open a worked example if you want to see a similar solved question first.
+6. Answer the question.
+7. Open a small hint if you want one. Ask for a stronger hint if you are still stuck.
+8. Reveal the solution one step at a time, or show the full solution.
+9. Mark yourself right or wrong. If you get it wrong, read Explain my mistake.
+10. Keep practising and track your progress.
 
 You do NOT need to create an account to use the website.
 
@@ -190,13 +195,21 @@ A generator can choose different question types or harder numbers for each level
 
 ### Hints, formulas and calculator tags
 
-Every topic has a short method hint in `engine.js`. A topic can also have a list of formulas in `TOPIC_FORMULAS`. The formula list is attached to each generated question as `formula`, and `app.js` renders it under the hint text. A question can override the topic hint or formula if it needs its own version.
+Every topic has a small method hint in `engine.js`, plus a list of formulas in `TOPIC_FORMULAS`. `app.js` shows the small hint first. A stronger hint comes from the first step of the question or an optional `hintStrong` field, and the formula list is attached to each generated question as `formula`. A question can override the topic hint or formula if it needs its own version.
+
+Each topic also has a common misunderstanding in `TOPIC_MISCONCEPTIONS`. `app.js` uses this, together with the result from `answer-check.js`, to build the Explain my mistake box after a wrong answer.
 
 Calculator tagging uses two layers. A question can set `calc: true` or `calc: false`. If it does not set a value, `needsCalculator` checks the topic against the `NO_CALC_TOPICS` set. This lets individual questions override the topic default.
 
-### Worked solutions
+### Worked solutions and worked examples
 
 Topic generators build the solution steps at the same time as the question. Each step has an optional `lead` sentence and a LaTeX line in `tex`. The answer is calculated first, then the steps show the method using the same values. Some questions also include a solution graph generated by `graph.js`.
+
+In the app, the answer stays hidden until the last step is shown. Each click on Show next step reveals one more stage, and Show full solution reveals everything. Worked examples use the same topic and difficulty with a different seed, choose the closest matching question style, and show the full solution before the student tries their own question.
+
+### Difficulty progression
+
+With Step up on, each practice view keeps its own target level and right-answer streak in `adaptiveMap` inside `localStorage`. A new view starts from the student's past accuracy: Warm up by default, Standard after at least 4 answers with 70% right, and Challenge after at least 8 answers with 85% right. Two right answers in a row move the target up one allowed level, and a wrong answer moves it down one level.
 
 ### Large data set questions
 
