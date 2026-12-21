@@ -16,6 +16,16 @@ If you are not sure where to start, look for issues labelled `good first issue` 
 
 By taking part you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md). Please be kind and patient with other contributors.
 
+## Design and accessibility
+
+We aim for WCAG 2.2 AA across the site, in both light and dark themes.
+
+- Use the colour tokens in `assets/styles.css` instead of hard-coded colours. Keep text contrast at 4.5:1 or more and UI borders at 3:1 or more.
+- Give every interactive control a visible keyboard focus state, a clear label and a keyboard path. Dialogs close on Escape, keep focus inside while open and return focus to the button that opened them.
+- Never rely on colour alone to show a state. Add an icon, text or both.
+- Label every input, link hints and errors with `aria-describedby`, and announce messages with `role="alert"` or a status region.
+- Check new interface work with a keyboard and in light and dark mode before opening a pull request.
+
 ## How to clone the repository
 
 1. Fork the repo on GitHub so you have your own copy.

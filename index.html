@@ -80,9 +80,31 @@
       <span class="foot-sep">/</span>
       <a href="https://github.com/friendcodes/sigmamath/" target="_blank" rel="noopener">Open source on GitHub</a>
       <span class="foot-sep">/</span>
+      <button type="button" class="foot-link" data-act="report" data-report="general">Report a problem</button>
+      <span class="foot-sep">/</span>
       <span>Made by Mayukhjit</span>
     </footer>
   </main>
+</div>
+
+<!-- problem report modal, opened from the report button on a question -->
+<div class="report-modal" id="reportModal" hidden>
+  <div class="report-backdrop" data-act="closereport"></div>
+  <div class="report-dialog" id="reportDialog" role="dialog" aria-modal="true" aria-labelledby="reportTitle" aria-describedby="reportDesc" tabindex="-1">
+    <div class="report-head">
+      <div class="report-title-wrap">
+        <span class="report-mark" aria-hidden="true">!</span>
+        <div class="report-title-copy">
+          <h2 class="report-title" id="reportTitle">Report a problem</h2>
+          <p class="report-sub" id="reportDesc">Tell us what is wrong. Your report goes to the developer.</p>
+        </div>
+      </div>
+      <button type="button" class="icon-btn report-close" id="reportClose" data-act="closereport" aria-label="Close report form" title="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="report-body" id="reportBody"></div>
+  </div>
 </div>
 
 <!-- numworks calculator popup, opened from the calculator button on questions that allow one -->
@@ -116,6 +138,11 @@
 <script src="assets/legacy.js"></script>
 <script src="assets/engine.js"></script>
 <script src="assets/problem.js"></script>
+<script src="assets/answer-check.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cap-widget@0.1.69" defer></script>
+<script>
+  window.SIGMAMATH_CONFIG = { capEndpoint: '/cap/', reportEndpoint: '/api/report' };
+</script>
 <script src="assets/app.js"></script>
 </body>
 </html>

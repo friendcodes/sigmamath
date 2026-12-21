@@ -239,6 +239,31 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000/` in a browser.
 
+## Problem reports and human check
+
+The report button on each question needs a small server. It serves the site, issues and checks [Cap](https://trycap.dev) challenges, and sends reports to the developer. The Cap widget is pinned to `cap-widget@0.1.69` in `index.html`.
+
+1. Install the server dependency:
+
+```bash
+cd server && npm install
+```
+
+2. Copy `server/.env.example` to `server/.env` and fill in:
+
+* `CAP_SECRET`: at least 16 random bytes, for example `openssl rand -hex 32`. The secret stays on the server.
+* At least one report delivery channel: `GITHUB_TOKEN` (opens an issue in `friendcodes/sigmamath`), `REPORT_WEBHOOK_URL`, or `RESEND_API_KEY` with `REPORT_EMAIL_TO`.
+
+3. Start the server from the `server` folder:
+
+```bash
+npm start
+```
+
+Then open `http://localhost:3000/`. Reports are also saved to `server/data/reports.jsonl`, and every token is checked once on the server before a report is saved or sent.
+
+The pages call the same-origin endpoints `/cap/` and `/api/report` by default. To keep the site on static hosting and run the server elsewhere, set `window.SIGMAMATH_CONFIG` in `index.html` to the server's full HTTPS URLs and set `ALLOWED_ORIGINS` in `server/.env` to the site's origin.
+
 ## Contributing
 
 Contributions are very welcome, whether it is code, a new question generator, a checked worked solution or a docs fix. Read [CONTRIBUTING.md](CONTRIBUTING.md) for:

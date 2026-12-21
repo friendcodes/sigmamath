@@ -48,6 +48,7 @@ function svgIcon(name) {
     arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     puzzle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5h5v3.2a1.8 1.8 0 1 0 3.6 0h1.4v5h-3.2a1.8 1.8 0 1 0 0 3.6V20h-5v-3.2a1.8 1.8 0 1 1-3.6 0H4.5v-5h3.2a1.8 1.8 0 1 0 0-3.6H4.5v-5h5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
   return icons[name] || '';
 }
@@ -96,14 +97,7 @@ function answerRaw(q) {
   return q.answerTex || '';
 }
 function checkable(q) {
-  const raw = String(answerRaw(q) || '').trim();
-  if (!raw || raw.length > 120) return false;
-  if (/\\\\/.test(raw)) return false;
-  if (NOT_AUTO.test(raw)) return false;
-  const plain = raw.replace(/\\text\s*\{[^{}]*\}/g, ' ').replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}\\]/g, ' ').trim();
-  // only check things with a number in them, word answers are too fussy to mark
-  if (!/[0-9]/.test(plain)) return false;
-  return true;
+  return !!(MC.AnswerCheck && MC.AnswerCheck.checkable(q));
 }
 function fracToDiv(s) {
   let out = s, guard = 0;
@@ -733,6 +727,7 @@ function questionCardHtml(c, opts) {
     diffDots(q.difficulty) + '<span class="qcode" title="Question code">' + esc(q.code) + '</span>' +
     '</div><div class="qhead-tools"><span class="quickfire-tag">' + svgIcon('bolt') + (isTest ? 'Test' : 'Quickfire') + '</span>' +
     (q.needsCalc ? '<button type="button" class="calc-open-btn" data-act="calc" aria-label="Open the NumWorks calculator" title="Open calculator">' + svgIcon('calc') + '<span>Calculator</span></button>' : '') +
+    reportBtnHtml() +
     '</div></div>';
   const noMath = !q.tex && !q.questionGraph;
   h += '<p class="qprompt' + (noMath ? ' solo' : '') + '">' + inline(q.prompt) + '</p>';
@@ -741,12 +736,7 @@ function questionCardHtml(c, opts) {
   if (!c.revealed && c.hinted && q.hint) {
     h += '<div class="hint-box" role="note"><div class="hint-head"><span class="hint-tag">Hint</span></div><p class="hint-text">' + inline(q.hint) + '</p>' + hintFormulaHtml(q) + '</div>';
   }
-  if (!c.revealed && checkable(q)) {
-    h += '<div class="answer-box"><label class="answer-label" for="answerInput">Check your answer</label>' +
-      '<div class="answer-row"><input id="answerInput" class="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer, like 3/4 or 2x + 1" value="' + esc(c.typed || '') + '">' +
-      '<button type="button" class="btn check" data-act="checkanswer">Check</button></div>' +
-      '<p class="answer-note" role="status">' + esc(c.checkMsg || 'This just checks the answer. You still mark yourself after the reveal.') + '</p></div>';
-  }
+  if (!c.revealed && checkable(q)) h += answerBoxHtml(c);
   if (!c.revealed) {
     h += '<div class="qactions">';
     if (q.hint && !c.hinted) h += '<button type="button" class="btn ghost hint-btn" data-act="hint" title="Show a hint and the formula for this question.">' + svgIcon('bulb') + 'Hint</button>';
@@ -816,20 +806,128 @@ function closeCalc() {
   if (back) back.focus({ preventScroll: true });
 }
 
+// answer box: live preview, symbol keys and smart checking
+const ANSWER_NOTE_DEFAULT = 'This checks your answer. You still mark yourself after the reveal.';
+const ANSWER_INSERTS = {
+  frac: { text: '()/()', back: 4 }, pow: { text: '^()', back: 1 }, sqrt: { text: 'sqrt()', back: 1 },
+  pi: { text: 'pi', back: 0 }, theta: { text: 'theta', back: 0 }, le: { text: '<=', back: 0 }, ge: { text: '>=', back: 0 },
+  deg: { text: '°', back: 0 }, sin: { text: 'sin()', back: 1 }, cos: { text: 'cos()', back: 1 }, ln: { text: 'ln()', back: 1 },
+};
+let lastAnswerInput = null;
+function statusClass(status) {
+  if (status === 'right') return 'st-right';
+  if (status === 'close' || status === 'incomplete' || status === 'partial') return 'st-' + status;
+  if (status === 'wrong') return 'st-wrong';
+  return 'st-empty';
+}
+function getAnswers(c) {
+  if (!c.answers || typeof c.answers !== 'object') c.answers = {};
+  return c.answers;
+}
+function fieldAria(f, i, total) {
+  let name = '';
+  if (f.label) {
+    if (f.label.kind === 'math') name = String(f.label.tex || '').replace(/\\[a-zA-Z]+/g, '').replace(/[{}\s]/g, '');
+    else name = f.label.text || '';
+  }
+  if (!name) return total > 1 ? 'Your answer, part ' + (i + 1) : 'Your answer';
+  return 'Your answer for ' + name;
+}
+function answerPrefixHtml(f) {
+  if (!f.label) return '';
+  if (f.label.kind === 'part') return '<span class="ans-prefix">' + esc(f.label.text || '') + '</span>';
+  const body = f.label.kind === 'math' ? '<span class="ans-prefix-tex">' + K(f.label.tex, false) + '</span>' : esc(f.label.text || '');
+  return '<span class="ans-prefix">' + body + '<span class="ans-eq">=</span></span>';
+}
+function answerToolsHtml() {
+  const tools = [
+    ['frac', 'a/b', 'Fraction'], ['pow', 'x²', 'Power'], ['sqrt', '√', 'Square root'],
+    ['pi', 'π', 'Pi'], ['theta', 'θ', 'Theta'], ['le', '≤', 'Less than or equal'],
+    ['ge', '≥', 'Greater than or equal'], ['deg', '°', 'Degrees'], ['sin', 'sin', 'Sine'], ['cos', 'cos', 'Cosine'], ['ln', 'ln', 'Natural log'],
+  ];
+  return '<div class="answer-tools" role="group" aria-label="Insert maths symbol">' +
+    tools.map(t => '<button type="button" class="answer-tool" data-insert="' + t[0] + '" title="' + esc(t[2]) + '" aria-label="' + esc(t[2]) + '">' + esc(t[1]) + '</button>').join('') + '</div>';
+}
+function answerBoxHtml(c) {
+  const spec = MC.AnswerCheck.analyze(c.q);
+  if (!spec.checkable) return '';
+  const ans = getAnswers(c), res = c.checkResult;
+  const st = res && res.status ? statusClass(res.status) : '';
+  const note = res && res.message ? res.message : ANSWER_NOTE_DEFAULT;
+  let fields = '';
+  spec.fields.forEach((f, i) => {
+    const val = ans[f.key] || '';
+    const id = 'answerInput' + (i === 0 ? '' : '_' + f.key);
+    const prevTex = val.trim() ? MC.AnswerCheck.toLatex(val) : '';
+    fields += '<div class="answer-field' + (f.label ? ' has-prefix' : '') + '">' + answerPrefixHtml(f) +
+      '<div class="answer-field-main"><input id="' + id + '" class="answer-input" data-field="' + esc(f.key) + '" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(f.placeholder) + '" aria-label="' + esc(fieldAria(f, i, spec.fields.length)) + '" value="' + esc(val) + '">' +
+      '<div class="answer-preview' + (val.trim() ? ' show' : '') + '" aria-hidden="true">' + (prevTex ? K(prevTex, false) : '') + '</div></div></div>';
+  });
+  return '<div class="answer-box' + (st ? ' ' + st : '') + '" data-answer-box><div class="answer-label">Check your answer</div>' +
+    '<div class="answer-fields">' + fields + '</div>' + answerToolsHtml() +
+    '<div class="answer-row"><button type="button" class="btn check" data-act="checkanswer">Check</button><span class="answer-tip">Fractions and powers show as you type.</span></div>' +
+    '<p class="answer-note' + (st ? ' ' + st : '') + '" role="status">' + esc(note) + '</p></div>';
+}
+function updateAnswerPreview(input) {
+  const fieldEl = input.closest('.answer-field');
+  if (!fieldEl) return;
+  const prev = fieldEl.querySelector('.answer-preview');
+  if (!prev) return;
+  const val = input.value;
+  if (!val.trim()) { prev.innerHTML = ''; prev.classList.remove('show'); return; }
+  const tex = MC.AnswerCheck.toLatex(val);
+  prev.innerHTML = tex ? K(tex, false) : '';
+  prev.classList.toggle('show', !!tex);
+}
+function insertAnswerText(kind, input) {
+  const spec = ANSWER_INSERTS[kind];
+  if (!spec || !input) return;
+  const start = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+  const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : input.value.length;
+  const v = input.value;
+  input.value = v.slice(0, start) + spec.text + v.slice(end);
+  const pos = start + spec.text.length - spec.back;
+  input.focus({ preventScroll: true });
+  try { input.setSelectionRange(pos, pos); } catch (err) { /* ignore */ }
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function clearAnswerResultUI(input) {
+  const c = state.current;
+  if (!c || !c.checkResult) return;
+  c.checkResult = null; c.checkMsg = '';
+  const box = input.closest('.answer-box');
+  if (!box) return;
+  box.classList.remove('st-right', 'st-close', 'st-incomplete', 'st-partial', 'st-wrong', 'st-empty');
+  const note = box.querySelector('.answer-note');
+  if (note) {
+    note.classList.remove('st-right', 'st-close', 'st-incomplete', 'st-partial', 'st-wrong', 'st-empty');
+    note.textContent = ANSWER_NOTE_DEFAULT;
+  }
+}
+
 // answer actions
 function checkAnswer() {
   const c = state.current;
   if (!c || !c.q || c.revealed) return;
-  const input = $('#answerInput');
-  const typed = input ? input.value : (c.typed || '');
-  c.typed = typed;
-  const res = gradeAnswer(c.q, typed);
-  if (res === 'right') c.checkMsg = 'Nice, that matches the answer. Reveal it to see the full working.';
-  else if (res === 'wrong') c.checkMsg = 'Not quite. Check your working and try again, or reveal the answer.';
-  else c.checkMsg = 'Type something first, then press Check.';
+  const spec = MC.AnswerCheck.analyze(c.q);
+  if (!spec.checkable) return;
+  const ans = getAnswers(c);
+  document.querySelectorAll('.answer-box .answer-input').forEach(inp => {
+    const k = inp.getAttribute('data-field');
+    if (k) ans[k] = inp.value;
+  });
+  const res = MC.AnswerCheck.grade(c.q, ans);
+  c.checkResult = res;
+  c.checkMsg = res.message || '';
   renderCurrentQuestion();
-  const next = $('#answerInput');
-  if (next) { next.focus({ preventScroll: true }); if (res !== 'right' && res !== 'wrong') next.select(); }
+  const next = document.querySelectorAll('.answer-box .answer-input');
+  if (next.length) {
+    let target = next[0];
+    if (res.status === 'incomplete' || res.status === 'empty') {
+      for (const inp of next) { if (!inp.value.trim()) { target = inp; break; } }
+    }
+    target.focus({ preventScroll: true });
+  }
 }
 function revealCurrent() {
   const c = state.current;
@@ -1342,7 +1440,8 @@ function problemMultipartHtml(s) {
   let h = '<article class="qcard prob-card area-' + area + '" id="probCard" data-glyph="∞">';
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Linked problem</span>' + probMarkPills(p) +
     '<span class="qstat-chip marks-chip">' + marks + ' marks</span><span class="qstat-chip time-chip">' + estimateTime(marks) + '</span>' +
-    (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') + '</div></div>';
+    (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') +
+    '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">' + esc(p.lead || 'Part (b) uses the result from part (a).') + '</p>';
   p.parts.forEach((q, i) => {
     const letter = i === 0 ? 'a' : 'b';
@@ -1366,7 +1465,8 @@ function problemSpotHtml(s) {
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Spot the mistake</span>' +
     '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + (t ? pillYear(t.year) : '') + pillArea(q.area) +
     '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' +
-    (q.needsCalc ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div></div>';
+    (q.needsCalc ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') +
+    '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">One line of this worked solution has been changed so that it is wrong. Pick the wrong line, then reveal the answer.</p>';
   h += '<p class="qprompt">' + inline(q.prompt) + '</p>' + (q.tex ? '<div class="qplate">' + K(q.tex, true) + '</div>' : '');
   h += '<ol class="steps spot-steps">';
@@ -1388,7 +1488,7 @@ function problemSpotHtml(s) {
 function problemOddHtml(s) {
   const p = s.p;
   let h = '<article class="qcard prob-card area-pure" id="probCard" data-glyph="?">';
-  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Which answer is wrong?</span>' + probMarkPills(p) + '<span class="qstat-chip marks-chip">4 marks</span><span class="qstat-chip time-chip">4 minutes</span>' + (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div></div>';
+  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Which answer is wrong?</span>' + probMarkPills(p) + '<span class="qstat-chip marks-chip">4 marks</span><span class="qstat-chip time-chip">4 minutes</span>' + (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">Four short questions from different topics. Exactly one claimed answer is wrong. Pick the wrong one, then reveal the answer.</p>';
   h += '<div class="odd-grid">';
   p.options.forEach((o, i) => {
@@ -1407,6 +1507,296 @@ function problemOddHtml(s) {
   if (s.revealed) h += problemMarkPanel(s);
   else h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probreveal">Reveal answer ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probnext">New problem</button></div>';
   return h + '</article>';
+}
+
+// problem reports
+const REPORT_TYPES = [
+  { id: 'incorrect-question', label: 'Incorrect question', hint: 'The question itself is wrong or missing information.' },
+  { id: 'incorrect-answer', label: 'Incorrect answer', hint: 'The answer shown is not the correct answer.' },
+  { id: 'typo', label: 'Typo or wording', hint: 'A spelling, wording or maths formatting mistake.' },
+  { id: 'makes-no-sense', label: 'Question does not make sense', hint: 'It is confusing or impossible to follow.' },
+  { id: 'wrong-solution', label: 'Wrong worked solution', hint: 'One of the steps in the solution is wrong.' },
+  { id: 'other', label: 'Something else', hint: 'Another problem with this question.' },
+];
+const REPORT_GITHUB_NEW = 'https://github.com/friendcodes/sigmamath/issues/new/choose';
+let reportState = null;
+let reportReturnFocus = null;
+function reportBtnHtml() {
+  return '<button type="button" class="report-open-btn" data-act="report" aria-label="Report a problem with this question" title="Report a problem with this question">' + svgIcon('flag') + '<span>Report</span></button>';
+}
+function reportConfig() {
+  const cfg = window.SIGMAMATH_CONFIG || {};
+  return {
+    capEndpoint: typeof cfg.capEndpoint === 'string' && cfg.capEndpoint ? cfg.capEndpoint : '/cap/',
+    reportEndpoint: typeof cfg.reportEndpoint === 'string' && cfg.reportEndpoint ? cfg.reportEndpoint : '/api/report',
+  };
+}
+function reportContextFor(trigger) {
+  if (trigger && trigger.getAttribute('data-report') === 'general') return { code: '', topic: '', difficulty: '', kind: 'general' };
+  if (state.view === 'problem' && state.problem && state.problem.p) {
+    const p = state.problem.p;
+    if (p.format === 'multipart') {
+      const parts = p.parts || [];
+      return {
+        code: parts.map(q => q.code).filter(Boolean).join(' + ').slice(0, 300),
+        topic: (p.topics || []).map(t => t.name).filter(Boolean).join(', ').slice(0, 120),
+        difficulty: parts[0] ? parts[0].difficulty : '', kind: 'problem',
+      };
+    }
+    if (p.format === 'spot' && p.q) {
+      return { code: String(p.q.code || ''), topic: String(p.q.topicName || ''), difficulty: p.q.difficulty || '', kind: 'problem' };
+    }
+    if (p.options) {
+      return {
+        code: p.options.map(o => o.q && o.q.code).filter(Boolean).join(' + ').slice(0, 300),
+        topic: Array.from(new Set(p.options.map(o => o.q && o.q.topicName).filter(Boolean))).join(', ').slice(0, 120),
+        difficulty: '', kind: 'problem',
+      };
+    }
+  }
+  const q = state.current && state.current.q;
+  if (!q) return { code: '', topic: '', difficulty: '', kind: 'general' };
+  return { code: String(q.code || ''), topic: String(q.topicName || ''), difficulty: q.difficulty || '', kind: 'question' };
+}
+function reportTypeCardsHtml(selected) {
+  return REPORT_TYPES.map(t => {
+    const on = selected === t.id;
+    return '<label class="report-type' + (on ? ' on' : '') + '"><input type="radio" name="reportType" value="' + t.id + '"' + (on ? ' checked' : '') + '>' +
+      '<span class="report-type-copy"><strong>' + esc(t.label) + '</strong><span>' + esc(t.hint) + '</span></span></label>';
+  }).join('');
+}
+function reportContextHtml(ctx) {
+  if (!ctx || !ctx.code) return '';
+  return '<div class="report-context"><span class="report-context-label">Question</span><code class="report-code">' + esc(ctx.code) + '</code>' +
+    (ctx.topic ? '<span class="report-context-topic">' + esc(ctx.topic) + '</span>' : '') + '</div>';
+}
+function reportFormHtml(rs) {
+  const cfg = reportConfig();
+  const ctx = rs.ctx || {};
+  return '<form class="report-form" id="reportForm" novalidate>' +
+    reportContextHtml(ctx) +
+    '<div class="report-alert-slot" id="reportAlertSlot"></div>' +
+    '<fieldset class="report-fieldset" id="reportTypeFieldset" aria-describedby="reportTypeHint">' +
+      '<legend class="report-legend">What is wrong? <span class="report-req">Required</span></legend>' +
+      '<p class="report-hint" id="reportTypeHint">Pick the one that fits best.</p>' +
+      '<div class="report-types">' + reportTypeCardsHtml(rs.type) + '</div>' +
+    '</fieldset>' +
+    '<div class="report-field" id="reportDetailsField">' +
+      '<label class="report-label" for="reportDetails">More details <span class="report-optional">(optional)</span></label>' +
+      '<textarea id="reportDetails" class="report-textarea" name="details" rows="3" maxlength="1500" placeholder="Example: The answer says x = 5, but I worked out x = 7." aria-describedby="reportDetailsHint">' + esc(rs.details) + '</textarea>' +
+      '<p class="report-hint" id="reportDetailsHint">Do not include personal information. ' + (ctx.code ? 'The question code is added automatically.' : 'The page address is added automatically.') + '</p>' +
+    '</div>' +
+    '<div class="report-cap">' +
+      '<div class="report-cap-label">Human check <span class="report-req">Required</span></div>' +
+      '<cap-widget data-cap-api-endpoint="' + esc(cfg.capEndpoint) + '" data-cap-i18n-initial-state="I am human" data-cap-i18n-solved-label="Verified"></cap-widget>' +
+      '<p class="report-hint" id="reportCapHint">This stops spam. The check runs in your browser.</p>' +
+    '</div>' +
+    '<div class="report-actions"><button type="button" class="btn ghost" data-act="closereport">Cancel</button><button type="submit" class="btn primary" id="reportSubmit">Send report</button></div>' +
+  '</form>';
+}
+function openReport(trigger) {
+  const modal = $('#reportModal');
+  if (!modal) return;
+  if (document.body.classList.contains('calc-open')) closeCalc();
+  reportReturnFocus = trigger || document.activeElement;
+  reportState = { ctx: reportContextFor(trigger), type: '', details: '', submitting: false, error: '', fieldError: '', sent: null };
+  const desc = $('#reportDesc');
+  if (desc) desc.textContent = reportState.ctx.code
+    ? (reportState.ctx.code.length > 80 ? 'This problem is attached automatically. Your report goes to the developer.' : 'Question ' + reportState.ctx.code + ' is attached automatically. Your report goes to the developer.')
+    : 'Tell us what is wrong with the page. Your report goes to the developer.';
+  modal.hidden = false;
+  document.body.classList.add('report-open');
+  const body = $('#reportBody');
+  if (body) body.innerHTML = reportFormHtml(reportState);
+  startReportCap();
+  const dialog = $('#reportDialog');
+  if (dialog) dialog.focus({ preventScroll: true });
+}
+function closeReport() {
+  const modal = $('#reportModal');
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.classList.remove('report-open');
+  reportState = null;
+  if (reportReturnFocus && document.body.contains(reportReturnFocus) && typeof reportReturnFocus.focus === 'function') {
+    reportReturnFocus.focus({ preventScroll: true });
+  }
+  reportReturnFocus = null;
+}
+function reportAlertHtml(kind, text) {
+  const ok = kind === 'ok';
+  const action = ok || /github/i.test(text) ? '' : ' <a class="report-alert-link" href="' + REPORT_GITHUB_NEW + '" target="_blank" rel="noopener">Report it on GitHub instead</a>';
+  return '<div class="report-alert ' + (ok ? 'ok' : 'err') + '" role="' + (ok ? 'status' : 'alert') + '"><span class="report-alert-ico" aria-hidden="true">' + (ok ? '✓' : '!') + '</span><div class="report-alert-copy"><span>' + esc(text) + '</span>' + action + '</div></div>';
+}
+function setReportError(text) {
+  const slot = $('#reportAlertSlot');
+  if (slot) slot.innerHTML = text ? reportAlertHtml('err', text) : '';
+}
+function clearReportFieldError() {
+  if (!reportState || !reportState.fieldError) return;
+  const which = reportState.fieldError;
+  reportState.fieldError = '';
+  if (which === 'type') {
+    const fs = $('#reportTypeFieldset');
+    if (fs) {
+      fs.classList.remove('has-error');
+      fs.removeAttribute('aria-invalid');
+      fs.setAttribute('aria-describedby', 'reportTypeHint');
+      const err = $('#reportTypeError');
+      if (err) err.remove();
+    }
+  } else if (which === 'details') {
+    const dfield = $('#reportDetailsField'), ta = $('#reportDetails');
+    if (dfield) dfield.classList.remove('has-error');
+    if (ta) { ta.removeAttribute('aria-invalid'); ta.setAttribute('aria-describedby', 'reportDetailsHint'); }
+    const err = $('#reportDetailsError');
+    if (err) err.remove();
+  }
+}
+function clearReportError() {
+  if (!reportState) return;
+  if (reportState.error) { reportState.error = ''; setReportError(''); }
+  clearReportFieldError();
+}
+function showReportFieldError(which) {
+  const rs = reportState;
+  if (!rs) return;
+  rs.fieldError = which;
+  rs.error = '';
+  setReportError('');
+  if (which === 'type') {
+    const fs = $('#reportTypeFieldset');
+    if (!fs) return;
+    fs.classList.add('has-error');
+    fs.setAttribute('aria-invalid', 'true');
+    fs.setAttribute('aria-describedby', 'reportTypeHint reportTypeError');
+    let err = $('#reportTypeError');
+    if (!err) {
+      err = document.createElement('p');
+      err.className = 'report-field-error';
+      err.id = 'reportTypeError';
+      err.innerHTML = '<span aria-hidden="true">!</span>Choose what is wrong before sending.';
+      fs.appendChild(err);
+    }
+  } else if (which === 'details') {
+    const dfield = $('#reportDetailsField'), ta = $('#reportDetails');
+    if (!dfield) return;
+    dfield.classList.add('has-error');
+    if (ta) { ta.setAttribute('aria-invalid', 'true'); ta.setAttribute('aria-describedby', 'reportDetailsHint reportDetailsError'); }
+    let err = $('#reportDetailsError');
+    if (!err) {
+      err = document.createElement('p');
+      err.className = 'report-field-error';
+      err.id = 'reportDetailsError';
+      err.innerHTML = '<span aria-hidden="true">!</span>Tell us a little about the problem before sending.';
+      dfield.appendChild(err);
+    }
+  }
+}
+function setReportSubmitting(on) {
+  const form = $('#reportForm');
+  const btn = $('#reportSubmit');
+  if (form) form.setAttribute('aria-busy', on ? 'true' : 'false');
+  if (!btn) return;
+  btn.disabled = !!on;
+  btn.innerHTML = on ? '<span class="report-spinner" aria-hidden="true"></span>Sending…' : 'Send report';
+}
+function startReportCap() {
+  const tryStart = () => {
+    const w = document.querySelector('#reportForm cap-widget');
+    if (!w) return true;
+    if (typeof w.solve !== 'function') return false;
+    try { Promise.resolve(w.solve()).catch(() => {}); } catch (e) { /* widget reports its own error */ }
+    return true;
+  };
+  if (tryStart()) return;
+  let tries = 0;
+  const timer = setInterval(() => {
+    if (tryStart() || ++tries > 40 || !reportState || reportState.submitting || reportState.sent) clearInterval(timer);
+  }, 250);
+}
+function resetReportCap() {
+  const wrap = document.querySelector('#reportForm .report-cap');
+  const old = wrap && wrap.querySelector('cap-widget');
+  if (!wrap || !old) return;
+  const fresh = document.createElement('cap-widget');
+  fresh.setAttribute('data-cap-api-endpoint', old.getAttribute('data-cap-api-endpoint') || reportConfig().capEndpoint);
+  fresh.setAttribute('data-cap-i18n-initial-state', 'I am human');
+  fresh.setAttribute('data-cap-i18n-solved-label', 'Verified');
+  old.replaceWith(fresh);
+  startReportCap();
+}
+function submitReport() {
+  const rs = reportState;
+  const form = $('#reportForm');
+  if (!rs || !form || rs.submitting) return;
+  const checked = form.querySelector('input[name="reportType"]:checked');
+  const ta = $('#reportDetails');
+  rs.type = checked ? checked.value : '';
+  rs.details = ta ? ta.value : '';
+  clearReportError();
+  if (!rs.type) {
+    showReportFieldError('type');
+    if (!checked) { const first = form.querySelector('input[name="reportType"]'); if (first) first.focus({ preventScroll: true }); }
+    return;
+  }
+  if (rs.type === 'other' && !rs.details.trim()) {
+    showReportFieldError('details');
+    if (ta) ta.focus({ preventScroll: true });
+    return;
+  }
+  const widget = form.querySelector('cap-widget');
+  const token = (widget && (widget.token || (widget.querySelector('input[name="cap-token"]') || {}).value)) || '';
+  if (!token) {
+    const capReady = !!(window.customElements && window.customElements.get('cap-widget'));
+    setReportError(capReady ? 'Complete the human check before sending your report.' : 'The human check could not load. Check your connection, then try again.');
+    if (widget && typeof widget.focus === 'function') widget.focus({ preventScroll: true });
+    return;
+  }
+  rs.submitting = true;
+  setReportSubmitting(true);
+  fetch(reportConfig().reportEndpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      type: rs.type, details: rs.details.trim(), code: rs.ctx.code || '', topic: rs.ctx.topic || '',
+      difficulty: rs.ctx.difficulty || '', page: location.href, 'cap-token': token,
+    }),
+  }).then(async res => {
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || data.ok !== true) {
+      const err = new Error((data && data.error) || 'The report could not be sent. Try again in a moment.');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }).then(data => {
+    if (reportState !== rs) return;
+    rs.submitting = false;
+    rs.sent = { id: data && data.id };
+    const body = $('#reportBody');
+    if (!body) return;
+    const ref = rs.ctx.code ? (rs.ctx.code.length > 60 ? ' The question details were included.' : ' Question ' + rs.ctx.code + ' was included.') : '';
+    body.innerHTML = '<div class="report-done">' + reportAlertHtml('ok', 'Thanks. Your report was sent to the developer.' + ref) +
+      '<div class="report-actions"><button type="button" class="btn primary" data-act="closereport">Close</button></div></div>';
+    const btn = body.querySelector('[data-act="closereport"]');
+    if (btn) btn.focus({ preventScroll: true });
+  }).catch(err => {
+    if (reportState !== rs) return;
+    rs.submitting = false;
+    setReportSubmitting(false);
+    let msg;
+    if (err && err.status === 403) { msg = 'The human check was not accepted. Complete it again, then send your report.'; resetReportCap(); }
+    else if (err && err.status === 429) msg = 'Too many reports were sent from this connection. Wait a few minutes and try again.';
+    else if (err && err.status === 400) msg = err.message || 'Check the form and try again.';
+    else if (err && err.status === 503) msg = 'Reporting is not available on this server yet.';
+    else if (err && (err.status === 404 || err.status === 405)) msg = 'Reporting is not connected on this copy of the site.';
+    else if (!err || !err.status) msg = 'Could not reach the server. Check your connection, then try again.';
+    else msg = 'The report could not be sent. Try again in a moment.';
+    rs.error = msg;
+    setReportError(msg);
+  });
 }
 
 // theme and mobile sidebar
@@ -1511,6 +1901,14 @@ document.addEventListener('click', e => {
   if (probFmtBtn) { state.problemFormat = probFmtBtn.getAttribute('data-probformat'); state.problem = null; probToken++; renderProblem(); return; }
   const routeBtn = t.closest('[data-route]');
   if (routeBtn && state.current) { state.current.route = Number(routeBtn.getAttribute('data-route')) || 0; renderCurrentQuestion(); return; }
+  const insertBtn = t.closest('[data-insert]');
+  if (insertBtn) {
+    const box = insertBtn.closest('.answer-box');
+    let input = lastAnswerInput;
+    if (!input || !document.body.contains(input) || (box && !box.contains(input))) input = box ? box.querySelector('.answer-input') : null;
+    if (input) insertAnswerText(insertBtn.getAttribute('data-insert'), input);
+    return;
+  }
   const actBtn = t.closest('[data-act]');
   if (!actBtn) return;
   const act = actBtn.getAttribute('data-act');
@@ -1542,25 +1940,67 @@ document.addEventListener('click', e => {
     case 'probreveal': problemReveal(); break;
     case 'probmark': problemMark(actBtn.getAttribute('data-result')); break;
     case 'spotpick': case 'oddpick': problemPick(Number(actBtn.getAttribute('data-idx'))); break;
+    case 'report': openReport(actBtn); break;
+    case 'closereport': closeReport(); break;
   }
 });
+document.addEventListener('focusin', e => {
+  const t = e.target;
+  if (t && t.classList && t.classList.contains('answer-input')) lastAnswerInput = t;
+});
 document.addEventListener('input', e => {
-  if (e.target && e.target.id === 'answerInput' && state.current) state.current.typed = e.target.value;
+  const t = e.target;
+  if (t && t.id === 'reportDetails' && reportState) {
+    reportState.details = t.value;
+    if (reportState.fieldError === 'details') clearReportFieldError();
+    if (reportState.error) { reportState.error = ''; setReportError(''); }
+  }
+  if (!t || !t.classList || !t.classList.contains('answer-input') || !state.current) return;
+  const key = t.getAttribute('data-field') || 'f0';
+  const ans = getAnswers(state.current);
+  ans[key] = t.value;
+  if (key === 'f0') state.current.typed = t.value;
+  updateAnswerPreview(t);
+  clearAnswerResultUI(t);
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t && t.name === 'reportType' && t.closest && t.closest('#reportForm') && reportState) {
+    reportState.type = t.value;
+    if (t.form) t.form.querySelectorAll('.report-type').forEach(l => l.classList.toggle('on', l.contains(t)));
+    clearReportError();
+    return;
+  }
   if (t && t.id === 'sortSelect') {
     state.filters.sort = t.value; save(); renderSidebar(); renderControls();
   }
 });
+document.addEventListener('submit', e => {
+  const form = e.target;
+  if (form && form.id === 'reportForm') { e.preventDefault(); submitReport(); }
+});
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Escape') {
+    if (reportState) { e.preventDefault(); closeReport(); return; }
     if (document.body.classList.contains('calc-open')) { e.preventDefault(); closeCalc(); return; }
     if (document.body.classList.contains('nav-open')) { e.preventDefault(); closeSidebar(true); }
     return;
   }
   const target = e.target;
+  if (reportState) {
+    if (e.key === 'Tab') {
+      const dialog = $('#reportDialog');
+      const items = dialog ? Array.from(dialog.querySelectorAll('button, input, textarea, select, a[href], cap-widget')).filter(el => !el.disabled && !el.hidden && el.getClientRects().length) : [];
+      if (items.length) {
+        const first = items[0], last = items[items.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || active === dialog)) { e.preventDefault(); last.focus(); return; }
+        if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); return; }
+      }
+    }
+    return;
+  }
   if (document.body.classList.contains('calc-open') && e.key === 'Tab') {
     // keep keyboard focus inside the calculator modal
     const modal = $('#calcModal');
@@ -1571,7 +2011,7 @@ document.addEventListener('keydown', e => {
       if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
     }
   }
-  if (target && target.id === 'answerInput' && e.key === 'Enter') { e.preventDefault(); checkAnswer(); return; }
+  if (target && target.classList && target.classList.contains('answer-input') && e.key === 'Enter') { e.preventDefault(); checkAnswer(); return; }
   const tag = (target && target.tagName || '').toLowerCase();
   const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
   if (isInput) return;
