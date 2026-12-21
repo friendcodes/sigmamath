@@ -40,7 +40,7 @@ git checkout -b fix/my-change
 
 ## How to run SigmaMath locally
 
-SigmaMath is a static site. Every file is plain HTML, CSS and JavaScript, and all the libraries (KaTeX for maths) are already in `assets/`. There is nothing to install and no build command.
+The main SigmaMath website is static. It uses HTML, CSS and JavaScript, and the libraries (including KaTeX) are already in `assets/`. There is nothing to install to run the main site locally. The report form uses a separate Cloudflare Worker in `workers/reports/`, so changes to the report backend need to be tested and deployed separately.
 
 Start a local web server from the project folder:
 
@@ -249,6 +249,24 @@ A few style notes:
 - Follow the style of the file you are editing. The code is plain ES2017 JavaScript in IIFE modules with no build tools.
 - Keep comments short, lowercase and in a casual human voice. Do not use long separator comments or em dashes.
 - Do not commit generated files, editor settings or `node_modules`.
-- Never paste real keys or personal data. The site has no backend and should stay that way.
+- Never paste real keys, tokens or personal data into GitHub. The report service uses Cloudflare secrets for its private keys. Keep those values in Cloudflare and never commit them to the repository.
+- The report backend is separate from the static website. If you change files in `workers/reports/`, test and deploy that Worker separately. Do not deploy it using the main website's Worker configuration.
+- The main website's Cloudflare Worker deploys from `main`. Be careful when merging into `main`, because a merge can trigger a live website deployment.
+
+## The report form and backend
+
+I added a report form so students can tell me when a question, answer or page has a problem. The form is part of the frontend in `assets/app.js`, `assets/styles.css` and `index.html`. The frontend sends submissions to `https://reports.sigmamath.me`.
+
+The report service runs as its own Cloudflare Worker. It checks the CAPTCHA, saves report details in a Cloudflare D1 database and sends an email notification. It is not part of the main static site deployment.
+
+If you work on the report service:
+
+1. Make your changes inside `workers/reports/`.
+2. Keep all secret values in Cloudflare. Do not add `.env` files, API keys or CAPTCHA secrets to Git.
+3. Check the Worker configuration before deploying. It should target the separate `sigmamath-reports` Worker, not the main `alevelmaths` Worker.
+4. Test the health endpoint and submit a clearly labelled test report from the preview site.
+5. Check that the report is received before calling the change finished.
+
+The report service currently accepts the website's production domains and the preview site. If you add another frontend domain, remember to update the Worker CORS allowlist as well.
 
 Thanks again for helping make free maths practice better for students.

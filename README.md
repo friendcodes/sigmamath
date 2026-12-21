@@ -3,7 +3,7 @@
 
 # SigmaMath
 
-A free website for A Level Maths revision. No account or login is needed for this, since everything runs on your device fully locally! No revision bloat, just the content, not locked behind accounts or paywalls! No ads either!
+A free website I made for A Level Maths revision. You do not need an account or login to practise. The questions, progress and saved questions mostly run or stay in your browser. I do use a small separate backend for the report form, so reports can be checked and sent to me. The main revision features are still free to use, with no ads or paywall.
 
 I made this website since I'm an A Level Maths student myself. Sometimes it might be hard understanding whether you truly understand a topic or not, and hence I made this tool to generate questions on the fly across the 3 math modules. It generates quickfire, math-only questions! Note, this does not simulate real exam question practice, since it would be impossible to generate those without depending on tools such as generative AI, so this simply generates infinite questions on topics, focusing only on the core math skills needed for A-level math! Please do continue doing real exam past papers, and textbook practice papers alongside this. 
 
@@ -140,7 +140,7 @@ You do NOT need to create an account to use the website.
 
 ### Tools and structure
 
-The website is a static site with no build step and no framework. It uses plain HTML, CSS and JavaScript. KaTeX is bundled in `assets/katex.js` and `assets/katex.css` for maths notation. The NumWorks calculator is loaded in an iframe from NumWorks. Progress is stored locally in the browser.
+The main website is a static site with no build step and no framework. It uses plain HTML, CSS and JavaScript. KaTeX is bundled in `assets/katex.js` and `assets/katex.css` for maths notation. The NumWorks calculator is loaded in an iframe from NumWorks. Progress is stored locally in the browser. The report form is the exception: it sends reports to a separate Cloudflare Worker.
 
 The main files are:
 
@@ -155,8 +155,9 @@ The main files are:
 * `assets/legacy.js`: the expression tree and differentiation engine used by the legacy differentiation topics.
 * `assets/graph.js`: small SVG graph renderer for questions and solutions that include a diagram.
 * `assets/problem.js`: the problem solving generator for linked problems, spot the mistake and which answer is wrong.
-* `assets/app.js`: all interface logic, including views, question rendering, answer revealing, self-marking, infinite tests, progress, review list, loading cards, sidebar controls and specification code display.
+* `assets/app.js`: all interface logic, including views, question rendering, answer revealing, self-marking, infinite tests, progress, review list, loading cards, sidebar controls, specification code display and the report form.
 * `assets/styles.css`: all layout, colour, animation and responsive styles.
+* `workers/reports/`: the separate Cloudflare Worker for report submissions. It checks CAPTCHA responses, stores report records in D1 and sends report notifications by email.
 
 ### How a question is generated
 
