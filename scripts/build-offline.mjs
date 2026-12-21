@@ -54,25 +54,35 @@ html = html
 
 const offlineTools = String.raw`
 <style id="sigmamath-offline-tools-style">
-  #sigmamath-offline-tools{position:fixed;z-index:100000;right:12px;bottom:12px;max-width:min(620px,calc(100vw - 24px));font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff}
-  #sigmamath-offline-tools .sm-panel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:#211944;box-shadow:0 4px 24px #0005}
-  #sigmamath-offline-tools .sm-message{flex:1 1 180px;min-width:0}
-  #sigmamath-offline-tools button,#sigmamath-offline-tools a{appearance:none;border:1px solid #ffffff55;border-radius:9px;padding:8px 10px;background:#ffffff14;color:#fff;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
-  #sigmamath-offline-tools button:focus-visible,#sigmamath-offline-tools a:focus-visible{outline:3px solid #c8bfff;outline-offset:2px}
-  #sigmamath-offline-tools .sm-update{background:#fff;color:#211944;border-color:#fff}
-  #sigmamath-offline-tools .sm-status{display:block;flex-basis:100%;font-size:12px;opacity:.86}
-  #sigmamath-offline-tools input{display:none}
+  #sigmamath-offline-tools{position:fixed;z-index:100000;right:12px;bottom:12px;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#241d3b}
+  #sm-settings-open{width:42px;height:42px;border:1px solid #d8d3e6;border-radius:50%;background:#fff;color:#392b68;box-shadow:0 2px 12px #0002;font-size:20px;cursor:pointer}
+  #sm-settings-dialog{display:none;position:fixed;inset:0;z-index:100001;background:#17132966;align-items:flex-end;justify-content:flex-end;padding:16px}
+  #sm-settings-dialog.open{display:flex}
+  #sm-settings-dialog .sm-card{width:min(440px,100%);max-height:min(80vh,620px);overflow:auto;border-radius:18px;background:#fff;color:#241d3b;box-shadow:0 12px 48px #0004;padding:18px}
+  #sm-settings-dialog .sm-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-size:18px;font-weight:750}
+  #sm-settings-dialog .sm-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+  #sm-settings-dialog button,#sm-settings-dialog a{appearance:none;border:1px solid #d8d3e6;border-radius:10px;padding:9px 12px;background:#f7f5fc;color:#302653;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
+  #sm-settings-dialog .sm-update{background:#392b68;color:#fff;border-color:#392b68}
+  #sm-settings-dialog .sm-status{display:block;margin-top:12px;padding:10px;border-radius:9px;background:#f4f2f8;color:#625b70;font-size:12px}
+  #sm-settings-dialog input{display:none}
+  #sm-settings-dialog button:focus-visible,#sm-settings-dialog a:focus-visible,#sm-settings-open:focus-visible{outline:3px solid #9b87ef;outline-offset:3px}
   [data-act="report"],.report-open-btn,#reportModal{display:none!important}
-  @media(max-width:520px){#sigmamath-offline-tools{left:8px;right:8px;bottom:8px;max-width:none}#sigmamath-offline-tools .sm-panel{gap:6px}#sigmamath-offline-tools button,#sigmamath-offline-tools a{font-size:12px;padding:8px}}
+  @media(max-width:520px){#sm-settings-dialog{padding:8px}#sm-settings-dialog .sm-card{max-height:85vh}}
 </style>
-<div id="sigmamath-offline-tools" aria-label="Offline edition tools">
-  <div class="sm-panel">
-    <span class="sm-message" id="sm-offline-message">Progress is saved on this device.</span>
-    <button type="button" id="sm-backup">Back up progress</button>
-    <button type="button" id="sm-restore">Restore backup</button>
-    <a id="sm-download-update" class="sm-update" hidden href="https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html">Download update</a>
-    <input id="sm-restore-file" type="file" accept="application/json,.json">
-    <span class="sm-status" id="sm-offline-status" role="status" aria-live="polite">Checking for updates when online…</span>
+<div id="sigmamath-offline-tools" aria-label="Offline edition settings">
+  <button type="button" id="sm-settings-open" aria-label="Settings" title="Settings">⚙</button>
+  <div id="sm-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="sm-settings-title">
+    <section class="sm-card">
+      <div class="sm-title"><span id="sm-settings-title">Settings</span><button type="button" id="sm-settings-close" aria-label="Close settings">✕</button></div>
+      <p>Progress is saved on this device.</p>
+      <div class="sm-actions">
+        <button type="button" id="sm-backup">Back up progress</button>
+        <button type="button" id="sm-restore">Restore backup</button>
+        <a id="sm-download-update" class="sm-update" hidden href="https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html">Download update</a>
+      </div>
+      <input id="sm-restore-file" type="file" accept="application/json,.json">
+      <span class="sm-status" id="sm-offline-status" role="status" aria-live="polite">Update status will appear here.</span>
+    </section>
   </div>
 </div>
 <script id="sigmamath-offline-tools">
@@ -84,10 +94,13 @@ const offlineTools = String.raw`
   var DOWNLOAD_URL = 'https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html';
   var status = document.getElementById('sm-offline-status');
   var update = document.getElementById('sm-download-update');
-  var message = document.getElementById('sm-offline-message');
   var fileInput = document.getElementById('sm-restore-file');
-
+  var dialog = document.getElementById('sm-settings-dialog');
   function setStatus(text) { status.textContent = text; }
+  document.getElementById('sm-settings-open').addEventListener('click', function () { dialog.classList.add('open'); document.getElementById('sm-settings-close').focus(); });
+  document.getElementById('sm-settings-close').addEventListener('click', function () { dialog.classList.remove('open'); document.getElementById('sm-settings-open').focus(); });
+  dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.classList.remove('open'); });
+  document.addEventListener('keydown', function (event) { if (event.key === 'Escape') dialog.classList.remove('open'); });
   function readProgress() {
     var raw = localStorage.getItem(STORE_KEY);
     if (!raw) throw new Error('No saved progress was found in this browser.');
@@ -96,14 +109,9 @@ const offlineTools = String.raw`
     return data;
   }
   function downloadBlob(blob, filename) {
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    var url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = filename; link.style.display = 'none';
+    document.body.appendChild(link); link.click(); link.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
   }
   document.getElementById('sm-backup').addEventListener('click', function () {
@@ -115,29 +123,20 @@ const offlineTools = String.raw`
   });
   document.getElementById('sm-restore').addEventListener('click', function () { fileInput.click(); });
   fileInput.addEventListener('change', function () {
-    var file = fileInput.files && fileInput.files[0];
-    if (!file) return;
+    var file = fileInput.files && fileInput.files[0]; if (!file) return;
     var reader = new FileReader();
     reader.onload = function () {
       try {
         var parsed = JSON.parse(String(reader.result || ''));
         var data = parsed && parsed.app === 'SigmaMath' && parsed.progress ? parsed.progress : parsed;
-        if (!data || typeof data !== 'object' || Array.isArray(data) ||
-            !('stats' in data || 'mastery' in data || 'revisit' in data || 'filters' in data)) {
-          throw new Error('This file does not look like a SigmaMath progress backup.');
-        }
+        if (!data || typeof data !== 'object' || Array.isArray(data) || !('stats' in data || 'mastery' in data || 'revisit' in data || 'filters' in data)) throw new Error('This file does not look like a SigmaMath progress backup.');
         localStorage.setItem(STORE_KEY, JSON.stringify(data));
-        setStatus('Progress restored. Reloading SigmaMath…');
-        location.reload();
+        setStatus('Progress restored. Reloading SigmaMath…'); location.reload();
       } catch (error) { setStatus(error.message || 'Could not restore this backup.'); }
     };
     reader.onerror = function () { setStatus('Could not read that backup file.'); };
-    reader.readAsText(file);
-    fileInput.value = '';
+    reader.readAsText(file); fileInput.value = '';
   });
-
-  // Check the published HTML version. The user downloads and replaces the file;
-  // the app never attempts to overwrite a OneDrive document itself.
   window.addEventListener('load', function () {
     fetch(VERSION_URL + '?version-check=' + Date.now(), { cache: 'no-store' })
       .then(function (response) { if (!response.ok) throw new Error('Update check unavailable'); return response.text(); })
@@ -146,11 +145,8 @@ const offlineTools = String.raw`
         if (match && match[1] && match[1] !== VERSION) {
           update.hidden = false;
           update.href = DOWNLOAD_URL;
-          message.textContent = 'A newer SigmaMath iPad edition is ready.';
-          setStatus('Back up progress first if you want an extra safety copy, then download the update and replace the old HTML file.');
-        } else {
-          setStatus('This iPad edition is up to date.');
-        }
+          setStatus('A newer iPad edition is available. Back up progress, download the update, then replace the old HTML file in OneDrive.');
+        } else { setStatus('This iPad edition is up to date.'); }
       })
       .catch(function () { setStatus('Could not check for updates. The offline app still works; connect to the internet to check again.'); });
   });
