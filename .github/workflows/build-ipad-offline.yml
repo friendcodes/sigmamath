@@ -1,0 +1,43 @@
+name: Build iPad offline edition
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'assets/**'
+      - 'scripts/build-offline.mjs'
+      - '.github/workflows/build-ipad-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out website
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Build standalone HTML
+        run: node scripts/build-offline.mjs
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+      - name: Check out offline branch
+        uses: actions/checkout@v4
+        with:
+          ref: ipad-offline
+          path: offline-branch
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish updated HTML
+        run: |
+          cp SigmaMath-Offline.html offline-branch/SigmaMath-Offline.html
+          cd offline-branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add SigmaMath-Offline.html
+          if git diff --cached --quiet; then
+            echo "Offline edition is already up to date."
+          else
+            git commit -m "Update iPad offline edition"
+            git push origin HEAD:ipad-offline
+          fi
