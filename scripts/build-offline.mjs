@@ -374,7 +374,43 @@ if (!html.includes('data-tool="highlighter"') || !html.includes('data-bg="graph"
   throw new Error('iPad whiteboard tools are incomplete.');
 }
 if (!html.includes('id="sm-settings-modal"') || !html.includes('sm-settings-dialog')) throw new Error('Offline settings dialog is missing.');
-const markupOnly = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+// Remove HTML raw-text elements with a small scanner rather than regex-based HTML filtering.
+// In HTML, script/style contents end at their matching closing tag.
+function stripRawTextElements(source, tagNames) {
+  let output = source;
+  for (const tagName of tagNames) {
+    const lower = output.toLowerCase();
+    const opening = '<' + tagName;
+    const closing = '</' + tagName;
+    let cursor = 0;
+    while (cursor < output.length) {
+      const start = lower.indexOf(opening, cursor);
+      if (start === -1) break;
+      const boundary = lower[start + opening.length];
+      if (boundary && boundary !== '>' && boundary !== '/' && !/\\s/.test(boundary)) {
+        cursor = start + opening.length;
+        continue;
+      }
+      const tagEnd = lower.indexOf('>', start + opening.length);
+      if (tagEnd === -1) break;
+      const endStart = lower.indexOf(closing, tagEnd + 1);
+      if (endStart === -1) {
+        output = output.slice(0, start);
+        break;
+      }
+      const endTagEnd = lower.indexOf('>', endStart + closing.length);
+      if (endTagEnd === -1) {
+        output = output.slice(0, start);
+        break;
+      }
+      output = output.slice(0, start) + output.slice(endTagEnd + 1);
+      cursor = start;
+    }
+  }
+  return output;
+}
+
+const markupOnly = stripRawTextElements(html, ['script', 'style']);
 if (/<iframe[^>]+src=/i.test(markupOnly)) throw new Error('An external iframe remains in the offline edition.');
 if (/<(?:img|source|video|audio)[^>]+src=["']https?:/i.test(markupOnly)) throw new Error('An external media request remains in the offline edition.');
 if (/<link[^>]+href=["']https?:\/\/(?!github\.com)/i.test(markupOnly) && !/rel=["']noopener["']/.test(markupOnly)) throw new Error('An external resource link remains in the offline edition.');
