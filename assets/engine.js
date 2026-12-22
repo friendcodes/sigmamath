@@ -9,13 +9,16 @@ function legacyGen(pool, generator, mode, promptText, levelPools) {
     const lvl = (level === 1 || level === 2 || level === 3) ? level : 2;
     const usePool = (levelPools && levelPools[lvl] && levelPools[lvl].length) ? levelPools[lvl] : pool;
     const r = U.rng((seed ^ 0x9e3779b9) >>> 0);
-    const type = usePool[r.int(0, usePool.length - 1)];
-    let item = null, lastErr = null;
+    let item = null, sol = null, lastErr = null;
     for (let j = 0; j < 8 && !item; j++) {
-      try { item = generator(type, (seed + j * 104729) >>> 0); } catch (e) { lastErr = e; }
+      const type = usePool[r.int(0, usePool.length - 1)];
+      try {
+        const it = generator(type, (seed + j * 104729) >>> 0);
+        const s = mode === 'implicit' ? I.explain(it) : mode === 'inverse' ? V.explain(it) : D.explain(it);
+        if (it && s) { item = it; sol = s; }
+      } catch (e) { lastErr = e; }
     }
     if (!item) throw lastErr || new Error('legacy generation failed');
-    const sol = mode === 'implicit' ? I.explain(item) : mode === 'inverse' ? V.explain(item) : D.explain(item);
     return {
       legacy: true, source: mode === 'implicit' ? 'implicit' : mode === 'inverse' ? 'inverse' : 'diff', mode,
       item, sol, prompt: promptText, tex: mode === 'implicit' ? item.tex : 'y = ' + item.tex,
@@ -82,24 +85,30 @@ MC.AREAS = [
 ];
 // which year each topic belongs to
 const TOPIC_YEAR = {
-  'indices-surds': 1, quadratics: 1, simultaneous: 1, inequalities: 1, 'factor-theorem': 1, binomial: 1,
-  'partial-fractions': 2, functions: 2, transformations: 1, proof: 2,
-  'straight-lines': 1, circles: 1, parametric: 2, arithmetic: 2, geometric: 2,
-  'trig-equations': 1, 'trig-identities': 2, 'r-form': 2, 'radians-sectors': 2,
-  logarithms: 2, 'exp-modelling': 2,
-  'tangents-normals': 1, 'stationary-points': 1, optimisation: 1, 'rates-of-change': 1, 'parametric-calculus': 2,
-  'indefinite-integrals': 1, 'definite-area': 1, 'integration-substitution': 2, 'integration-parts': 2,
-  'integration-partial-fractions': 2, 'differential-equations': 2, trapezium: 2, 'volumes-revolution': 2,
-  vectors: 2, 'vectors-3d': 2, 'numerical-methods': 2,
-  'diff-essentials': 2, 'diff-single-rule': 2, 'diff-combined-rules': 2, 'diff-implicit': 2, 'diff-inverse-trig': 2,
-  'data-summary': 1, histograms: 1, 'boxplots-outliers': 1, 'regression-correlation': 1,
-  'probability-rules': 1, 'conditional-probability': 2, 'discrete-random-variables': 1,
-  'binomial-distribution': 1, 'normal-distribution': 2, 'hypothesis-testing': 1, 'correlation-hypothesis': 2,
-  'sampling-methods': 2,
-  'large-data-set': 1,
-  suvat: 1, 'vertical-motion': 1, 'kinematics-calculus': 2, projectiles: 2, 'newton-laws': 1,
-  'distance-time-graphs': 1,
-  'connected-particles': 1, friction: 1, 'inclined-planes': 2, moments: 2, 'work-energy-power': 1, 'momentum-impulse': 2,
+  // Year 1 (AS) Pure
+  proof: 1, 'indices-surds': 1, quadratics: 1, simultaneous: 1, inequalities: 1, 'factor-theorem': 1,
+  functions: 1, transformations: 1, 'straight-lines': 1, circles: 1, binomial: 1,
+  'radians-sectors': 1, 'trig-equations': 1, 'trig-identities': 1, logarithms: 1, 'exp-modelling': 1,
+  'diff-essentials': 1, 'tangents-normals': 1, 'stationary-points': 1,
+  'indefinite-integrals': 1, 'definite-area': 1, trapezium: 1, vectors: 1,
+  // Year 2 (A Level) Pure
+  'partial-fractions': 2, parametric: 2, arithmetic: 2, geometric: 2, 'r-form': 2,
+  optimisation: 2, 'rates-of-change': 2, 'diff-single-rule': 2, 'diff-combined-rules': 2,
+  'diff-inverse-trig': 2, 'parametric-calculus': 2, 'diff-implicit': 2, 'volumes-revolution': 2,
+  'integration-substitution': 2, 'integration-parts': 2, 'integration-partial-fractions': 2,
+  'differential-equations': 2, 'numerical-methods': 2, 'vectors-3d': 2,
+  // Year 1 Statistics
+  'sampling-methods': 1, histograms: 1, 'large-data-set': 1, 'boxplots-outliers': 1,
+  'regression-correlation': 1, 'data-summary': 1, 'conditional-probability': 1,
+  'binomial-distribution': 1, 'hypothesis-testing': 1,
+  // Year 2 Statistics
+  'probability-rules': 2, 'discrete-random-variables': 2, 'normal-distribution': 2,
+  'correlation-hypothesis': 2,
+  // Year 1 Mechanics
+  'distance-time-graphs': 1, suvat: 1, 'kinematics-calculus': 1, 'vertical-motion': 1,
+  'newton-laws': 1, 'connected-particles': 1, moments: 1,
+  // Year 2 Mechanics
+  projectiles: 2, 'inclined-planes': 2, 'work-energy-power': 2, 'momentum-impulse': 2, friction: 2,
 };
 const TOPIC_SPEC = {
   'proof': { code: '1.1', title: 'Proof' },

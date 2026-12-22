@@ -1242,6 +1242,16 @@ function checkAnswer() {
   const res = MC.AnswerCheck.grade(c.q, ans);
   c.checkResult = res;
   c.checkMsg = res.message || '';
+  // a fully correct answer jumps straight to the full worked solution and final answer
+  if (res.status === 'right') {
+    c.revealed = true;
+    c.stage = solutionStepCount(c.q, c.route);
+    c.exampleOpen = false;
+    renderCurrentQuestion();
+    announce('Correct! Full solution and answer shown.');
+    focusFirst(currentCardRoot() + ' [data-act="right"]');
+    return;
+  }
   renderCurrentQuestion();
   announce('Answer checked. ' + (res.message || '') + (resultShowsMistake(res) ? ' Explain my mistake is shown below.' : ''));
   const next = document.querySelectorAll('.answer-box .answer-input');

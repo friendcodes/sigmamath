@@ -21,7 +21,7 @@ const LDS_STATS = {
   'Camborne|1987': { t: [10.6625, 13.775, 15.625, 4.9625, 7.3, 18.85, 13.2655, 2.7954], r: [0, 0.5, 3.725, 3.725, 36.4, 3.1308, 5.6444], v: [1400, 2350, 3475, 2075, 0, 6300, 2470.11, 1378.81], p: [1011.178, 1016.825, 1021.719, 10.541, 980.55, 1035.675, 1015.913, 8.576] },
   'Heathrow|1987': { t: [11.9375, 14.525, 16.925, 4.9875, 6.8, 23.5, 14.59, 3.5767], r: [0, 0.6, 3.75, 3.75, 53.1, 3.0732, 6.3049], v: [1200, 1900, 2500, 1300, 300, 4200, 1902.72, 895.55], p: [1010.878, 1016.054, 1020.57, 9.6917, 980.854, 1033.138, 1014.77, 8.4945] },
   'Hurn|1987': { t: [10.75, 14.1, 16.3, 5.55, 5.1, 20.5, 13.6552, 3.5974], r: [0, 0.2, 2.2, 2.2, 28.5, 2.4391, 5.0598], v: [1000, 1900, 2500, 1500, 300, 3700, 1813.59, 876.14], p: [1011.022, 1016.423, 1020.836, 9.8146, 980.387, 1033.375, 1015.229, 8.3739] },
-  'Leeming|1987': { t: [9.6625, 12.7, 14.85, 5.1875, 3.95, 21.45, 12.4842, 3.6102], r: [0, 0.6, 2.4, 2.4, 31.7, 2.4381, 4.7065], v: [1100, 2200, 3500, 2400, 100, 6100, 2380.43, 1486.28], p: [1008.311, 1014.706, 1019.483, 11.3719, 980.025, 1033.458, 1013.49, 9.6715] },
+  'Leeming|1987': { t: [9.6625, 12.7, 14.85, 5.1875, 3.95, 21.45, 12.4842, 3.6102], r: [0, 0.6, 2.4, 2.4, 31.7, 2.4381, 4.7065], v: [1100, 2200, 3500, 2400, 100, 6100, 2380.43, 1486.28], p: [1008.311, 1014.706, 1019.483, 11.172, 980.025, 1033.458, 1013.49, 9.6715] },
   'Leuchars|1987': { t: [8.95, 11.525, 13.975, 5.025, 4.4, 19.05, 11.4769, 3.3056], r: [0, 0.55, 3.825, 3.825, 31.8, 2.713, 4.6388], v: [1925, 3100, 4000, 2075, 300, 6300, 3038.04, 1416.67], p: [1007.145, 1013.708, 1018.888, 11.7427, 975.804, 1033.013, 1012.358, 10.2896] },
   'Beijing|1987': { t: [18.9875, 22.6, 24.83125, 5.84375, 2.875, 30.75, 21.5211, 5.1963], r: [0, 0, 0.175, 0.175, 62, 3.0418, 9.0932], p: [1004.819, 1009.038, 1015.119, 10.3, 996.225, 1032.25, 1010.185, 7.4763] },
   'Jacksonville|1987': { t: [22.975, 25.85, 27.45, 4.475, 13.2125, 30.8625, 24.8104, 3.7892], r: [0, 0, 1, 1, 41, 2.8, 7.1999], p: [1015.4375, 1017.3375, 1019.756, 4.31875, 1005.7875, 1026.15, 1017.435, 3.234] },
@@ -557,7 +557,7 @@ B.boxReason = function (r) {
 
 B.windMonth = function (r) {
   return mk({
-    prompt: 'The daily mean windspeed at Camborne in 1987 has monthly means of 7.58, 8.26, 8.57, 8.57 and 11.57 kn for the five months May to October (not in month order). Using your knowledge of the large data set, suggest which month had a mean of 11.57 kn. Give a reason.',
+    prompt: 'The daily mean windspeed at Camborne in 1987 has monthly means of 7.58, 8.26, 8.57, 8.57 and 11.57 kn for five of the months from May to October (not in month order). Using your knowledge of the large data set, suggest which month had a mean of 11.57 kn. Give a reason.',
     tex: '7.58, \\; 8.26, \\; 8.57, \\; 8.57, \\; 11.57',
     answerTex: txt('October; the autumn and winter months are windier at Camborne.'),
     difficulty: 3, calc: false,
@@ -567,7 +567,7 @@ B.windMonth = function (r) {
 
 B.twoVarsNormal = function (r) {
   return mk({
-    prompt: 'A student wants to model another variable from the large data set for Beijing using a normal distribution. State two variables from the large data set for Beijing that are not suitable and give a reason for each.',
+    prompt: 'A student wants to model variables from the large data set using a normal distribution. State two variables from the large data set that are not suitable and give a reason for each.',
     answerTex: txt('Daily total rainfall: skewed with many zeros, so not symmetric. Daily mean windspeed (Beaufort conversion): qualitative, so it cannot be modelled by a normal distribution.'),
     difficulty: 3, calc: false,
     steps: [

@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;
-const { rng, fmt, fixed, sig, polyTex, int, pick } = U;
+const { rng, fmt, fixed, sig, polyTex, ratSum, int, pick } = U;
 const G = 9.8;
 const S = (x, n) => sig(x, n || 3);
 const rad = deg => deg * Math.PI / 180;
@@ -109,9 +109,9 @@ topic({
             prompt: 'A car P passes point $O$ with speed $' + u1 + '$ m s⁻¹ and accelerates uniformly at $' + a1 + '$ m s⁻². A second car Q passes $O$ ' + delay + ' s later, moving in the same direction at a constant speed of $' + u2 + '$ m s⁻¹. Find the time after P passes $O$, and the distance from $O$, at which P catches Q.',
             answerTex: 'T = ' + S(t, 3) + '\\text{ s}, \\qquad D = ' + S(D, 3) + '\\text{ m}', difficulty: 3, calc: true,
             steps: [
-              step('Let $T$ be the time after P passes $O$. P has travelled $' + u1 + 'T + \\frac{1}{2}(' + a1 + ')T^2$; Q has travelled $' + u2 + '(T - ' + delay + ')$', fmt(u1, 1) + 'T + ' + fmt(A, 2) + 'T^2 = ' + u2 + '(T - ' + delay + ')'),
-              step('Rearrange into a quadratic in $T$', fmt(A, 2) + 'T^2 ' + (u1 - u2 >= 0 ? '+ ' + (u1 - u2) : '- ' + (u2 - u1)) + 'T + ' + C + ' = 0'),
-              step('Apply the quadratic formula and take the root greater than $' + delay + '$', 'T = \\frac{' + (u2 - u1) + ' + \\sqrt{' + fmt(disc, 2) + '}}{' + fmt(2 * A, 2) + '} \\approx ' + S(t, 3) + '\\text{ s}'),
+              step('Let $T$ be the time after P passes $O$. P has travelled $' + u1 + 'T + \\frac{1}{2}(' + a1 + ')T^2$; Q has travelled $' + u2 + '(T - ' + delay + ')$', (u1 === 0 ? '' : (u1 === 1 ? 'T' : u1 + 'T') + ' + ') + (A === 1 ? '' : fmt(A, 2)) + 'T^2 = ' + u2 + '(T - ' + delay + ')'),
+              step('Rearrange into a quadratic in $T$', (A === 1 ? '' : fmt(A, 2)) + 'T^2 - ' + (u2 - u1) + 'T + ' + C + ' = 0'),
+              step('Apply the quadratic formula and take the root greater than $' + delay + '$', 'T = ' + (2 * A === 1 ? '' : '\\frac{') + (u2 - u1) + ' + \\sqrt{' + fmt(disc, 2) + '}' + (2 * A === 1 ? '' : '}{' + fmt(2 * A, 2) + '}') + ' \\approx ' + S(t, 3) + '\\text{ s}'),
               step('Q has then been moving for $T - ' + delay + '$ seconds', 't_Q \\approx ' + S(t - delay, 3) + '\\text{ s}'),
               step('Find the common distance from $O$ using Q', 'D = ' + u2 + '(' + S(t - delay, 3) + ') \\approx ' + S(D, 3) + '\\text{ m}'),
               step('Check P\'s speed at the meeting point', 'v_P = ' + u1 + ' + ' + a1 + 'T \\approx ' + S(v1, 3) + '\\text{ m s}^{-1} > ' + u2 + '\\text{ m s}^{-1}'),
@@ -223,7 +223,7 @@ topic({
     }
 
     // two stones, the second one leaves later, find when and where they meet
-    const k = pick(r, [4, 5, 6]), u1 = G * k, delay = pick(r, [1, 2]), k2 = k - pick(r, [1, 2]);
+    const k = pick(r, [4, 5, 6]), u1 = G * k, delay = 3, k2 = k - 1;
     const u2 = G * k2;
     // set the two displacements equal, the t^2 terms cancel and it is linear in t
     const denom = u2 + G * delay - u1;
@@ -239,7 +239,7 @@ topic({
             steps: [
               step('Let $t$ be the time after A is launched. B has then been in flight for $t - ' + delay + '$ s', 's_A = ' + fmt(u1, 1) + 't - 4.9t^2'),
               step('Write the displacement of B at the same instant', 's_B = ' + fmt(u2, 1) + '(t - ' + delay + ') - 4.9(t - ' + delay + ')^2'),
-              step('The stones meet when $s_A = s_B$. Expand and collect terms', fmt(u1 - u2 - G * delay, 1) + 't = -' + fmt(u2 * delay + 4.9 * delay * delay, 2)),
+              step('The stones meet when $s_A = s_B$. Expand and collect terms', fmt(G * delay + u2 - u1, 1) + 't = ' + fmt(u2 * delay + 4.9 * delay * delay, 2)),
               step('Solve for $t$', 't = \\frac{' + fmt(u2 * delay + 4.9 * delay * delay, 2) + '}{' + fmt(G * delay + u2 - u1, 2) + '} \\approx ' + S(tMeet, 3) + '\\text{ s}'),
               step('Substitute into $s_A$ to find the height', 'h \\approx ' + fmt(u1, 1) + '(' + S(tMeet, 3) + ') - 4.9(' + S(tMeet, 3) + ')^2 \\approx ' + S(sMeet, 3) + '\\text{ m}'),
               step('Check the velocities at the meeting point', 'v_A \\approx ' + S(v1, 3) + '\\text{ m s}^{-1}, \\qquad v_B \\approx ' + S(v2, 3) + '\\text{ m s}^{-1}'),
@@ -326,13 +326,13 @@ topic({
         prompt: 'A particle moving along a straight line has velocity $v = ' + vt + '$ m s⁻¹ at time $t$ seconds. Find the displacement of the particle from its starting point at $t = ' + T + '$ s, and the total distance travelled in the first $' + T + '$ s.',
         answerTex: '\\text{displacement} = ' + S(sT, 3) + '\\text{ m}, \\qquad \\text{distance} = ' + S(dist, 3) + '\\text{ m}', difficulty: 2, calc: false,
         steps: [
-          step('Integrate velocity to get displacement: $s = \\int v\\,dt$ (taking $s(0)=0$)', 's(t) = ' + polyTex([[p / 3, 3], [-p * sum / 2, 2], [p * prod, 1]], 't')),
+          step('Integrate velocity to get displacement: $s = \\int v\\,dt$ (taking $s(0)=0$)', 's(t) = ' + ratSum([{ n: p, d: 3, p: 3 }, { n: -p * sum, d: 2, p: 2 }, { n: p * prod, d: 1, p: 1 }], 't')),
           step('Evaluate the displacement at $t = ' + T + '$', 's(' + T + ') = ' + S(sT, 3) + '\\text{ m}'),
           step('Velocity is zero when $v = 0$: $t = ' + r1 + '$ and $t = ' + r2 + '$. The particle changes direction at these times', 's(' + r1 + ') = ' + S(V(r1), 3) + '\\text{ m}, \\quad s(' + r2 + ') = ' + S(V(r2), 3) + '\\text{ m}'),
           step('Add the sizes of the separate displacements', '\\text{distance} = |s(' + r1 + ') - s(0)| + |s(' + r2 + ') - s(' + r1 + ')| + |s(' + T + ') - s(' + r2 + ')| \\approx ' + S(dist, 3) + '\\text{ m}'),
         ],
         solutionGraph: {
-          type: 'plot', xmin: 0, xmax: T + 0.5, ymin: Math.min(0, V(0), V(r1), V(T)) - 2, ymax: Math.max(0, V(r1), V(r2), V(T)) + 2, aria: 'Velocity-time graph showing where the particle changes direction', xlabel: 't (s)', ylabel: 'v (m/s)',
+          type: 'plot', xmin: 0, xmax: T + 0.5, ymin: Math.min(0, v(0), v(r1), v(r2), v((r1 + r2) / 2), v(T)) - 2, ymax: Math.max(0, v(0), v(r1), v(r2), v((r1 + r2) / 2), v(T)) + 2, aria: 'Velocity-time graph showing where the particle changes direction', xlabel: 't (s)', ylabel: 'v (m/s)',
           curves: [{ fn: v, cls: 1, label: 'v(t)', from: 0, to: T }], points: pts([[r1, 0, 3, 't = ' + r1], [r2, 0, 3, 't = ' + r2]]),
         },
       });
@@ -472,7 +472,7 @@ topic({
         steps: [
           step('Horizontal velocity is constant; find the time to reach the wall', 'u_x = ' + U + '\\cos 45^\\circ \\approx ' + S(U * Math.cos(th), 4) + '; \\quad t = \\frac{d}{u_x} = \\frac{' + d + '}{' + S(U * Math.cos(th), 4) + '} \\approx ' + S(tw, 4) + '\\text{ s}'),
           step('Use the trajectory equation to find the height at horizontal distance $x = ' + d + '$ m', 'y = x\\tan\\theta - \\frac{gx^2}{2U^2\\cos^2\\theta} = ' + d + ' - \\frac{9.8(' + d + ')^2}{2(' + U + ')^2\\cos^2 45^\\circ}'),
-          step('Evaluate the height', 'y \\approx ' + S(yWall, 3) + '\\text{ m} > ' + wall + '\\text{ m} \\;\\checkmark'),
+          step('Evaluate the height and compare with the height of the wall', 'y \\approx ' + S(yWall, 3) + '\\text{ m} > ' + wall + '\\text{ m}; \\quad \\text{clearance} \\approx ' + S(yWall - wall, 3) + '\\text{ m} \\;\\checkmark'),
           step('Find the vertical velocity at the wall: $v_y = U\\sin 45^\\circ - gt$', 'v_y \\approx ' + S(U * Math.sin(th), 4) + ' - 9.8(' + S(tw, 4) + ') \\approx ' + S(vy, 4) + '\\text{ m s}^{-1}'),
           step('Combine the components to find the speed at the wall', 'v = \\sqrt{u_x^2 + v_y^2} \\approx ' + S(speed, 3) + '\\text{ m s}^{-1}'),
         ],
@@ -793,7 +793,7 @@ topic({
       const m = int(r, 4, 10), theta = pick(r, [25, 30, 35, 40]), th = rad(theta), mu = pick(r, [0.2, 0.25, 0.3, 0.4]);
       const aDown = G * (Math.sin(th) - mu * Math.cos(th)), aUp = -G * (Math.sin(th) + mu * Math.cos(th));
       return mk({
-        prompt: 'A particle of mass $' + m + '$ kg is on a rough plane inclined at $' + theta + '^\\circ$ to the horizontal, where the coefficient of friction is $' + mu + '$. Find its acceleration when it is (a) sliding down the plane and (b) sliding up the plane. Use $g = 9.8$ m s⁻².',
+        prompt: 'A particle of mass $' + m + '$ kg is on a rough plane inclined at $' + theta + '^\\circ$ to the horizontal, where the coefficient of friction is $' + mu + '$. Find its acceleration when it is (a) sliding down the plane and (b) sliding up the plane, taking the direction of motion as positive in each case. Use $g = 9.8$ m s⁻².',
         answerTex: 'a_{\\text{down}} \\approx ' + S(aDown, 3) + '\\text{ m s}^{-2}, \\qquad a_{\\text{up}} \\approx ' + S(aUp, 3) + '\\text{ m s}^{-2}', difficulty: 2, calc: true,
         steps: [
           step('Resolve weight: component down the plane is $mg\\sin\\theta$, normal reaction is $mg\\cos\\theta$', 'R = ' + m + '(9.8)\\cos ' + theta + '^\\circ'),
@@ -887,7 +887,7 @@ topic({
         const m = int(r, 2, 8), F = pick(r, [20, 30, 40, 50]), d = pick(r, [5, 8, 10, 12]);
         const v = Math.sqrt(2 * F * d / m);
         return mk({
-          prompt: 'A constant force of $' + F + '$ N acts on a particle of mass $' + m + '$ kg over a distance of $' + d + '$ m in the direction of motion. The particle starts from rest. Find its speed at the end of this distance.',
+          prompt: 'A constant force of $' + F + '$ N acts on a particle of mass $' + m + '$ kg on a smooth horizontal surface over a distance of $' + d + '$ m in the direction of motion. The particle starts from rest. Find its speed at the end of this distance.',
           answerTex: 'v \\approx ' + S(v, 3) + '\\text{ m s}^{-1}', difficulty: 1, calc: true,
           steps: [
             step('Work done by the force equals the gain in kinetic energy', 'Fd = \\frac{1}{2}mv^2'),
@@ -920,8 +920,8 @@ topic({
         ],
       });
     }
-    const P = pick(r, [2000, 3000, 4000, 5000]), m = int(r, 800, 1500), R = pick(r, [300, 400, 500, 600]), v = pick(r, [20, 25, 30, 40]);
-    const a = (P / v - R) / m;
+    let P, m, R, v, a;
+    do { P = pick(r, [20000, 30000, 40000, 50000]); m = int(r, 800, 1500); R = pick(r, [300, 400, 500, 600]); v = pick(r, [20, 25, 30, 40]); a = (P / v - R) / m; } while (a <= 0.05);
     return mk({
       prompt: 'A car of mass $' + m + '$ kg is travelling at $' + v + '$ m s⁻¹. The engine is developing $' + P + '$ W of power and the total resistance to motion is $' + R + '$ N. Find the acceleration of the car at this instant.',
       answerTex: 'a \\approx ' + S(a, 3) + '\\text{ m s}^{-2}', difficulty: 3, calc: true,
@@ -1041,15 +1041,15 @@ topic({
     const sT = a * T * T + b * T;
     const avg = sT / T;
     return mk({
-      prompt: 'The displacement of a particle is given by $s = ' + a + 't^2 + ' + b + 't$. Find (a) the displacement and instantaneous velocity when $t = ' + t0 + '$ s, and (b) the average velocity over the first $' + T + '$ s.',
-      tex: 's = ' + a + 't^2 + ' + b + 't', answerTex: 's(' + t0 + ') = ' + s0 + '\\text{ m}, \\quad v(' + t0 + ') = ' + vInst + '\\text{ m s}^{-1}, \\quad \\bar v = ' + (Math.round(avg * 1000) / 1000) + '\\text{ m s}^{-1}', difficulty: 3, calc: false,
+      prompt: 'The displacement of a particle is given by $s = ' + polyTex([[a, 2], [b, 1]], 't') + '$. Find (a) the displacement and instantaneous velocity when $t = ' + t0 + '$ s, and (b) the average velocity over the first $' + T + '$ s.',
+      answerTex: 's(' + t0 + ') = ' + s0 + '\\text{ m}, \\quad v(' + t0 + ') = ' + vInst + '\\text{ m s}^{-1}, \\quad \\bar v = ' + (Math.round(avg * 1000) / 1000) + '\\text{ m s}^{-1}', difficulty: 3, calc: false,
       steps: [
         step('Substitute t = ' + t0, 's = ' + a + '(' + t0 + ')^2 + ' + b + '(' + t0 + ') = ' + s0 + '\\text{ m}'),
         step('Differentiate to get velocity', 'v = \\frac{ds}{dt} = ' + (2 * a) + 't + ' + b),
         step('Evaluate at t = ' + t0, 'v = ' + (2 * a) + '(' + t0 + ') + ' + b + ' = ' + vInst + '\\text{ m s}^{-1}'),
         step('Average velocity = s(T)/T', '\\bar v = \\frac{' + sT + '}{' + T + '} \\approx ' + (Math.round(avg * 1000) / 1000) + '\\text{ m s}^{-1}'),
       ],
-      questionGraph: { type: 'plot', xmin: 0, xmax: T + 1, ymin: 0, ymax: sT + 2, aria: 'Curved displacement-time graph', xlabel: 't (s)', ylabel: 's (m)',
+      solutionGraph: { type: 'plot', xmin: 0, xmax: T + 1, ymin: 0, ymax: sT + 2, aria: 'Curved displacement-time graph', xlabel: 't (s)', ylabel: 's (m)',
         curves: [{ fn: t => a * t * t + b * t, cls: 1, label: 's(t)', from: 0, to: T }],
         points: pts([[t0, s0, 3, 'P'], [T, sT, 2, '']]) },
     });

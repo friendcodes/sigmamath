@@ -51,6 +51,12 @@ function addFracTerms(terms) {
     return (t.c < 0 ? ' - ' : ' + ') + body;
   }).join('');
 }
+function addFracTermsAfterOne(terms) {
+  return terms.map(t => {
+    const body = '\\frac{' + Math.abs(t.c) + '}{' + t.den + '}';
+    return t.c < 0 ? ' - ' + body : ' + ' + body;
+  }).join('');
+}
 function lineTex(mp, c) {
   const cRat = (c && c.n !== undefined && c.d !== undefined) ? c : rat(c, 1);
   let s;
@@ -216,7 +222,7 @@ topic({
         return mk({
           prompt: 'Write the expression in the form $a(x + b)^{2} + c$, and state the coordinates of the minimum point on its graph.', tex: polyTex([[a, 2], [b, 1], [c, 0]]), answerTex: ans, difficulty: 1, calc: false,
           steps: [step('Factor out the coefficient of x² from the first two terms', a + '\\left(x^{2} ' + signed(b / a) + 'x\\right) ' + signed(c)), step('Complete the square inside the bracket: halve the coefficient of x', a + '\\left[' + linFactor(-k) + '^{2} - ' + k * k + '\\right] ' + signed(c)), step('Expand the outer bracket', a + linFactor(-k) + '^{2} - ' + a * k * k + ' ' + signed(c) + ' = ' + a + linFactor(-k) + '^{2} ' + (d > 0 ? '+ ' + d : '- ' + (-d))), step('Read off the minimum point from the completed square form', '\\text{minimum at } (' + (-k) + ', ' + d + ')')],
-          questionGraph: { type: 'plot', xmin: -k - 4, xmax: -k + 4, ymin: d - 6, ymax: d + 12, aria: 'Graph of the quadratic', xlabel: 'x', ylabel: 'y', curves: [{ fn: x => a * x * x + b * x + c, cls: 1, label: 'y = ' + polyTex([[a, 2], [b, 1], [c, 0]]) }], points: [{ x: -k, y: d, cls: 2, label: '(' + (-k) + ', ' + d + ')' }] },
+          solutionGraph: { type: 'plot', xmin: -k - 4, xmax: -k + 4, ymin: d - 6, ymax: d + 12, aria: 'Graph of the quadratic', xlabel: 'x', ylabel: 'y', curves: [{ fn: x => a * x * x + b * x + c, cls: 1, label: 'y = ' + polyTex([[a, 2], [b, 1], [c, 0]]) }], points: [{ x: -k, y: d, cls: 2, label: '(' + (-k) + ', ' + d + ')' }] },
         });
       }
       const n = int(r, 2, 6), d = int(r, 1, 5), k1 = -d + 2 * n, k2 = -d - 2 * n;
@@ -249,7 +255,7 @@ topic({
           steps: [step('A tangent meets the curve at exactly one point, so substitute and set the discriminant to zero', curve + ' = ' + m + 'x + k'), step('Rearrange to form a quadratic in x', 'x^{2} ' + signed(b - m) + 'x + (' + d + ' - k) = 0'), step('Set b² − 4ac = 0', '(' + (b - m) + ')^{2} - 4(' + d + ' - k) = 0'), step('Solve for k', d + ' - k = ' + t * t + ' \\;\\Rightarrow\\; k = ' + k)],
         });
       }
-      const p = int(r, 1, 5), q = pick(r, [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]); if (p === q) return mk({ prompt: 'The equation has roots α and β. Find α² + β².', tex: 'x^{2} - ' + 2 * p + 'x + ' + p * p + ' = 0', answerTex: '0', difficulty: 2, calc: false, steps: [step('The equation is (x − ' + p + ')² = 0', '(x - ' + p + ')^{2} = 0'), step('The roots are equal: α = β = ' + p, '\\alpha = \\beta = ' + p), step('α² + β² = ' + p + '² + ' + p + '²', String(2 * p * p))] });
+      const p = int(r, 1, 5), q = pick(r, [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]); if (p === q) return mk({ prompt: 'The equation has roots α and β. Find α² + β².', tex: 'x^{2} - ' + 2 * p + 'x + ' + p * p + ' = 0', answerTex: String(2 * p * p), difficulty: 2, calc: false, steps: [step('The equation is (x − ' + p + ')² = 0', '(x - ' + p + ')^{2} = 0'), step('The roots are equal: α = β = ' + p, '\\alpha = \\beta = ' + p), step('α² + β² = ' + p + '² + ' + p + '²', String(2 * p * p))] });
       const S = p + q, P = p * q, ans = S * S - 2 * P;
       return mk({
         prompt: 'The roots of the equation are $\\alpha$ and $\\beta$. Find the exact value of $\\alpha^{2} + \\beta^{2}$.', tex: polyTex([[1, 2], [-S, 1], [P, 0]]), answerTex: String(ans), difficulty: 2, calc: false,
@@ -392,8 +398,11 @@ topic({
     let pair; do { pair = r.shuffle(pts.slice()).slice(0, 2); } while (pair[0][0] === pair[1][0] || pair[0][1] === pair[1][1]);
     const P1 = pair[0], P2 = pair[1];
     const m = rat(P2[1] - P1[1], P2[0] - P1[0]), cline = rat(P1[1] * m.d - m.n * P1[0], m.d), line = lineTex(m, cline);
+    const D = U.lcm(m.d, cline.d), mn = m.n * (D / m.d), cn = cline.n * (D / cline.d);
+    const QA = D * D + mn * mn, QB = 2 * mn * cn, QC = cn * cn - rr * rr * D * D;
+    const qTex = polyTex([[QA, 2], [QB, 1], [QC, 0]]), fTex = QA + linFactor(P1[0]) + linFactor(P2[0]);
     return mk({ prompt: 'The line meets the circle at two points. Find the coordinates of both points.', tex: 'x^{2} + y^{2} = ' + rr * rr + ' \\qquad y = ' + line.replace('y = ', ''), answerTex: '(' + P1[0] + ', ' + P1[1] + ') \\text{ and } (' + P2[0] + ', ' + P2[1] + ')', difficulty: 3, calc: false,
-      steps: [step('Substitute the line into the circle', 'x^{2} + (' + line.replace('y = ', '') + ')^{2} = ' + rr * rr), step('Expand, collect terms and factorise', '\\text{a quadratic with roots } x = ' + P1[0] + ' \\text{ and } x = ' + P2[0]), step('Substitute both x-values back into the line', '(' + P1[0] + ', ' + P1[1] + ') \\text{ and } (' + P2[0] + ', ' + P2[1] + ')')] });
+      steps: [step('Substitute the line into the circle', 'x^{2} + (' + line.replace('y = ', '') + ')^{2} = ' + rr * rr), step('Expand and collect terms', qTex + ' = 0'), step('Factorise and solve for x', fTex + ' = 0 \\;\\Rightarrow\\; x = ' + P1[0] + ' \\text{ or } x = ' + P2[0]), step('Substitute both x-values back into the line', '(' + P1[0] + ', ' + P1[1] + ') \\text{ and } (' + P2[0] + ', ' + P2[1] + ')')] });
   },
 });
 
@@ -412,7 +421,7 @@ topic({
         return mk({
           prompt: 'Solve the quadratic inequality. Sketching the parabola will help you decide whether to use ‘between’ or ‘outside’ the roots.', tex: polyTex([[a, 2], [a * b, 1], [a * c, 0]]) + (gt ? ' > 0' : ' < 0'), answerTex: ans, difficulty: 1, calc: false,
           steps: [step('Divide both sides by ' + a + ' (positive, so the sign is unchanged)', polyTex([[1, 2], [b, 1], [c, 0]]) + (gt ? ' > 0' : ' < 0')), step('Factorise and find the roots', linFactor(p) + linFactor(q) + ' = 0 \\;\\Rightarrow\\; x = ' + p + ', \\; x = ' + q), step('The parabola opens upwards. Read off the required region', gt ? '\\text{Above the x-axis: outside the roots}' : '\\text{Below the x-axis: between the roots}'), step('Write the solution', ans)],
-          questionGraph: { type: 'plot', xmin: p - 2, xmax: q + 2, ymin: -((q - p) * (q - p) / 4 + 3), ymax: (q - p) * (q - p) / 4 * 1.3 + 3, aria: 'Quadratic curve for the inequality', curves: [{ fn: x => a * (x - p) * (x - q), cls: 1, label: 'y = ' + a + linFactor(p) + linFactor(q) }], points: [{ x: p, y: 0, cls: 2, label: 'x = ' + p }, { x: q, y: 0, cls: 2, label: 'x = ' + q }] },
+          solutionGraph: { type: 'plot', xmin: p - 2, xmax: q + 2, ymin: -((q - p) * (q - p) / 4 + 3), ymax: (q - p) * (q - p) / 4 * 1.3 + 3, aria: 'Quadratic curve for the inequality', curves: [{ fn: x => a * (x - p) * (x - q), cls: 1, label: 'y = ' + a + linFactor(p) + linFactor(q) }], points: [{ x: p, y: 0, cls: 2, label: 'x = ' + p }, { x: q, y: 0, cls: 2, label: 'x = ' + q }] },
         });
       }
       if (kind === 2) {
@@ -445,10 +454,10 @@ topic({
       }
       if (kind === 2) {
         const a = int(r, -3, 3), b = int(r, -4, 4); if (a === b) return mk({ prompt: 'Solve the inequality.', tex: '\\frac{x - 1}{x - 2} > 0', answerTex: 'x < 1 \\text{ or } x > 2', difficulty: 2, calc: false, steps: [step('Critical values are where numerator and denominator are zero', 'x = 1, \\; x = 2'), step('Test the sign in each interval', 'x < 1: (-)/(-) = +; \\quad 1 < x < 2: (+)/(-) = -; \\quad x > 2: (+)/(+) = +'), step('Required: positive, and x ≠ 2', 'x < 1 \\text{ or } x > 2')] });
-        const pos = r() < 0.5, ans = pos ? 'x < ' + Math.min(a, b) + ' \\text{ or } x > ' + Math.max(a, b) : Math.min(a, b) + ' < x < ' + Math.max(a, b);
+        const pos = r() < 0.5, aa = Math.min(a, b), bb = Math.max(a, b), ans = pos ? 'x < ' + aa + ' \\text{ or } x > ' + bb : aa + ' < x < ' + bb;
         return mk({
           prompt: 'Solve the inequality. Use a sign chart, remembering that the denominator cannot be zero.', tex: '\\frac{x ' + signed(-a) + '}{x ' + signed(-b) + '} ' + (pos ? '>' : '<') + ' 0', answerTex: ans, difficulty: 2, calc: false,
-          steps: [step('The critical values are the zeros of the numerator and denominator', 'x = ' + a + ', \\quad x = ' + b), step('The sign changes at each critical value. The fraction is ' + (pos ? 'positive outside the critical values when the factors have the same sign' : 'negative between the critical values'), '\\text{test each interval}'), step('Exclude the denominator zero from the solution', ans)],
+          steps: [step('The critical values are the zeros of the numerator and denominator', 'x = ' + a + ', \\quad x = ' + b), step('Test the sign of the fraction in each interval', 'x < ' + aa + ': ( - )/( - ) = +; \\quad ' + aa + ' < x < ' + bb + ': ( ± )/( ∓ ) = -; \\quad x > ' + bb + ': ( + )/( + ) = +'), step('Required: ' + (pos ? 'positive outside the critical values' : 'negative between the critical values') + ', and x = ' + b + ' is excluded', ans)],
         });
       }
       const a = pick(r, [2, 4]); let b = pick(r, [2, 4]); if (b === a) b = a === 2 ? 4 : 2; const r1 = 2 * a, r2 = 2 * b;
@@ -468,13 +477,14 @@ topic({
       });
     }
     if (kind === 2) {
-      const d = pick(r, [1, 2, 3]), e = pick(r, [3, 4, 5]); if (e <= d) return mk({ prompt: 'Solve the inequality.', tex: '|x^{2} - 5| < 4', answerTex: '-3 < x < -1 \\text{ or } 1 < x < 3', difficulty: 3, calc: false, steps: [step('Write as a double inequality', '-4 < x^{2} - 5 < 4'), step('Add 5', '1 < x^{2} < 9'), step('Take square roots, remembering both signs', '1 < |x| < 3'), step('Split into two intervals', '-3 < x < -1 \\text{ or } 1 < x < 3')] });
+      // choose d and e with the same parity so that k and c are integers
+      const pairs = [[1, 3], [1, 5], [2, 4], [3, 5]], pr = pick(r, pairs), d = pr[0], e = pr[1];
       const k = (e * e + d * d) / 2, c = (e * e - d * d) / 2, h = int(r, -3, 3);
       const ans = (h - e) + ' < x < ' + (h - d) + ' \\text{ or } ' + (h + d) + ' < x < ' + (h + e);
       return mk({
-        prompt: 'Solve the modulus inequality. The graph shows $y = |(' + shiftInner(h) + ')^{2} - ' + k + '|$ and the horizontal line $y = ' + c + '$; the required set is where the curve is below the line.', tex: '|(' + shiftInner(h) + ')^{2} - ' + k + '| < ' + c, answerTex: ans, difficulty: 3, calc: false,
-        steps: [step('Write the modulus inequality as a double inequality', '-' + c + ' < (' + shiftInner(h) + ')^{2} - ' + k + ' < ' + c), step('Add ' + k, (k - c) + ' < (' + shiftInner(h) + ')^{2} < ' + (k + c)), step('Both bounds are perfect squares: ' + (k - c) + ' = ' + d + '² and ' + (k + c) + ' = ' + e + '². So ' + d + ' < |' + shiftInner(h) + '| < ' + e), step('Solve the two cases for x', ans)],
-        questionGraph: { type: 'plot', xmin: h - e - 2, xmax: h + e + 2, ymin: -2, ymax: c + 6, aria: 'Modulus quadratic and horizontal line', curves: [{ fn: x => Math.abs((x - h) * (x - h) - k), cls: 1, label: 'y = |(' + shiftInner(h) + ')² - ' + k + '|' }], hlines: [{ y: c, cls: 4 }], points: [{ x: h - e, y: c, cls: 2, label: 'x = ' + (h - e) }, { x: h - d, y: c, cls: 2, label: 'x = ' + (h - d) }, { x: h + d, y: c, cls: 2, label: 'x = ' + (h + d) }, { x: h + e, y: c, cls: 2, label: 'x = ' + (h + e) }] },
+        prompt: 'Solve the modulus inequality. The diagram shows $y = |(' + shiftInner(h) + ')^{2} - ' + k + '|$ and the horizontal line $y = ' + c + '$; the required set is where the curve is below the line.', tex: '|(' + shiftInner(h) + ')^{2} - ' + k + '| < ' + c, answerTex: ans, difficulty: 3, calc: false,
+        steps: [step('Write the modulus inequality as a double inequality', '-' + c + ' < (' + shiftInner(h) + ')^{2} - ' + k + ' < ' + c), step('Add ' + k + ' throughout', (k - c) + ' < (' + shiftInner(h) + ')^{2} < ' + (k + c)), step('Both bounds are perfect squares: ' + (k - c) + ' = ' + d + '² and ' + (k + c) + ' = ' + e + '². So ' + d + ' < |' + shiftInner(h) + '| < ' + e, '\\text{so } ' + d + ' < |' + shiftInner(h) + '| < ' + e), step('Solve the two cases for x', ans)],
+        solutionGraph: { type: 'plot', xmin: h - e - 2, xmax: h + e + 2, ymin: -2, ymax: c + 6, aria: 'Modulus quadratic and horizontal line', curves: [{ fn: x => Math.abs((x - h) * (x - h) - k), cls: 1, label: 'y = |(' + shiftInner(h) + ')² - ' + k + '|' }], hlines: [{ y: c, cls: 4 }], points: [{ x: h - e, y: c, cls: 2, label: 'x = ' + (h - e) }, { x: h - d, y: c, cls: 2, label: 'x = ' + (h - d) }, { x: h + d, y: c, cls: 2, label: 'x = ' + (h + d) }, { x: h + e, y: c, cls: 2, label: 'x = ' + (h + e) }] },
       });
     }
     const n = int(r, 2, 6), d = int(r, 1, 5), lo = d - 2 * n, hi = d + 2 * n;
@@ -597,9 +607,9 @@ topic({
       return mk({ prompt: 'Expand the expression in ascending powers of $x$ up to and including the $x^{3}$ term, and state the range of values of $x$ for which the expansion is valid.', tex: '(1 + ' + (a === 1 ? '' : a) + 'x)^{' + ratTex(alpha) + '}', answerTex: s + '; \\quad |x| < ' + ratTex(rat(1, a)), difficulty: 3, calc: false, steps: [step('Use the binomial expansion for a rational index', '(1 + u)^{n} = 1 + nu + \\frac{n(n-1)}{2!}u^{2} + \\frac{n(n-1)(n-2)}{3!}u^{3} + \\cdots'), step('Substitute $n = ' + ratTex(alpha) + '$ and $u = ' + (a === 1 ? '' : a) + 'x$', s), step('The expansion is valid when |u| < 1', '|' + (a === 1 ? '' : a) + 'x| < 1 \\;\\Rightarrow\\; |x| < ' + ratTex(rat(1, a)))] });
     }
     if (kind === 2) {
-      const n = pick(r, [1, 2, -1]), xv = pick(r, [10, 20, 100]), x = 1 / xv, alpha = n / 2;
+      const n = pick(r, [1, -1]), xv = pick(r, [10, 20, 100]), x = 1 / xv, alpha = n / 2;
       const v = 1 + alpha * x + alpha * (alpha - 1) / 2 * x * x + alpha * (alpha - 1) * (alpha - 2) / 6 * x * x * x;
-      return mk({ prompt: 'Use the binomial expansion up to and including the $x^{3}$ term to estimate the value, giving your answer to 6 decimal places.', tex: '\\left(1 + \\frac{1}{' + xv + '}\\right)^{' + ratTex(rat(n, 2)) + '}', answerTex: fixed(v, 6), difficulty: 3, calc: false, steps: [step('Expand with $u = 1/' + xv + '$ and $n = ' + ratTex(rat(n, 2)) + '$', '1 + \\frac{' + n + '}{2}u + \\frac{\\frac{' + n + '}{2}(\\frac{' + n + '}{2}-1)}{2}u^{2} + \\frac{\\frac{' + n + '}{2}(\\frac{' + n + '}{2}-1)(\\frac{' + n + '}{2}-2)}{6}u^{3}'), step('Substitute u = 1/' + xv + ' and evaluate each term'), step('Add the four terms and round to 6 decimal places', fixed(v, 6))] });
+      return mk({ prompt: 'Use the binomial expansion up to and including the $x^{3}$ term to estimate the value, giving your answer to 6 decimal places.', tex: '\\left(1 + \\frac{1}{' + xv + '}\\right)^{' + ratTex(rat(n, 2)) + '}', answerTex: fixed(v, 6), difficulty: 3, calc: false, steps: [step('Expand with $u = 1/' + xv + '$ and $n = ' + ratTex(rat(n, 2)) + '$', '1 + \\frac{' + n + '}{2}u + \\frac{\\frac{' + n + '}{2}(\\frac{' + n + '}{2}-1)}{2}u^{2} + \\frac{\\frac{' + n + '}{2}(\\frac{' + n + '}{2}-1)(\\frac{' + n + '}{2}-2)}{6}u^{3}'), step('Substitute u = 1/' + xv + ' and evaluate each term', 'u = \\frac{1}{' + xv + '} \\;\\Rightarrow\\; \\text{sum of the four terms} = ' + fixed(v, 6)), step('Round to 6 decimal places', fixed(v, 6))] });
     }
     const n = int(r, 5, 9), a = rat(3, n - 2);
     return mk({ prompt: 'In the expansion of $(1 + ax)^{n}$, the coefficient of $x^{2}$ equals the coefficient of $x^{3}$, where $a > 0$. Find $a$ in terms of $n$, then evaluate it when $n = ' + n + '$.', tex: '(1 + ax)^{n}', answerTex: 'a = \\frac{3}{n - 2} = ' + ratTex(a) + ' \\text{ when } n = ' + n, difficulty: 3, calc: false, steps: [step('Write both coefficients', '\\binom{n}{2}a^{2} = \\binom{n}{3}a^{3}'), step('Divide by a² and expand the binomial coefficients', '\\frac{n(n-1)}{2} = \\frac{n(n-1)(n-2)}{6}a'), step('Cancel n(n − 1), which is non-zero for n > 3, then substitute n = ' + n, 'a = \\frac{3}{n - 2} = ' + ratTex(a))] });
@@ -641,13 +651,13 @@ topic({
       do { A = pick(r, [-2, -1, 1, 2]); B = pick(r, [-3, -2, -1, 1, 2, 3]); } while (A + B === 0);
       const rem = polyTex([[A + B, 1], [-(A * b + B * a), 0]]);
       const num = polyTex([[1, 2], [-(a + b) + A + B, 1], [a * b - A * b - B * a, 0]]);
-      const ans = '1' + addFracTerms([{ c: A, den: linDen(a) }, { c: B, den: linDen(b) }]);
+      const ans = '1' + addFracTermsAfterOne([{ c: A, den: linDen(a) }, { c: B, den: linDen(b) }]);
       return mk({ prompt: 'Express as a quotient plus partial fractions.', tex: '\\frac{' + num + '}{' + linBracket(a) + linBracket(b) + '}', answerTex: ans, difficulty: 3, calc: false, steps: [step('The numerator and denominator have the same degree, so divide first', '\\frac{' + num + '}{' + linBracket(a) + linBracket(b) + '} = 1 + \\frac{' + rem + '}{' + linBracket(a) + linBracket(b) + '}'), step('Decompose the remainder', '\\frac{' + rem + '}{' + linBracket(a) + linBracket(b) + '} = \\frac{' + A + '}{' + linDen(a) + '} + \\frac{' + B + '}{' + linDen(b) + '}'), step('Write the full answer', ans)] });
     }
     A = pick(r, [-2, -1, 1, 2]); B = pick(r, [-3, -2, -1, 1, 2, 3]);
     const num = polyTex([[1, 2], [A - 2 * a, 1], [a * a - A * a + B, 0]]);
-    const ans = '1' + addFracTerms([{ c: A, den: linDen(a) }, { c: B, den: '(' + linDen(a) + ')^{2}' }]);
-    return mk({ prompt: 'Express in the form $1 + \\frac{A}{x + a} + \\frac{B}{(x + a)^{2}}$.', tex: '\\frac{' + num + '}{' + linBracket(a) + '^{2}}', answerTex: ans, difficulty: 3, calc: false, steps: [step('Divide the numerator by the squared denominator', '\\frac{' + num + '}{' + linBracket(a) + '^{2}} = 1 + \\frac{' + A + '(' + linDen(a) + ') ' + signed(B) + '}{' + linBracket(a) + '^{2}}'), step('Split the remainder', '\\frac{' + A + '(' + linDen(a) + ')}{' + linBracket(a) + '^{2}} + \\frac{' + B + '}{' + linBracket(a) + '^{2}} = \\frac{' + A + '}{' + linDen(a) + '} + \\frac{' + B + '}{(' + linDen(a) + ')^{2}}'), step('Write the answer', ans)] });
+    const ans = '1' + addFracTermsAfterOne([{ c: A, den: linDen(a) }, { c: B, den: '(' + linDen(a) + ')^{2}' }]);
+    return mk({ prompt: 'Express in the form $1 + \\frac{A}{' + linDen(a) + '} + \\frac{B}{(' + linDen(a) + ')^{2}}$.', tex: '\\frac{' + num + '}{' + linBracket(a) + '^{2}}', answerTex: ans, difficulty: 3, calc: false, steps: [step('Divide the numerator by the squared denominator', '\\frac{' + num + '}{' + linBracket(a) + '^{2}} = 1 + \\frac{' + A + '(' + linDen(a) + ') ' + signed(B) + '}{' + linBracket(a) + '^{2}}'), step('Split the remainder', '\\frac{' + A + '(' + linDen(a) + ')}{' + linBracket(a) + '^{2}} + \\frac{' + B + '}{' + linBracket(a) + '^{2}} = \\frac{' + A + '}{' + linDen(a) + '} + \\frac{' + B + '}{(' + linDen(a) + ')^{2}}'), step('Write the answer', ans)] });
   },
 });
 
@@ -699,26 +709,26 @@ topic({
       const a = pick(r, [2, 3]), c = int(r, -4, 4); let b = int(r, -3, 3); if (b === 0) b = 2;
       if (r() < 0.5) {
         const px = p + b, py = a * q + c, eq = 'y = ' + a + 'f(' + shiftInner(b) + ')' + (c > 0 ? ' + ' + c : c < 0 ? ' - ' + (-c) : '');
-        return mk({ prompt: 'The point $(' + p + ', ' + q + ')$ lies on $y = f(x)$. Find its image under the transformation $' + eq + '$.', tex: eq, answerTex: '(' + px + ', ' + py + ')', difficulty: 1, calc: false, steps: [step('The bracket ' + shiftInner(b) + ' shifts the graph ' + Math.abs(b) + ' units ' + (b > 0 ? 'right' : 'left'), 'x \\mapsto x ' + signed(b)), step('The multiplier ' + a + ' stretches vertically with factor ' + a + (c > 0 ? ', and a shift up of ' + c : c < 0 ? ', and a shift down of ' + (-c) : ''), 'y \\mapsto ' + a + 'y ' + signed(c)), step('Apply both maps to (' + p + ', ' + q + ')', '(' + px + ', ' + py + ') \\mapsto (' + px + ', ' + py + ')')] });
+        return mk({ prompt: 'The point $(' + p + ', ' + q + ')$ lies on $y = f(x)$. Find its image under the transformation $' + eq + '$.', tex: eq, answerTex: '(' + px + ', ' + py + ')', difficulty: 1, calc: false, steps: [step('The bracket ' + shiftInner(b) + ' shifts the graph ' + Math.abs(b) + ' units ' + (b > 0 ? 'right' : 'left'), 'x \\mapsto x ' + signed(b)), step('The multiplier ' + a + ' stretches vertically with factor ' + a + (c > 0 ? ', and a shift up of ' + c : c < 0 ? ', and a shift down of ' + (-c) : ''), 'y \\mapsto ' + a + 'y ' + signed(c)), step('Apply both maps to (' + p + ', ' + q + ')', '(' + p + ', ' + q + ') \\mapsto (' + px + ', ' + py + ')')] });
       }
       const t = nz(r, -4, 4), eq = 'y = f(x)' + (t > 0 ? ' + ' + t : ' - ' + (-t)), px = p, py = q + t;
       return mk({ prompt: 'Describe the transformation that maps $y = f(x)$ onto $' + eq + '$. The point $(' + p + ', ' + q + ')$ is on $y = f(x)$; find its image.', tex: eq, answerTex: '\\text{translation } \\begin{pmatrix} 0 \\ ' + t + ' \\end{pmatrix}; \\quad (' + px + ', ' + py + ')', difficulty: 1, calc: false, steps: [step('A constant added outside the function changes y-coordinates only', 'y \\mapsto y ' + (t > 0 ? '+ ' + t : '- ' + (-t))), step('Write the translation vector', '\\begin{pmatrix} 0 \\ ' + t + ' \\end{pmatrix}'), step(t > 0 ? 'Add ' + t + ' to the y-coordinate' : 'Subtract ' + (-t) + ' from the y-coordinate', '(' + px + ', ' + py + ')')] });
     }
     if (level === 2) {
       if (r() < 0.5) {
-        const a = pick(r, [2, 3]), b = pick(r, [2, 3]), h = nz(r, -3, 3), k = nz(r, -4, 4), px = p / b + h, py = a * q + k;
+        const a = pick(r, [2, 3]), b = pick(r, [2, 3]), h = nz(r, -3, 3), k = nz(r, -4, 4), px = ratTex(rat(p + b * h, b)), py = a * q + k;
         const eq = 'y = ' + a + 'f(' + b + '(' + shiftInner(h) + '))' + (k > 0 ? ' + ' + k : ' - ' + (-k));
         return mk({ prompt: 'Describe fully the transformations mapping $y = f(x)$ onto $' + eq + '$ in a correct order. Find the image of $(' + p + ', ' + q + ')$.', tex: eq, answerTex: '\\text{horizontal stretch factor } \\tfrac{1}{' + b + '}, \\text{ then translation } \\begin{pmatrix} ' + h + ' \\ 0 \\end{pmatrix}; \\quad \\text{vertical stretch factor } ' + a + ', \\text{ then translation } \\begin{pmatrix} 0 \\ ' + k + ' \\end{pmatrix}; \\quad (' + px + ', ' + py + ')', difficulty: 2, calc: false, steps: [step('Rewrite the bracket as ' + b + '(' + shiftInner(h) + ')', 'f(' + b + 'x ' + signed(-b * h) + ') = f(' + b + '(' + shiftInner(h) + '))'), step('Inside the bracket: stretch horizontally by factor 1/' + b + ', then shift ' + (h > 0 ? 'right' : 'left') + ' by ' + Math.abs(h), 'x \\mapsto \\frac{x}{' + b + '} ' + signed(h)), step('Outside the function: stretch vertically by factor ' + a + ', then shift ' + (k > 0 ? 'up' : 'down') + ' by ' + Math.abs(k), 'y \\mapsto ' + a + 'y ' + signed(k)), step('Apply to (' + p + ', ' + q + ')', '(' + px + ', ' + py + ')')] });
       }
       const h = nz(r, -3, 3), k = nz(r, -4, 4), a = pick(r, [2, 3]);
       const fn = x => a * Math.pow(x - h, 2) + k;
-      return mk({ prompt: 'The graph of $y = x^{2}$ is translated by $\\begin{pmatrix}' + h + ' \\ 0 \\end{pmatrix}$, stretched vertically by factor ' + a + ', then translated by $\\begin{pmatrix}0 \\ ' + k + '\\end{pmatrix}$. Find the equation of the resulting graph in the form $y = Ax^{2} + Bx + C$.', tex: '', answerTex: 'y = ' + polyTex([[a, 2], [-2 * a * h, 1], [a * h * h + k, 0]]), difficulty: 2, calc: false,           steps: [step('After the horizontal translation, y = (' + shiftInner(h) + ')²', 'y = (' + shiftInner(h) + ')^{2}'), step('Apply the vertical stretch by factor ' + a, 'y = ' + a + '(' + shiftInner(h) + ')^{2}'), step('Apply the vertical translation of ' + k, 'y = ' + a + '(' + shiftInner(h) + ')^{2} ' + signed(k)), step('Expand', 'y = ' + polyTex([[a, 2], [-2 * a * h, 1], [a * h * h + k, 0]]))], questionGraph: { type: 'plot', xmin: h - 4, xmax: h + 4, ymin: Math.min(0, k) - 3, ymax: fn(h + 4) + 3, aria: 'Original graph y = x squared and the transformed parabola', curves: [{ fn: x => x * x, cls: 1, label: 'y = x²', dash: true }, { fn, cls: 2, label: 'transformed graph' }], points: [{ x: h, y: k, cls: 2, label: 'vertex (' + h + ', ' + k + ')' }] } });
+      return mk({ prompt: 'The graph of $y = x^{2}$ is translated by $\\begin{pmatrix}' + h + ' \\ 0 \\end{pmatrix}$, stretched vertically by factor ' + a + ', then translated by $\\begin{pmatrix}0 \\ ' + k + '\\end{pmatrix}$. Find the equation of the resulting graph in the form $y = Ax^{2} + Bx + C$.', tex: '', answerTex: 'y = ' + polyTex([[a, 2], [-2 * a * h, 1], [a * h * h + k, 0]]), difficulty: 2, calc: false,           steps: [step('After the horizontal translation, y = (' + shiftInner(h) + ')²', 'y = (' + shiftInner(h) + ')^{2}'), step('Apply the vertical stretch by factor ' + a, 'y = ' + a + '(' + shiftInner(h) + ')^{2}'), step('Apply the vertical translation of ' + k, 'y = ' + a + '(' + shiftInner(h) + ')^{2} ' + signed(k)), step('Expand', 'y = ' + polyTex([[a, 2], [-2 * a * h, 1], [a * h * h + k, 0]]))], solutionGraph: { type: 'plot', xmin: h - 4, xmax: h + 4, ymin: Math.min(0, k) - 3, ymax: fn(h + 4) + 3, aria: 'Original graph y = x squared and the transformed parabola', curves: [{ fn: x => x * x, cls: 1, label: 'y = x²', dash: true }, { fn, cls: 2, label: 'transformed graph' }], points: [{ x: h, y: k, cls: 2, label: 'vertex (' + h + ', ' + k + ')' }] } });
     }
     const a = pick(r, [-3, -2, 2, 3]), b = pick(r, [2, 3]), h = nz(r, -3, 3), k = nz(r, -4, 4), px = ratTex(rat(p + b * h, b)), py = a * q + k;
     const eq = 'y = ' + (a < 0 ? '-' : '') + Math.abs(a) + 'f(' + b + 'x ' + signed(-b * h) + ')' + (k > 0 ? ' + ' + k : ' - ' + (-k));
     if (r() < 0.5) return mk({ prompt: 'Describe fully, in a correct order, the transformations mapping $y = f(x)$ onto $' + eq + '$. Find the image of $(' + p + ', ' + q + ')$.', tex: eq, answerTex: '\\text{stretch horizontally factor } \\tfrac{1}{' + b + '}, \\text{ then translate } \\begin{pmatrix} ' + h + ' \\ 0 \\end{pmatrix}; \\quad ' + (a < 0 ? '\\text{reflect in the x-axis, } ' : '') + '\\text{stretch vertically factor } ' + Math.abs(a) + ', \\text{ then translate } \\begin{pmatrix} 0 \\ ' + k + ' \\end{pmatrix}; \\quad (' + px + ', ' + py + ')', difficulty: 3, calc: false, steps: [step('Factorise the bracket', 'f(' + b + 'x ' + signed(-b * h) + ') = f(' + b + '(' + shiftInner(h) + '))'), step('Read the horizontal transformations from the bracket', 'x \\mapsto \\frac{x}{' + b + '} ' + signed(h)), step('Read the vertical transformations from outside', 'y \\mapsto ' + a + 'y ' + signed(k)), step('Apply to (' + p + ', ' + q + ')', '(' + p + ', ' + q + ') \\mapsto (' + px + ', ' + py + ')')] });
-    const eq2 = 'y = f(' + polyTex([[b, 1], [-b * h, 0]]) + ')';
-    return mk({ prompt: 'The point $(' + px + ', ' + py + ')$ lies on $' + eq2 + '$. Find its pre-image on $y = f(x)$.', tex: eq2, answerTex: '(' + p + ', ' + py + ')', difficulty: 3, calc: false, steps: [step('The point $(' + px + ', ' + py + ')$ is on the transformed graph', b + '(' + px + ' ' + signed(-h) + ') = ' + p + ' \\;\\Rightarrow\\; f(' + p + ') = ' + py), step('So the pre-image has x-coordinate', 'x = ' + p), step('The y-coordinate is unchanged', '(' + p + ', ' + py + ')')] });
+    const eq2 = 'y = f(' + polyTex([[b, 1], [-b * h, 0]]) + ')', pyPre = q;
+    return mk({ prompt: 'The point $(' + px + ', ' + pyPre + ')$ lies on $' + eq2 + '$. Find its pre-image on $y = f(x)$.', tex: eq2, answerTex: '(' + p + ', ' + pyPre + ')', difficulty: 3, calc: false, steps: [step('The point $(' + px + ', ' + pyPre + ')$ is on the transformed graph; set the inside of f equal to the pre-image x-value', b + '(' + px + ' ' + signed(-h) + ') = ' + p + ' \\;\\Rightarrow\\; f(' + p + ') = ' + pyPre), step('So the pre-image has x-coordinate', 'x = ' + p), step('The y-coordinate is unchanged', '(' + p + ', ' + pyPre + ')')] });
   },
 });
 
@@ -857,7 +867,7 @@ topic({
         return mk({ prompt: 'Find the Cartesian equation of the curve in the form $y = f(x)$.', tex: 'x = t ' + signed(a) + ', \\qquad y = ' + yTex, answerTex: 'y = ' + polyTex([[1, 2], [B, 1], [C, 0]]), difficulty: 1, calc: false, steps: [step('Make t the subject of x = t ' + signed(a), 't = x ' + signed(-a)), step('Substitute into $y = ' + yTex + '$', 'y = ' + subTex), step('Expand and simplify', 'y = ' + polyTex([[1, 2], [B, 1], [C, 0]]))] });
       }
       const h = int(r, -3, 3), k = int(r, -3, 3), a = int(r, 2, 6), xi = shiftInner(h), yi = shiftInner(k, 'y');
-      return mk({ prompt: 'Find the Cartesian equation of the curve and state its centre and radius.', tex: 'x = ' + h + ' + ' + a + '\\cos t, \\qquad y = ' + k + ' + ' + a + '\\sin t', answerTex: linFactor(h) + '^{2} + ' + linFactor(k, 'y') + '^{2} = ' + a * a + '; \\quad \\text{centre } (' + h + ', ' + k + '), \\; r = ' + a, difficulty: 1, calc: false, steps: [step('Isolate cos t and sin t', '\\cos t = \\frac{' + xi + '}{' + a + '}, \\quad \\sin t = \\frac{' + yi + '}{' + a + '}'), step('Use cos²t + sin²t = 1', '\\left(\\frac{' + xi + '}{' + a + '}\\right)^{2} + \\left(\\frac{' + yi + '}{' + a + '}\\right)^{2} = 1'), step('This is a circle', linFactor(h) + '^{2} + ' + linFactor(k, 'y') + '^{2} = ' + a * a)] });
+              return mk({ prompt: 'Find the Cartesian equation of the curve and state its centre and radius.', tex: 'x = ' + h + ' + ' + a + '\\cos t, \\qquad y = ' + k + ' + ' + a + '\\sin t', answerTex: linFactor(h) + '^{2} + ' + linFactor(k, 'y') + '^{2} = ' + a * a + '; \\quad \\text{centre } (' + h + ', ' + k + '), \\; r = ' + a, difficulty: 1, calc: false, steps: [step('Isolate cos t and sin t', '\\cos t = \\frac{' + xi + '}{' + a + '}, \\quad \\sin t = \\frac{' + yi + '}{' + a + '}'), step('Use cos²t + sin²t = 1', '\\left(\\frac{' + xi + '}{' + a + '}\\right)^{2} + \\left(\\frac{' + yi + '}{' + a + '}\\right)^{2} = 1'), step('Multiply by ' + a * a + ', then read off the centre and radius', linFactor(h) + '^{2} + ' + linFactor(k, 'y') + '^{2} = ' + a * a + ' \\;\\Rightarrow\\; \\text{centre } (' + h + ', ' + k + '), \\; r = ' + a)] });
     }
     if (level === 2) {
       if (r() < 0.5) {
@@ -958,7 +968,7 @@ topic({
       const fn = pick(r, ['sin', 'cos']), B = pick(r, [30, 45, 60]), key = pick(r, ['1/2', '-1/2', 'sqrt3/2', '-sqrt3/2']), v = trigValue(fn, key), xs = solveTrigDeg(fn, key, 1, -B, 0, 360); let chosen = xs; let bUse = -B;
       if (!chosen.length) { bUse = B; chosen = solveTrigDeg(fn, key, 1, B, 0, 360); }
       const ans = chosen.map(degTex).join(', ');
-      return mk({ prompt: 'Solve the equation for $0^\\circ \\le x \\le 360^\\circ$. Give all solutions in ascending order.', tex: '\\' + fn + '(x ' + (bUse < 0 ? '- ' + (-bUse) : '+ ' + bUse) + '^\\circ) = ' + v[0], answerTex: 'x = ' + ans, difficulty: 1, calc: false, steps: [step('Let θ = x ' + (bUse < 0 ? '- ' + (-bUse) : '+ ' + bUse) + '°', '\\' + fn + '\\theta = ' + v[0]), step('Find all θ in the shifted range', '\\theta = ' + xs.map(x => degTex(x + bUse)).join(', ')), step('Undo the shift', 'x = ' + ans)] });
+      return mk({ prompt: 'Solve the equation for $0^\\circ \\le x \\le 360^\\circ$. Give all solutions in ascending order.', tex: '\\' + fn + '(x ' + (bUse < 0 ? '- ' + (-bUse) : '+ ' + bUse) + '^\\circ) = ' + v[0], answerTex: 'x = ' + ans, difficulty: 1, calc: false, steps: [step('Let θ = x ' + (bUse < 0 ? '- ' + (-bUse) : '+ ' + bUse) + '°', '\\' + fn + '\\theta = ' + v[0]), step('Find all θ in the shifted range', '\\theta = ' + chosen.map(x => degTex(x + bUse)).join(', ')), step('Undo the shift', 'x = ' + ans)] });
     }
     if (level === 2) {
       if (r() < 0.5) {
@@ -971,17 +981,18 @@ topic({
         return mk({ prompt: 'Solve the trigonometric equation for $0^\\circ \\le x \\le 360^\\circ$.', tex: it.tex, answerTex: 'x = ' + it.ans, difficulty: 2, calc: false, steps: [step('Write the equation as a quadratic in sin x, cos x or tan x', it.s[0]), step('Solve the quadratic', it.s[1]), step('List every solution in the interval', 'x = ' + it.ans)] });
       }
       const fn = pick(r, ['sin', 'cos']), B = pick(r, [30, 45, 60]), key = pick(r, ['1/2', '-1/2', 'sqrt3/2', '-sqrt3/2']), v = trigValue(fn, key);
-      let xs = [], bUse = B; for (let j = 0; j < 8 && xs.length < 2; j++) { bUse = pick(r, [30, 45, 60, -30, -45, -60]); xs = solveTrigDeg(fn, key, 2, bUse, 0, 360); }
-      if (xs.length < 2) { bUse = 30; xs = solveTrigDeg('sin', '1/2', 2, 30, 0, 360); }
-      const keyUse = xs.length ? key : '1/2', fnUse = xs.length ? fn : 'sin', vUse = trigValue(fnUse, keyUse), ans = xs.map(degTex).join(', ');
+      let xs = [], bUse = B, fnUse = fn, keyUse = key;
+      for (let j = 0; j < 8 && xs.length < 2; j++) { bUse = pick(r, [30, 45, 60, -30, -45, -60]); xs = solveTrigDeg(fnUse, keyUse, 2, bUse, 0, 360); }
+      if (xs.length < 2) { fnUse = 'sin'; keyUse = '1/2'; bUse = 30; xs = solveTrigDeg(fnUse, keyUse, 2, bUse, 0, 360); }
+      const vUse = trigValue(fnUse, keyUse), ans = xs.map(degTex).join(', ');
       return mk({ prompt: 'Solve the equation for $0^\\circ \\le x \\le 360^\\circ$. Give all solutions in ascending order.', tex: '\\' + fnUse + '(2x ' + (bUse < 0 ? '- ' + (-bUse) : '+ ' + bUse) + '^\\circ) = ' + vUse[0], answerTex: 'x = ' + ans, difficulty: 2, calc: false, steps: [step('Let θ = 2x ' + (bUse < 0 ? '- ' + (-bUse) : '+ ' + bUse) + '°', bUse < 0 ? '- ' + (-bUse) + '^\\circ \\le \\theta \\le ' + (720 + bUse) + '^\\circ' : bUse + '^\\circ \\le \\theta \\le ' + (720 + bUse) + '^\\circ'), step('Solve for θ and subtract the shift', '\\theta = ' + xs.map(x => degTex(2 * x + bUse)).join(', ')), step('Divide by 2', 'x = ' + ans)] });
     }
     if (r() < 0.5) {
       const cases = [
-        { q: '\\sin\\left(2x - \\frac{\\pi}{3}\\right) = \\frac{\\sqrt{3}}{2}', a: 'x = \\frac{\\pi}{3}, \\frac{\\pi}{2}, \\frac{4\\pi}{3}, \\frac{3\\pi}{2}', s: '\\theta = \\frac{\\pi}{3}, \\frac{2\\pi}{3}, \\frac{7\\pi}{3}, \\frac{8\\pi}{3}' },
-        { q: '\\cos\\left(2x + \\frac{\\pi}{6}\\right) = -\\frac{1}{2}', a: 'x = \\frac{\\pi}{4}, \\frac{7\\pi}{12}, \\frac{5\\pi}{4}, \\frac{19\\pi}{12}', s: '\\theta = \\frac{2\\pi}{3}, \\frac{4\\pi}{3}, \\frac{8\\pi}{3}, \\frac{10\\pi}{3}' },
+        { q: '\\sin\\left(2x - \\frac{\\pi}{3}\\right) = \\frac{\\sqrt{3}}{2}', a: 'x = \\frac{\\pi}{3}, \\frac{\\pi}{2}, \\frac{4\\pi}{3}, \\frac{3\\pi}{2}', s: '\\theta = \\frac{\\pi}{3}, \\frac{2\\pi}{3}, \\frac{7\\pi}{3}, \\frac{8\\pi}{3}', rng: '-\\frac{\\pi}{3} \\le \\theta \\le \\frac{11\\pi}{3}' },
+        { q: '\\cos\\left(2x + \\frac{\\pi}{6}\\right) = -\\frac{1}{2}', a: 'x = \\frac{\\pi}{4}, \\frac{7\\pi}{12}, \\frac{5\\pi}{4}, \\frac{19\\pi}{12}', s: '\\theta = \\frac{2\\pi}{3}, \\frac{4\\pi}{3}, \\frac{8\\pi}{3}, \\frac{10\\pi}{3}', rng: '\\frac{\\pi}{6} \\le \\theta \\le \\frac{25\\pi}{6}' },
       ], it = pick(r, cases);
-      return mk({ prompt: 'Solve the equation for $0 \\le x \\le 2\\pi$, giving exact answers in terms of $\\pi$.', tex: it.q, answerTex: it.a, difficulty: 3, calc: false, steps: [step('Let θ be the expression inside the bracket and find its range', '\\text{keep } \\theta \\text{ in the interval corresponding to } 0 \\le x \\le 2\\pi'), step('Write all θ values in that interval', it.s), step('Undo the linear transformation to find x', it.a)] });
+      return mk({ prompt: 'Solve the equation for $0 \\le x \\le 2\\pi$, giving exact answers in terms of $\\pi$.', tex: it.q, answerTex: it.a, difficulty: 3, calc: false, steps: [step('Let θ be the expression inside the bracket and state its range', it.rng), step('Write all θ values in that interval', it.s), step('Undo the linear transformation to find x', it.a)] });
     }
     if (r() < 0.5) {
       const fn = pick(r, ['sin', 'cos']), A = pick(r, [3, 4]), key = pick(r, ['1/2', '-1/2', 'sqrt3/2']), v = trigValue(fn, key), xs = solveTrigDeg(fn, key, A, 0, 0, 360), sum = xs.reduce((a, b) => a + b, 0);
@@ -1063,11 +1074,12 @@ topic({
       return mk({ prompt: 'Write the expression in the form $R\\cos(x - \\alpha)$, $R > 0$ and $0 < \\alpha < 90^\\circ$. Hence find the greatest and least values of $' + a + '\\cos x + ' + b + '\\sin x ' + (c < 0 ? '- ' + (-c) : '+ ' + c) + '$.', tex: '', answerTex: 'R = ' + R + ', \\; \\alpha = ' + fmt(Math.atan2(b, a) * 180 / Math.PI, 1) + '^\\circ; \\quad \\max = ' + (R + c) + ', \\; \\min = ' + (c - R), difficulty: 2, calc: true, steps: [step('Expand R cos(x − α) and compare coefficients', 'R\\cos\\alpha = ' + a + ', \\quad R\\sin\\alpha = ' + b), step('Find R and α', 'R = ' + R + ', \\quad \\alpha = ' + fmt(Math.atan2(b, a) * 180 / Math.PI, 1) + '^\\circ'), step('R cos(x − α) lies between −R and R', '\\max = ' + (R + c) + ', \\quad \\min = ' + (c - R))] });
     }
     if (r() < 0.5) {
-      const tr = pick(r, triples), a = tr[0], b = tr[1], R = tr[2], alpha = Math.atan2(-b, a) * 180 / Math.PI, c = pick(r, [1, 2, 3]);
-      const u = Math.asin(c / R) * 180 / Math.PI, xs = [];
-      for (let k = -2; k <= 2; k++) { [u + 360 * k, 180 - u + 360 * k].forEach(t => { const x = (t - alpha) / 2; if (x >= -1e-9 && x <= 360 + 1e-9) xs.push(Math.round(x * 10) / 10); }); }
+      const tr = pick(r, triples), a = tr[0], b = tr[1], R = tr[2], alpha = Math.atan2(b, a) * 180 / Math.PI, c = pick(r, [1, 2, 3]);
+      const u = Math.asin(c / R) * 180 / Math.PI, xs = [], thetas = [];
+      for (let k = -2; k <= 2; k++) { [u + 360 * k, 180 - u + 360 * k].forEach(t => { const x = (t + alpha) / 2; if (x >= -1e-9 && x <= 360 + 1e-9) { xs.push(Math.round(x * 10) / 10); thetas.push(Math.round(t * 10) / 10); } }); }
       const uniq = [...new Set(xs)].sort((x, y) => x - y), ans = uniq.map(v => v + '^\\circ').join(', ');
-      return mk({ prompt: 'Solve the equation for $0^\\circ \\le x \\le 360^\\circ$, giving answers to 1 decimal place.', tex: a + '\\sin 2x - ' + b + '\\cos 2x = ' + c, answerTex: 'x = ' + ans, difficulty: 3, calc: true, steps: [step('Write the left-hand side as R sin(2x − α)', 'R = ' + R + ', \\quad \\alpha = ' + fmt(Math.atan2(b, a) * 180 / Math.PI, 1) + '^\\circ'), step('Solve R sin(2x − α) = ' + c, '\\sin(2x - ' + fmt(Math.atan2(b, a) * 180 / Math.PI, 1) + '^\\circ) = ' + fmt(c / R, 4)), step('Find every 2x − α in the doubled range, then divide by 2', 'x = ' + ans)] });
+      const thetaAns = [...new Set(thetas)].sort((x, y) => x - y).map(v => v + '^\\circ').join(', ');
+      return mk({ prompt: 'Solve the equation for $0^\\circ \\le x \\le 360^\\circ$, giving answers to 1 decimal place.', tex: a + '\\sin 2x - ' + b + '\\cos 2x = ' + c, answerTex: 'x = ' + ans, difficulty: 3, calc: true, steps: [step('Write the left-hand side as R sin(2x − α)', 'R = ' + R + ', \\quad \\alpha = ' + fmt(alpha, 1) + '^\\circ'), step('Solve R sin(2x − α) = ' + c, '\\sin(2x - ' + fmt(alpha, 1) + '^\\circ) = ' + fmt(c / R, 4)), step('List all values of 2x − α in the range', '2x - ' + fmt(alpha, 1) + '^\\circ = ' + thetaAns), step('Add α and divide by 2 to find x', 'x = ' + ans)] });
     }
     const tr = pick(r, triples), a = tr[0], b = tr[1], R = tr[2];
     return mk({ prompt: 'Find the values of $k$ for which $' + a + '\\sin x + ' + b + '\\cos x = k$ has two distinct solutions in $0^\\circ \\le x < 360^\\circ$.', tex: '', answerTex: '-' + R + ' < k < ' + R, difficulty: 3, calc: false, steps: [step('Write the left-hand side as R sin(x + α)', 'R = \\sqrt{' + a + '^{2} + ' + b + '^{2}} = ' + R), step('As x runs through a full turn, sin(x + α) takes every value from −1 to 1', '\\text{two solutions occur when } -1 < \\frac{k}{' + R + '} < 1'), step('Solve for k', '-' + R + ' < k < ' + R)] });
@@ -1096,7 +1108,9 @@ topic({
       }
       const cs = [{ q: '\\pi/3', seg: '\\frac{r^{2}}{12}(2\\pi - 3\\sqrt{3})', chord: 'r', sinHalf: '\\frac{1}{2}', sec: '\\frac{\\pi}{6}' }, { q: '\\pi/2', seg: '\\frac{r^{2}}{4}(\\pi - 2)', chord: 'r\\sqrt{2}', sinHalf: '\\frac{\\sqrt{2}}{2}', sec: '\\frac{\\pi}{4}' }, { q: '2\\pi/3', seg: '\\frac{r^{2}}{12}(4\\pi - 3\\sqrt{3})', chord: 'r\\sqrt{3}', sinHalf: '\\frac{\\sqrt{3}}{2}', sec: '\\frac{\\pi}{3}' }], c = pick(r, cs), rad = int(r, 4, 12);
       const ans = 'A = \\frac{' + rad * rad + '}{' + (c.q === '\\pi/2' ? 4 : 12) + '}(' + (c.q === '\\pi/3' ? '2\\pi - 3\\sqrt{3}' : c.q === '\\pi/2' ? '\\pi - 2' : '4\\pi - 3\\sqrt{3}') + ')\\text{ cm}^{2}, \\quad \\text{chord} = ' + (c.chord === 'r' ? rad : c.chord === 'r\\sqrt{2}' ? rad + '\\sqrt{2}' : rad + '\\sqrt{3}') + '\\text{ cm}';
-      return mk({ prompt: 'A minor segment of a circle of radius ' + rad + ' cm subtends angle $\\theta = ' + c.q + '$ at the centre. Find the exact area of the segment and the exact length of its chord.', tex: '', answerTex: ans, difficulty: 2, calc: false, steps: [step('Sector area = ½r²θ', '\\frac{1}{2}(' + rad + ')^{2}(' + c.q + ') = ' + piRat(U.ratMul(rat(rad * rad, 2), c.q === '\\pi/3' ? rat(1, 3) : c.q === '\\pi/2' ? rat(1, 2) : rat(2, 3))) ), step('Triangle area = ½r² sin θ, using the exact sine value', '\\sin(' + c.q + ') \\text{ is used with } \\tfrac{1}{2}r^{2}'), step('Subtract triangle from sector', c.seg.replace('r^{2}', String(rad * rad))), step('Chord = 2r sin(θ/2)', '2(' + rad + ')(' + c.sinHalf + ') = ' + (c.chord === 'r' ? rad : c.chord === 'r\\sqrt{2}' ? rad + '\\sqrt{2}' : rad + '\\sqrt{3}') + '\\text{ cm}')] });
+      const sectorTex = piRat(U.ratMul(rat(rad * rad, 2), c.q === '\\pi/3' ? rat(1, 3) : c.q === '\\pi/2' ? rat(1, 2) : rat(2, 3)));
+      const triTex = c.q === '\\pi/2' ? '\\frac{' + rad * rad + '}{2}' : '\\frac{' + rad * rad + '}{4}\\sqrt{3}';
+      return mk({ prompt: 'A minor segment of a circle of radius ' + rad + ' cm subtends angle $\\theta = ' + c.q + '$ at the centre. Find the exact area of the segment and the exact length of its chord.', tex: '', answerTex: ans, difficulty: 2, calc: false, steps: [step('Sector area = ½r²θ', '\\frac{1}{2}(' + rad + ')^{2}(' + c.q + ') = ' + sectorTex), step('Triangle area = ½r² sin θ', '\\frac{1}{2}(' + rad + ')^{2}\\sin\\left(' + c.q + '\\right) = ' + triTex), step('Segment area = sector area − triangle area', 'A = ' + sectorTex + ' - ' + triTex + ' = ' + c.seg.replace('r^{2}', String(rad * rad))), step('Chord = 2r sin(θ/2)', '2(' + rad + ')(' + c.sinHalf + ') = ' + (c.chord === 'r' ? rad : c.chord === 'r\\sqrt{2}' ? rad + '\\sqrt{2}' : rad + '\\sqrt{3}') + '\\text{ cm}')] });
     }
     if (r() < 0.5) {
       const cases = [[4, 1], [6, 1], [8, 1], [6, 3], [4, 3], [8, 3]], c = pick(r, cases), rad = c[0], th = c[1], P = rad * (2 + th), A = 0.5 * rad * rad * th, r2 = rad * th / 2, th2 = rat(4, th);

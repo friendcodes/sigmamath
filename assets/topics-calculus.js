@@ -20,6 +20,7 @@ function ratCombo(items) {
 function colVec(v) { return '\\begin{pmatrix}' + v.join(' \\ ') + '\\end{pmatrix}'; }
 function absTex(x) { return x < 0 ? '(' + x + ')' : String(x); }
 function lineFromPoint(mRat, x0, y0) { return 'y = ' + ratCombo([{ k: mRat, body: 'x' }, { k: rat(y0 * mRat.d - mRat.n * x0, mRat.d), body: '' }]); }
+function signedTex(v) { return v < 0 ? '- ' + (-v) : '+ ' + v; }
 
 // tangents and normals
 topic({
@@ -72,7 +73,7 @@ topic({
             step('Differentiate', '\\frac{dy}{dx} = ' + polyTex([[3 * a, 2], [2 * b, 1], [c, 0]])),
             step('Find the gradient at x = ' + x0, 'm = ' + m),
             step('Find the y-coordinate', 'y = ' + fx.replace(/x/g, '(' + x0 + ')') + ' = ' + y0),
-            step('Use y − y₁ = m(x − x₁)', 'y ' + (y0 < 0 ? '+ ' + (-y0) : '- ' + y0) + ' = ' + m + '(x ' + (x0 < 0 ? '+ ' + (-x0) : '- ' + x0) + ')'),
+            step('Use y − y₁ = m(x − x₁)', (y0 === 0 ? 'y' : 'y ' + signedTex(-y0)) + ' = ' + m + '(' + (x0 === 0 ? 'x' : 'x ' + signedTex(-x0)) + ')'),
             step('Expand and simplify', eq),
           ],
         });
@@ -130,8 +131,8 @@ topic({
       tex: '', answerTex: 'k = ' + k + ', \\qquad y = ' + m0 + 'x', difficulty: 3,
       steps: [
         step('Write the condition for the tangent at x = k to pass through (0, 0)', "y(k) = k\\,f'(k)"),
-        step('Differentiate and substitute the curve', 'k^{3} + ' + a + 'k^{2} + ' + (b === 0 ? '' : b + 'k') + ' = k\\left(3k^{2} + ' + (2 * a) + 'k' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '\\right)'),
-        step('Expand and cancel like terms', 'k^{3} + ' + a + 'k^{2} = 3k^{3} + ' + (2 * a) + 'k^{2} \\;\\Rightarrow\\; 2k^{2}(k + ' + (a / 2) + ') = 0'),
+        step('Differentiate and substitute the curve', 'k^{3} + ' + a + 'k^{2}' + (b === 0 ? '' : (b > 0 ? ' + ' + b + 'k' : ' - ' + (-b) + 'k')) + ' = k\\left(3k^{2} + ' + (2 * a) + 'k' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '\\right)'),
+        step('Expand and cancel the bk terms from both sides', 'k^{3} + ' + a + 'k^{2} = 3k^{3} + ' + (2 * a) + 'k^{2} \\;\\Rightarrow\\; 2k^{2}(k + ' + (a / 2) + ') = 0'),
         step('Since k ≠ 0, solve for k', 'k = ' + k),
         step('Substitute k into the gradient', 'm = 3(' + k + ')^{2} + ' + (2 * a) + '(' + k + ')' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + ' = ' + m0),
         step('The tangent through the origin has equation y = mx', 'y = ' + m0 + 'x'),
@@ -240,18 +241,18 @@ topic({
         solutionGraph: { type: 'plot', xmin: P - 3, xmax: Q + 3, ymin: Math.min.apply(null, xs) - 3, ymax: Math.max.apply(null, xs) + 3, aria: 'Cubic with both stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], points: [{ x: P, y: f(P), cls: 2, label: 'given' }, { x: Q, y: y2, cls: 3, label: n2 }] },
       });
     }
-    let p = int(r, -3, 2), d = int(r, 2, 4), q = p + d;
+    let p = int(r, -3, 2), d = pick(r, [2, 4]), q = p + d;
     while (p + q > 4) { p--; q = p + d; }
     const sum = p + q, a = -3 * sum / 2, b = 3 * p * q, c = int(r, -4, 4);
     const f = x => x * x * x + a * x * x + b * x + c, fx = polyTex([[1, 3], [a, 2], [b, 1], [c, 0]]);
     const yP = f(p), yQ = f(q), nP = 6 * p + 2 * a > 0 ? 'minimum' : 'maximum', nQ = 6 * q + 2 * a > 0 ? 'minimum' : 'maximum';
     return mk({
-      prompt: 'The curve $y = ' + fx + '$ has stationary points at $x = ' + p + '$ and $x = ' + q + '$, and passes through the point $(0, ' + c + ')$. Find the constants $a$, $b$ and $c$, and determine the nature of each stationary point.',
+      prompt: 'The curve $y = x^{3} + ax^{2} + bx + c$ has stationary points at $x = ' + p + '$ and $x = ' + q + '$, and passes through the point $(0, ' + c + ')$. Find the constants $a$, $b$ and $c$, and determine the nature of each stationary point.',
       tex: '', answerTex: 'a = ' + a + ', \\; b = ' + b + ', \\; c = ' + c + '; \\quad x = ' + p + ' \\text{ is a ' + nP + '}, \\; x = ' + q + ' \\text{ is a ' + nQ + '}', difficulty: 3,
       steps: [
         step('Differentiate', '\\frac{dy}{dx} = 3x^{2} + 2ax + b'),
-        step('The stationary x-values are roots of the derivative', '3x^{2} + 2ax + b = 3(x - ' + p + ')(x - ' + q + ')'),
-        step('Expand and compare coefficients', '3x^{2} - ' + (3 * sum) + 'x + ' + (3 * p * q) + ' \\;\\Rightarrow\\; a = ' + a + ', \\; b = ' + b),
+        step('The stationary x-values are roots of the derivative', '3x^{2} + 2ax + b = 3' + linFactor(p) + linFactor(q)),
+        step('Expand and compare coefficients', polyTex([[3, 2], [-3 * sum, 1], [3 * p * q, 0]]) + ' \\;\\Rightarrow\\; a = ' + a + ', \\; b = ' + b),
         step('The curve passes through (0, ' + c + ')', 'c = ' + c),
         step('Find the second derivative and classify', '\\frac{d^{2}y}{dx^{2}} = 6x + 2a; \\quad x = ' + p + ': ' + (6 * p + 2 * a) + ' \\Rightarrow ' + nP + '; \\quad x = ' + q + ': ' + (6 * q + 2 * a) + ' \\Rightarrow ' + nQ),
       ],
@@ -271,7 +272,7 @@ topic({
       if (r() < 0.5) {
         const S = pick(r, [12, 16, 20, 24, 30]), x0 = S / 2, P = S * S / 4;
         return mk({
-          prompt: 'Two positive numbers have sum ' + S + '. One number is $x$. The product of the two numbers is $P$. Show that $P$ is a maximum when the two numbers are equal, and state that maximum product.',
+          prompt: 'Two positive numbers have sum ' + S + '. One number is $x$. The product of the two numbers is $P = x(' + S + ' - x)$. Find the value of $x$ that maximises $P$, and state that maximum product.',
           tex: '', answerTex: 'x = ' + x0 + ', \\qquad P_{\\max} = ' + P, difficulty: 1,
           steps: [
             step('Write the product in terms of x', 'P = x(' + S + ' - x) = ' + S + 'x - x^{2}'),
@@ -331,7 +332,7 @@ topic({
       const r0 = pick(r, [2, 3, 4, 5]), V = 2 * r0 ** 3, Smin = 6 * r0 * r0;
       const S = x => 2 * x * x + 2 * V / x;
       return mk({
-        prompt: 'A closed cylinder has radius $r$ cm and volume ' + V + 'π cm³. Find the exact radius that minimises its total surface area, show that this is a minimum, and state the minimum surface area in terms of π.',
+        prompt: 'A closed cylinder has radius $r$ cm and volume ' + V + 'π cm³. Find the exact radius that minimises its total surface area, and state the minimum surface area in terms of π.',
         tex: '', answerTex: 'r = ' + r0 + '\\text{ cm}, \\qquad S_{\\min} = ' + Smin + '\\pi\\text{ cm}^{2}', difficulty: 3, calc: false,
         steps: [
           step('Use V = πr²h to write h in terms of r', 'h = \\frac{' + V + '}{r^{2}}'),
@@ -345,7 +346,7 @@ topic({
     }
     const k = pick(r, [2, 4]), V = 5 * k ** 3 / 2, h = 5 * k / 2, Cmin = 15 * k * k;
     return mk({
-      prompt: 'A closed box has a square base of side $x$ cm and volume ' + V + ' cm³. The base costs 4 pence per cm² and the four sides and top together cost 1 penny per cm². Show that the cost is minimised when the base side is ' + k + ' cm, and state the minimum cost.',
+      prompt: 'A closed box has a square base of side $x$ cm and volume ' + V + ' cm³. The base costs 4 pence per cm² and the four sides and top together cost 1 penny per cm². Find the value of $x$ that minimises the total cost, and state the minimum cost.',
       tex: '', answerTex: 'x = ' + k + '\\text{ cm}, \\qquad C_{\\min} = ' + Cmin + '\\text{ pence}', difficulty: 3, calc: false,
       steps: [
         step('Let the height be h. Use the volume', 'x^{2}h = ' + V + ' \\;\\Rightarrow\\; h = \\frac{' + V + '}{x^{2}}'),
@@ -463,13 +464,15 @@ topic({
         const num = 3 * t0 * t0 + b, den = 2 * t0 + a;
         const ans = den === 0 ? null : rat(num, den);
         if (ans) {
+          const bTerm = b > 0 ? ' + ' + b + 't' : ' - ' + (-b) + 't';
+          const bDer = b > 0 ? ' + ' + b : ' - ' + (-b);
           return mk({
-            prompt: 'A curve has parametric equations $x = t^{2} + ' + a + 't$ and $y = t^{3} + ' + b + 't$. Find the gradient $\\dfrac{dy}{dx}$ at the point where $t = ' + t0 + '$. Give your answer as an exact fraction.',
+            prompt: 'A curve has parametric equations $x = t^{2} + ' + a + 't$ and $y = t^{3}' + bTerm + '$. Find the gradient $\\dfrac{dy}{dx}$ at the point where $t = ' + t0 + '$. Give your answer as an exact fraction.',
             tex: '', answerTex: '\\frac{dy}{dx} = ' + ratTex(ans), difficulty: 1,
             steps: [
               step('Differentiate x with respect to t', '\\frac{dx}{dt} = 2t + ' + a),
-              step('Differentiate y with respect to t', '\\frac{dy}{dt} = 3t^{2} + ' + b),
-              step('Use dy/dx = (dy/dt)/(dx/dt)', '\\frac{dy}{dx} = \\frac{3t^{2} + ' + b + '}{2t + ' + a + '}'),
+              step('Differentiate y with respect to t', '\\frac{dy}{dt} = 3t^{2}' + bDer),
+              step('Use dy/dx = (dy/dt)/(dx/dt)', '\\frac{dy}{dx} = \\frac{3t^{2}' + bDer + '}{2t + ' + a + '}'),
               step('Substitute t = ' + t0, '\\frac{dy}{dx} = \\frac{' + (3 * t0 * t0 + b) + '}{' + (2 * t0 + a) + '} = ' + ratTex(ans)),
             ],
           });
@@ -571,8 +574,22 @@ topic({
       let a = nz(r, -4, 4);
       const p = pick(r, [-2, 3, 4]);
       if (p === -2 && a === -2) a = 2;
-      const k = rat(a, p + 1), ans = monoRat(k, p + 1) + ' - \\frac{2}{x} + C';
       const coefTex = a === 1 ? '' : a === -1 ? '-' : String(a);
+      if (p === -2) {
+        const coef = -(a + 2);
+        const ans = monoRat(rat(coef, 1), -1) + ' + C';
+        const combineTex = (a + 2 === 1 ? '' : a + 2 === -1 ? '-' : String(a + 2)) + 'x^{-2}';
+        return mk({
+          prompt: 'Find $\\displaystyle\\int \\left(' + coefTex + 'x^{' + p + '} + \\frac{2}{x^{2}}\\right) dx$. Give each term in simplest form.',
+          tex: '', answerTex: ans, difficulty: 1,
+          steps: [
+            step('Write both terms as powers of x and combine like terms', coefTex + 'x^{-2} + 2x^{-2} = ' + combineTex),
+            step('Integrate using ∫x⁻² dx = −x⁻¹', '\\int ' + combineTex + '\\,dx = ' + monoRat(rat(coef, 1), -1)),
+            step('Add the constant of integration', ans),
+          ],
+        });
+      }
+      const k = rat(a, p + 1), ans = monoRat(k, p + 1) + ' - \\frac{2}{x} + C';
       return mk({
         prompt: 'Find $\\displaystyle\\int \\left(' + coefTex + 'x^{' + p + '} + \\frac{2}{x^{2}}\\right) dx$. Give each term in simplest form.',
         tex: '', answerTex: ans, difficulty: 1,
@@ -585,7 +602,7 @@ topic({
     if (level === 2) {
       if (r() < 0.5) {
         const A = pick(r, [2, 3, 4]), B = pick(r, [2, 3, 4]), C = pick(r, [2, 3, 4]);
-        const ans = ratCombo([{ n: A, d: 2, body: 'e^{2x}' }, { n: -B, d: 3, body: '\\cos 3x' }, { n: -C, d: 4, body: '\\sin 4x' }]) + ' + C';
+        const ans = ratCombo([{ n: A, d: 1, body: 'e^{2x}' }, { n: -B, d: 1, body: '\\cos 3x' }, { n: C, d: 1, body: '\\sin 4x' }]) + ' + C';
         return mk({
           prompt: 'Find $\\displaystyle\\int \\left(' + (2 * A) + 'e^{2x} + ' + (3 * B) + '\\sin 3x + ' + (4 * C) + '\\cos 4x\\right) dx$.',
           tex: '', answerTex: ans, difficulty: 2,
@@ -678,7 +695,7 @@ topic({
           step('Integrate each part', '\\left[' + a * a + 'x - \\frac{x^{3}}{3}\\right]_{0}^{' + a + '} + \\left[\\frac{x^{3}}{3} - ' + a * a + 'x\\right]_{' + a + '}^{' + (a + 1) + '}'),
           step('Evaluate', ratTex(rv) + ' \\text{ square units}'),
         ],
-        solutionGraph: { type: 'plot', xmin: -0.2, xmax: a + 1.4, ymin: -a * a - 1, ymax: 2 * a + 2, aria: 'Area between the curve and the x-axis', xlabel: 'x', ylabel: 'y', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], shaded: [{ fn: x => a * a - x * x, a: 0, b: a, cls: 's1', label: 'below axis' }, { fn: f, a: a, b: a + 1, cls: 's2', label: 'above axis' }], points: [{ x: a, y: 0, cls: 2, label: 'x = ' + a }, { x: a + 1, y: 0, cls: 2, label: 'x = ' + (a + 1) }] },
+                  solutionGraph: { type: 'plot', xmin: -0.2, xmax: a + 1.4, ymin: -a * a - 1, ymax: 2 * a + 2, aria: 'Area between the curve and the x-axis', xlabel: 'x', ylabel: 'y', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], shaded: [{ fn: f, a: 0, b: a, cls: 's1', label: 'below axis' }, { fn: f, a: a, b: a + 1, cls: 's2', label: 'above axis' }], points: [{ x: a, y: 0, cls: 2, label: 'x = ' + a }, { x: a + 1, y: 0, cls: 2, label: 'x = ' + (a + 1) }] },
       });
     }
     if (level === 2) {
@@ -691,7 +708,7 @@ topic({
           prompt: 'Find the exact area of the finite region enclosed by the curve $y = x^{2}$ and the line $y = ' + polyTex([[m, 1], [c, 0]]) + '$.',
           tex: '', answerTex: '\\text{Area} = ' + ratTex(area) + ' \\text{ square units}', difficulty: 2,
           steps: [
-            step('Find the intersections by solving x² = the line', 'x^{2} - ' + m + 'x' + (c === 0 ? '' : (c > 0 ? ' + ' + c : ' - ' + (-c))) + ' = 0 \\;\\Rightarrow\\; (x ' + (p > 0 ? '- ' + p : '+ ' + (-p)) + ')(x ' + (q > 0 ? '- ' + q : '+ ' + (-q)) + ') = 0'),
+            step('Find the intersections by solving x² = the line', 'x^{2} = ' + polyTex([[m, 1], [c, 0]]) + ' \\;\\Rightarrow\\; ' + polyTex([[1, 2], [-m, 1], [-c, 0]]) + ' = 0 \\;\\Rightarrow\\; ' + linFactor(p) + linFactor(q) + ' = 0'),
             step('So the curves meet at x = ' + p + ' and x = ' + q, '\\text{area} = \\int_{' + p + '}^{' + q + '} \\left(' + polyTex([[m, 1], [c, 0]]) + ' - x^{2}\\right) dx'),
             step('Integrate', '\\left[' + ratSum([{ n: m, d: 2, p: 2 }, { n: c, d: 1, p: 1 }, { n: -1, d: 3, p: 3 }]) + '\\right]_{' + p + '}^{' + q + '}'),
             step('Substitute the limits and simplify', '\\text{Area} = ' + ratTex(area) + ' \\text{ square units}'),
@@ -699,16 +716,19 @@ topic({
           solutionGraph: { type: 'plot', xmin: p - 1, xmax: q + 1, ymin, ymax, aria: 'Region enclosed by the parabola and the line', xlabel: 'x', ylabel: 'y', curves: [{ fn: quad, cls: 1, label: 'y = x²' }, { fn: line, cls: 2, label: 'line' }], shaded: [{ fn: line, g: quad, a: p, b: q, cls: 's1', label: 'Area' }], points: [{ x: p, y: quad(p), cls: 2, label: '(' + p + ', ' + quad(p) + ')' }, { x: q, y: quad(q), cls: 3, label: '(' + q + ', ' + quad(q) + ')' }] },
         });
       }
-      const a = pick(r, [2, 3, 4]), b = nz(r, -4, 4), c = nz(r, -3, 3);
+      const a = pick(r, [2, 3, 4]), c = nz(r, -3, 3);
       const value = a * 15 / 2 - 2 * c;
       const rv = rat(Math.round(value * 2), 2);
+      const cTerm = c > 0 ? '- \\frac{' + c + '}{\\sqrt{x}}' : '+ \\frac{' + (-c) + '}{\\sqrt{x}}';
+      const primC = c > 0 ? '- ' + (2 * c) : '+ ' + (2 * (-c));
+      const at4 = 4 * c, at1 = 2 * c;
       return mk({
-        prompt: 'Evaluate $\\displaystyle\\int_{1}^{4} \\left(' + a + 'x - \\frac{' + c + '}{\\sqrt{x}}\\right) dx$, giving your answer as an exact fraction or integer.',
+        prompt: 'Evaluate $\\displaystyle\\int_{1}^{4} \\left(' + a + 'x ' + cTerm + '\\right) dx$, giving your answer as an exact fraction or integer.',
         tex: '', answerTex: ratTex(rv), difficulty: 2,
         steps: [
-          step('Rewrite the integrand using x^(−1/2)', a + 'x - ' + c + 'x^{-1/2}'),
-          step('Integrate term by term', '\\left[' + ratTex(rat(a, 2)) + 'x^{2} - ' + (2 * c) + 'x^{1/2}\\right]_{1}^{4}'),
-          step('Substitute the limits', '\\left(' + ratTex(rat(a, 2)) + '(16) - ' + (2 * c) + '(2)\\right) - \\left(' + ratTex(rat(a, 2)) + ' - ' + (2 * c) + '\\right)'),
+          step('Rewrite the integrand using x^(−1/2)', a + 'x ' + (c > 0 ? '- ' : '+ ') + Math.abs(c) + 'x^{-1/2}'),
+          step('Integrate term by term', '\\left[' + ratTex(rat(a, 2)) + 'x^{2} ' + primC + 'x^{1/2}\\right]_{1}^{4}'),
+          step('Substitute the limits', '\\left(' + ratTex(rat(a, 2)) + '(16) ' + signedTex(c > 0 ? -at4 : at4) + '\\right) - \\left(' + ratTex(rat(a, 2)) + ' ' + signedTex(c > 0 ? -at1 : at1) + '\\right)'),
           step('Simplify', ratTex(rv)),
         ],
       });
@@ -727,7 +747,7 @@ topic({
           step('Integrate', 'A = 2\\left[' + ratTex(rat(a * a, 2)) + 'x^{2} - \\frac{x^{4}}{4}\\right]_{0}^{' + a + '}'),
           step('Evaluate', 'A = 2\\left(' + ratTex(rat(a ** 4, 2)) + ' - ' + ratTex(rat(a ** 4, 4)) + '\\right) = ' + ratTex(area)),
         ],
-        solutionGraph: { type: 'plot', xmin: -a - 1, xmax: a + 1, ymin: -ymax, ymax, aria: 'Two enclosed regions between a cubic and a line', xlabel: 'x', ylabel: 'y', curves: [{ fn: f, cls: 1, label: 'y = x³' }, { fn: line, cls: 2, label: 'y = ' + (a * a) + 'x' }], shaded: [{ fn: line, g: f, a: -a, b: 0, cls: 's1', label: 'Area' }, { fn: f, g: line, a: 0, b: a, cls: 's2' }], points: [{ x: -a, y: -(a ** 3), cls: 2, label: '(-' + a + ', -' + (a ** 3) + ')' }, { x: a, y: a ** 3, cls: 3, label: '(' + a + ', ' + (a ** 3) + ')' }] },
+        solutionGraph: { type: 'plot', xmin: -a - 1, xmax: a + 1, ymin: -ymax, ymax, aria: 'Two enclosed regions between a cubic and a line', xlabel: 'x', ylabel: 'y', curves: [{ fn: f, cls: 1, label: 'y = x³' }, { fn: line, cls: 2, label: 'y = ' + (a * a) + 'x' }], shaded: [{ fn: f, g: line, a: -a, b: 0, cls: 's1', label: 'Area' }, { fn: line, g: f, a: 0, b: a, cls: 's2' }], points: [{ x: -a, y: -(a ** 3), cls: 2, label: '(-' + a + ', -' + (a ** 3) + ')' }, { x: a, y: a ** 3, cls: 3, label: '(' + a + ', ' + (a ** 3) + ')' }] },
       });
     }
     const m = pick(r, [3, 4, 6]), x0 = m, area = ratTex(rat(m ** 3, 6));
@@ -951,7 +971,9 @@ topic({
     if (level === 2) {
       const a = pick(r, [-3, -2, -1, 1, 2, 3]), at = a === 1 ? '' : a === -1 ? '-' : String(a);
       const ans = 'y = ' + (y0 === 1 ? '' : y0) + 'e^{' + at + 'x}';
-      const fn = x => y0 * Math.exp(a * x), xmax = a > 0 ? 2.5 : 4, ymax = Math.max(y0, fn(a > 0 ? xmax : -xmax)) * 1.25;
+      const span = Math.min(3, 1.8 / Math.abs(a));
+      const xminG = a > 0 ? -0.5 : -span, xmaxG = a > 0 ? span : 0.5;
+      const fn = x => y0 * Math.exp(a * x), ymax = Math.max(y0, fn(xminG), fn(xmaxG)) * 1.15;
       return mk({
         prompt: 'Solve the differential equation, given that $y = ' + y0 + '$ when $x = 0$. Give your answer in the form $y = f(x)$.',
         tex: '\\frac{dy}{dx} = ' + at + 'y', answerTex: ans, difficulty: 2,
@@ -962,7 +984,7 @@ topic({
           step('Use y = ' + y0 + ' when x = 0', y0 + ' = A e^{0} \\;\\Rightarrow\\; A = ' + y0),
           step('Write the particular solution', ans),
         ],
-        solutionGraph: { type: 'plot', xmin: -1, xmax, ymin: 0, ymax, aria: 'Solution curve', xlabel: 'x', ylabel: 'y', curves: [{ fn, cls: 1, label: ans }], points: [{ x: 0, y: y0, cls: 2, label: '(0, ' + y0 + ')' }] },
+        solutionGraph: { type: 'plot', xmin: xminG, xmax: xmaxG, ymin: 0, ymax, aria: 'Solution curve', xlabel: 'x', ylabel: 'y', curves: [{ fn, cls: 1, label: ans }], points: [{ x: 0, y: y0, cls: 2, label: '(0, ' + y0 + ')' }] },
       });
     }
     const c = pick(r, [1, 2]), k = 2 * c, ans = 'y = ' + y0 + 'e^{' + (c === 1 ? '' : c) + 'x^{2}}';

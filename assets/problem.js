@@ -50,6 +50,14 @@ function poly(a, b, c) {
   if (c) s += (c > 0 ? ' + ' : ' - ') + Math.abs(c);
   return s;
 }
+// y = mx + c with exact rational m and c
+function lineEq(m, c) {
+  const slope = m.d === 1 ? (m.n === 1 ? 'x' : m.n === -1 ? '-x' : m.n + 'x') : U.ratTex(m) + 'x';
+  let s = 'y = ' + slope;
+  if (c.n > 0) s += ' + ' + U.ratTex(c);
+  else if (c.n < 0) s += ' - ' + U.ratTex({ n: -c.n, d: c.d });
+  return s;
+}
 
 /* each template makes part b depend on the result of part a */
 const LINKED = [
@@ -61,11 +69,11 @@ const LINKED = [
     const y0 = x0 * x0 + p * x0 + q;
     const curve = poly(1, p, q);
     const mn = U.rat(-1, m);
-    const cVal = y0 - (mn.n / mn.d) * x0;
-    const eq = 'y = ' + (mn.d === 1 ? (mn.n === 1 ? '' : mn.n === -1 ? '-' : mn.n) + 'x' : (mn.n < 0 ? '-' : '') + '\\frac{' + Math.abs(mn.n) + '}{' + mn.d + '}x') + (cVal > 0 ? ' + ' + cVal : cVal < 0 ? ' - ' + (-cVal) : '');
+    const cVal = U.rat(y0 * mn.d - mn.n * x0, mn.d);
+    const eq = lineEq(mn, cVal);
     const a = makeQ('tangents-normals', {
       prompt: 'A curve has equation $y = ' + curve + '$. Find the gradient of the curve at the point $P$ where $x = ' + x0 + '$.',
-      tex: 'y = ' + curve + ' \\\\qquad x = ' + x0,
+      tex: 'y = ' + curve + ' \\qquad x = ' + x0,
       answerTex: 'm = ' + m, altAnswers: [], calc: false, difficulty: 1,
       steps: [
         step('Differentiate to find the gradient function', '\\frac{dy}{dx} = 2x ' + (p > 0 ? '+ ' + p : p < 0 ? '- ' + (-p) : '')),
@@ -73,7 +81,7 @@ const LINKED = [
       ],
     });
     const b = makeQ('straight-lines', {
-      prompt: 'The normal to the curve at $P$ from part (a) passes through $P$ with coordinates $(' + x0 + ', ' + y0 + ')$. Using your gradient from part (a), find the equation of this normal in the form $y = mx + c$.',
+      prompt: 'The point $P$ on the curve has coordinates $(' + x0 + ', ' + y0 + ')$. Using your gradient from part (a), find the equation of the normal to the curve at $P$ in the form $y = mx + c$.',
       tex: 'P(' + x0 + ', ' + y0 + ')',
       answerTex: eq, calc: false, difficulty: 2,
       steps: [
@@ -176,7 +184,7 @@ const LINKED = [
     const hR = Number(h.toFixed(2));
     const pe = Number((mass * g * hR).toFixed(2));
     const a = makeQ('vertical-motion', {
-      prompt: 'A ball is projected vertically upwards with speed $' + u + '\\text{ m s}^{-1}$. Find the greatest height it reaches above the point of projection. Use $g = 9.8\\text{ m s}^{-2}$ and give your answer to 3 significant figures.',
+      prompt: 'A ball is projected vertically upwards with speed $' + u + '\\text{ m s}^{-1}$. Find the greatest height it reaches above the point of projection. Use $g = 9.8\\text{ m s}^{-2}$ and give your answer in metres exactly.',
       tex: 'u = ' + u + '\\text{ m s}^{-1}, \\qquad g = 9.8\\text{ m s}^{-2}',
       answerTex: 'h = ' + hR + '\\text{ m}', calc: true, difficulty: 2,
       steps: [
@@ -185,12 +193,12 @@ const LINKED = [
       ],
     });
     const b = makeQ('work-energy-power', {
-      prompt: 'The ball has mass $' + mass + '\\text{ kg}$. Using the height from part (a), find the gain in gravitational potential energy at the greatest height. Use $g = 9.8\\text{ m s}^{-2}$.',
+      prompt: 'The ball has mass $' + mass + '\\text{ kg}$. Using the height from part (a), find the gain in gravitational potential energy at the greatest height. Use $g = 9.8\\text{ m s}^{-2}$ and give your answer to 2 decimal places.',
       tex: 'm = ' + mass + '\\text{ kg}, \\qquad g = 9.8\\text{ m s}^{-2}',
-      answerTex: '\\Delta PE = ' + pe + '\\text{ J}', calc: true, difficulty: 2,
+      answerTex: '\\Delta PE = ' + pe.toFixed(2) + '\\text{ J}', calc: true, difficulty: 2,
       steps: [
         step('Use the potential energy formula', '\\Delta PE = mgh'),
-        step('Substitute m = ' + mass + ', g = 9.8 and the height from part (a)', '\\Delta PE = ' + mass + ' \\times 9.8 \\times ' + hR + ' = ' + pe + '\\text{ J}'),
+        step('Substitute m = ' + mass + ', g = 9.8 and the height from part (a)', '\\Delta PE = ' + mass + ' \\times 9.8 \\times ' + hR + ' = ' + pe.toFixed(2) + '\\text{ J}'),
       ],
     });
     return { a, b, lead: 'Part (a) finds the greatest height. Part (b) uses that height to find the potential energy gained.' };
@@ -204,11 +212,13 @@ const LINKED = [
     if (!Number.isInteger(dy)) return null;
     const px = a + dx, py = b + dy;
     const centre = '(' + a + ', ' + b + ')';
-    const circleTex = '(x ' + (a > 0 ? '- ' + a : a < 0 ? '+ ' + (-a) : '') + ')^{2} + (y ' + (b > 0 ? '- ' + b : b < 0 ? '+ ' + (-b) : '') + ')^{2} = ' + (rad * rad);
+    const xPart = a === 0 ? 'x^{2}' : '(x ' + (a > 0 ? '- ' + a : '+ ' + (-a)) + ')^{2}';
+    const yPart = b === 0 ? 'y^{2}' : '(y ' + (b > 0 ? '- ' + b : '+ ' + (-b)) + ')^{2}';
+    const circleTex = xPart + ' + ' + yPart + ' = ' + (rad * rad);
     const grad = U.rat(dy, dx);
     const mt = U.rat(-dx, dy);
-    const cVal = py - (mt.n / mt.d) * px;
-    const eq = 'y = ' + (mt.d === 1 ? (mt.n === 1 ? '' : mt.n === -1 ? '-' : mt.n) + 'x' : (mt.n < 0 ? '-' : '') + '\\frac{' + Math.abs(mt.n) + '}{' + mt.d + '}x') + (cVal > 0 ? ' + ' + cVal : cVal < 0 ? ' - ' + (-cVal) : '');
+    const cVal = U.rat(py * mt.d - mt.n * px, mt.d);
+    const eq = lineEq(mt, cVal);
     const qa = makeQ('circles', {
       prompt: 'A circle has equation $' + circleTex + '$. Write down the coordinates of its centre and its radius.',
       tex: circleTex,
@@ -223,7 +233,7 @@ const LINKED = [
       tex: 'P(' + px + ', ' + py + ')',
       answerTex: eq, calc: false, difficulty: 2,
       steps: [
-        step('The radius goes from the centre to P, so its gradient is', 'm_{\\text{radius}} = \\frac{' + py + (b < 0 ? ' + ' + (-b) : ' - ' + b) + '}{' + px + (a < 0 ? ' + ' + (-a) : ' - ' + a) + '} = ' + U.ratTex(grad)),
+        step('The radius goes from the centre to P, so its gradient is', 'm_{\\text{radius}} = \\frac{' + py + (b === 0 ? '' : b < 0 ? ' + ' + (-b) : ' - ' + b) + '}{' + px + (a === 0 ? '' : a < 0 ? ' + ' + (-a) : ' - ' + a) + '} = ' + U.ratTex(grad)),
         step('The tangent is perpendicular to the radius', 'm_{\\text{tangent}} = -\\frac{1}{' + U.ratTex(grad) + '} = ' + U.ratTex(mt)),
         step('Use y - y_1 = m(x - x_1) through P and simplify', eq),
       ],
@@ -253,6 +263,23 @@ function maskText(tex) {
     .replace(/\\mathrm\s*\{[^{}]*\}/g, m => ' '.repeat(m.length));
 }
 
+// true when the character position sits inside an ^{...} or _{...} group
+function inScript(masked, index) {
+  let depth = 0;
+  for (let i = index - 1; i >= 0; i--) {
+    const ch = masked[i];
+    if (ch === '}') depth++;
+    else if (ch === '{') {
+      if (depth === 0) {
+        const prev = masked.slice(Math.max(0, i - 2), i);
+        return prev === '^{' || prev === '_{';
+      }
+      depth--;
+    } else if (depth === 0 && ch !== ' ' && ch !== '-' && ch !== '+') return false;
+  }
+  return false;
+}
+
 // tweak one number in a latex string to make it wrong
 function mutateNumber(tex) {
   const src = String(tex || '');
@@ -260,9 +287,11 @@ function mutateNumber(tex) {
   const re = /\d+(?:\.\d+)?/g;
   const spots = [];
   let m;
-  while ((m = re.exec(masked))) spots.push({ index: m.index, text: m[0] });
+  while ((m = re.exec(masked))) spots.push({ index: m.index, text: m[0], script: inScript(masked, m.index) });
   if (!spots.length) return null;
-  const s = pick(Math.random, spots);
+  // prefer changing a main number or coefficient over an exponent or subscript
+  const main = spots.filter(s => !s.script);
+  const s = pick(Math.random, main.length ? main : spots);
   let rep;
   if (s.text.indexOf('.') >= 0) {
     const dec = s.text.split('.')[1].length;
@@ -292,7 +321,8 @@ function genFromTopic(t, accept) {
   return null;
 }
 
-const SKIP_LEAD = /^(let|write down|state|identify|look for|recall|note|in this|use the (identity|formula))/i;
+const SKIP_LEAD = /^(let|write down|state|identify|look for|recall|note|in this|use the (identity|formula)|apply the factor theorem|try integer values)/i;
+const SKIP_STEP = /is a factor|factor theorem/i;
 
 function genSpot() {
   const topics = standardTopics();
@@ -300,6 +330,8 @@ function genSpot() {
     const t = rpick(topics);
     let q;
     try { q = MC.generate(t.id, randomSeed()); } catch (e) { continue; }
+    // diagrams are not shown in spot mode, so skip questions that need one
+    if (q.questionGraph) continue;
     const steps = q.steps || [];
     if (!q.answerTex || steps.length < 3) continue;
     const candidates = [];
@@ -307,6 +339,7 @@ function genSpot() {
       if (!st || !st.tex) return;
       if (!/=|\\le|\\ge|\\approx/.test(st.tex)) return;
       if (st.lead && SKIP_LEAD.test(st.lead)) return;
+      if (SKIP_STEP.test(st.tex) || (st.lead && SKIP_STEP.test(st.lead))) return;
       if (!mutateNumber(st.tex)) return;
       candidates.push(idx);
     });
@@ -333,9 +366,12 @@ function genOdd() {
   for (let i = 0; i < topics.length && chosen.length < 4; i++) {
     const q = genFromTopic(topics[i], q => {
       if (!q.answerTex || q.answerTex.length > 80) return false;
+      if (q.questionGraph) return false; // odd mode shows no diagram
       if (!/\d/.test(maskText(q.answerTex))) return false;
       const bad = mutateNumber(q.answerTex);
-      return !!bad && bad !== q.answerTex;
+      if (!bad || bad === q.answerTex) return false;
+      if ((q.altAnswers || []).some(a => String(a).trim() === String(bad).trim())) return false;
+      return true;
     });
     if (q) chosen.push(q);
   }
@@ -346,7 +382,7 @@ function genOdd() {
     let bad = null;
     for (let k = 0; k < 6 && !bad; k++) {
       const m = mutateNumber(q.answerTex);
-      if (m && m !== q.answerTex) bad = m;
+      if (m && m !== q.answerTex && !(q.altAnswers || []).some(a => String(a).trim() === String(m).trim())) bad = m;
     }
     return { q, claimed: bad, wrong: true };
   });

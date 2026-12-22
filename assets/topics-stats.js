@@ -126,8 +126,9 @@ topic({
     }
     // remove one value, then find the new mean and sd
     const n = pick(r, [9, 10, 11, 12]), mean = pick(r, [12, 14, 15, 16, 18]), sd0 = pick(r, [2, 3, 4]);
-    let raw = []; for (let i = 0; i < n; i++) raw.push(int(r, 5, 25));
-    const S = raw.reduce((a, b) => a + b, 0), Q = raw.reduce((a, b) => a + b * b, 0);
+    let raw, S, Q;
+    do { raw = []; for (let i = 0; i < n; i++) raw.push(int(r, 5, 25)); S = raw.reduce((a, b) => a + b, 0); } while (S % n !== 0);
+    Q = raw.reduce((a, b) => a + b * b, 0);
     const m0 = S / n, v0 = Math.max(0.1, Q / n - m0 * m0), s0 = Math.sqrt(v0);
     const rem = raw[0], N = n - 1, Snew = S - rem, Qnew = Q - rem * rem, mNew = Snew / N, vNew = Qnew / N - mNew * mNew, sNew = Math.sqrt(Math.max(0, vNew));
     return mk({
@@ -223,17 +224,18 @@ topic({
     }
     // work backwards from the estimated mean to find the missing frequency
     const edges = [0, 5, 10, 20, 30, 50];
-    const fs = [pick(r, [10, 12, 14]), pick(r, [16, 18, 20]), pick(r, [24, 28, 32]), pick(r, [20, 24, 28]), 0];
-    const known = fs.slice(0, 4).reduce((a, b) => a + b, 0);
-    const meanTarget = pick(r, [14, 15, 16, 17, 18]);
-    // pick the missing f so the estimated mean hits the target exactly, solve for f5
-    let f5 = 0, midSum = 0;
-    for (let i = 0; i < 4; i++) midSum += ((edges[i] + edges[i + 1]) / 2) * fs[i];
-    f5 = Math.round((meanTarget * known - midSum) / (40 - meanTarget));
-    if (f5 < 4 || f5 > 40) f5 = 8;
+    const mids = edges.slice(0, -1).map((lo, i) => (lo + edges[i + 1]) / 2);
+    let fs, known, f5, meanTarget;
+    do {
+      fs = [pick(r, [10, 12, 14]), pick(r, [16, 18, 20]), pick(r, [24, 28, 32]), pick(r, [20, 24, 28]), 0];
+      known = fs.slice(0, 4).reduce((a, b) => a + b, 0);
+      meanTarget = pick(r, [14, 15, 16, 17, 18]);
+      const midSum = fs.slice(0, 4).reduce((a, f, i) => a + mids[i] * f, 0);
+      f5 = (meanTarget * known - midSum) / (40 - meanTarget);
+    } while (!Number.isInteger(f5) || f5 < 4 || f5 > 40);
     fs[4] = f5;
     const bars = histBars(edges.slice(0, -1).map((lo, i) => [lo, edges[i + 1], fs[i]]));
-        const total = known + f5, exactMean = bars.reduce((a, b) => a + ((b.lo + b.hi) / 2) * b.freq, 0) / total;
+    const total = known + f5, exactMean = meanTarget;
     const medianValue = medianFromBars(bars);
     let cum = 0, medClass = bars[bars.length - 1];
     for (const b of bars) { if (cum + b.freq >= total / 2) { medClass = b; break; } cum += b.freq; }
@@ -269,28 +271,36 @@ topic({
     level = (level === 1 || level === 3) ? level : 2;
     const r = rng(seed);
     if (level === 1) {
-      const q1 = int(r, 20, 40), iqr = int(r, 8, 18), q3 = q1 + iqr, med = q1 + int(r, Math.ceil(iqr * 0.3), Math.floor(iqr * 0.7));
+      const q1 = int(r, 30, 55), iqr = int(r, 6, 12), q3 = q1 + iqr, med = q1 + int(r, Math.ceil(iqr * 0.3), Math.floor(iqr * 0.7));
       const lf = q1 - 1.5 * iqr, uf = q3 + 1.5 * iqr;
-      const min = Math.max(Math.floor(lf) + int(r, 2, 5), q1 - int(r, 4, Math.max(5, Math.floor(iqr * 0.7))));
-      const lowOut = Math.floor(lf) - int(r, 2, 7);
-      const max = Math.ceil(uf) + int(r, 3, 9);
+      const lowIsOut = r() < 0.6, highIsOut = r() < 0.6;
+      const lowOut = lowIsOut ? Math.floor(lf) - int(r, 2, 7) : Math.ceil(lf);
+      const max = highIsOut ? Math.floor(uf) + int(r, 1, 7) : Math.floor(uf);
+      const innerMin = lowIsOut ? Math.min(q1 - 1, Math.ceil(lf) + int(r, 0, 4)) : lowOut;
+      const innerMax = highIsOut ? Math.max(q3 + 1, Math.floor(uf) - int(r, 0, 4)) : max;
+      const lowSym = lowOut < lf ? ' < ' : lowOut === lf ? ' = ' : ' > ';
+      const highSym = max > uf ? ' > ' : max === uf ? ' = ' : ' < ';
+      const outNums = [];
+      if (lowIsOut) outNums.push(lowOut);
+      if (highIsOut) outNums.push(max);
+      const conclTex = outNums.length ? outNums.join(' \\text{ and } ') + ' \\text{ ' + (outNums.length > 1 ? 'are' : 'is') + ' an outlier}' : '\\text{neither value is an outlier}';
       return mk({
-        prompt: 'The box plot shows the weekly spend, in pounds, of a sample of customers. An outlier is defined as a value below $Q_1 - 1.5\\,\\text{IQR}$ or above $Q_3 + 1.5\\,\\text{IQR}$. (a) Find the lower fence and the upper fence. (b) The smallest observation is $' + lowOut + '$ and the largest is $' + max + '$. Determine which of these two observations are outliers.',
-        tex: '', questionGraph: { type: 'box', min, q1, med, q3, max, outliers: [], xlabel: 'Weekly spend (£)', aria: 'Box plot of weekly spend' },
-        answerTex: '\\text{lower fence} = ' + fmt(lf, 1) + ', \\; \\text{upper fence} = ' + fmt(uf, 1) + '; \\quad ' + (lowOut < lf ? lowOut + ' \\text{ and } ' : '') + (max > uf ? max + ' \\text{ are outliers}' : 'no outliers'), difficulty: 1, calc: false,
+        prompt: 'The box plot summarises the weekly spend, in pounds, of a sample of customers (any outlying values are not plotted). An outlier is defined as a value below $Q_1 - 1.5\\,\\text{IQR}$ or above $Q_3 + 1.5\\,\\text{IQR}$. (a) Find the lower fence and the upper fence. (b) The smallest observation is $' + lowOut + '$ and the largest is $' + max + '$. Determine which of these two observations are outliers.',
+        tex: '', questionGraph: { type: 'box', min: innerMin, q1, med, q3, max: innerMax, outliers: [], xlabel: 'Weekly spend (£)', aria: 'Box plot of weekly spend with outliers not plotted' },
+        answerTex: '\\text{lower fence} = ' + fmt(lf, 1) + ', \\; \\text{upper fence} = ' + fmt(uf, 1) + '; \\quad ' + (outNums.length ? outNums.join(' \\text{ and } ') + ' \\text{ ' + (outNums.length > 1 ? 'are outliers' : 'is an outlier') + '}' : '\\text{no outliers}'), difficulty: 1, calc: false,
         steps: [
           step('Find the interquartile range from the box', '\\text{IQR} = Q_3 - Q_1 = ' + q3 + ' - ' + q1 + ' = ' + iqr),
           step('Find 1.5 × IQR', '1.5 \\times ' + iqr + ' = ' + fmt(1.5 * iqr, 1)),
           step('Evaluate both fences', '\\text{lower} = ' + q1 + ' - ' + fmt(1.5 * iqr, 1) + ' = ' + fmt(lf, 1) + ', \\qquad \\text{upper} = ' + q3 + ' + ' + fmt(1.5 * iqr, 1) + ' = ' + fmt(uf, 1)),
-          step('Compare the extreme values with the fences', lowOut + (lowOut < lf ? ' < ' : ' > ') + fmt(lf, 1) + ', \\qquad ' + max + (max > uf ? ' > ' : ' < ') + fmt(uf, 1)),
-          step('State the conclusion', (lowOut < lf ? lowOut + ' \\text{ is an outlier (below the lower fence). } ' : '') + (max > uf ? max + ' \\text{ is an outlier (above the upper fence).}' : 'Neither value is an outlier.')),
+          step('Compare the extreme values with the fences', lowOut + lowSym + fmt(lf, 1) + ', \\qquad ' + max + highSym + fmt(uf, 1)),
+          step('State the conclusion', (lowIsOut ? lowOut + ' \\text{ is an outlier (below the lower fence). } ' : '') + (highIsOut ? max + ' \\text{ is an outlier (above the upper fence).}' : (lowIsOut ? '' : 'Neither value is an outlier.'))),
         ],
       });
     }
     if (level === 2) {
       if (r() < 0.5) {
         // outliers using the mean plus or minus 3 standard deviations
-        const mean = pick(r, [40, 45, 50, 60, 70]), sd = pick(r, [4, 5, 6, 8]);
+        const mean = pick(r, [60, 65, 70, 80]), sd = pick(r, [4, 5, 6]);
         const lo = mean - 3 * sd, hi = mean + 3 * sd;
         const vals = [mean - int(r, 4, 7) * sd, mean - int(r, 1, 2) * sd, mean + int(r, 1, 2) * sd, mean + int(r, 3, 4) * sd];
         vals.sort((a, b) => a - b);
@@ -316,9 +326,8 @@ topic({
       const outA = maxA > upperA, outB = maxB > upperB;
       const bHigherMed = sets[1].med > sets[0].med, bHigherIqr = sets[1].iqr > sets[0].iqr;
       const medCmp = sets[1].med === sets[0].med ? 'Class A and Class B have the same median' : 'Class ' + (bHigherMed ? 'B' : 'A') + ' has the higher median (' + Math.max(sets[0].med, sets[1].med) + ' vs ' + Math.min(sets[0].med, sets[1].med) + ')';
-      const iqrCmp = sets[1].iqr === sets[0].iqr ? 'both classes have the same IQR' : 'Class ' + (bHigherIqr ? 'B' : 'A') + ' has the larger IQR (' + Math.max(sets[0].iqr, sets[1].iqr) + ' vs ' + Math.min(sets[0].iqr, sets[1].iqr) + ')';
-      const spreadWinner = sets[1].iqr === sets[0].iqr ? 'neither class' : 'Class ' + (bHigherIqr ? 'B' : 'A');
-      const compareText = medCmp + (bHigherMed === bHigherIqr ? ' and ' : ' but ') + iqrCmp + ', so the middle 50% of ' + spreadWinner + ' is more spread out';
+      const spreadPart = sets[1].iqr === sets[0].iqr ? 'both classes have the same IQR (' + sets[0].iqr + '), so neither has more spread in the middle 50%' : 'Class ' + (bHigherIqr ? 'B' : 'A') + ' has the larger IQR (' + Math.max(sets[0].iqr, sets[1].iqr) + ' vs ' + Math.min(sets[0].iqr, sets[1].iqr) + '), so its middle 50% is more spread out';
+      const compareText = medCmp + ', and ' + spreadPart;
       return mk({
         prompt: 'Two classes sit the same test. Class A has minimum ' + minA + ', $Q_1 = ' + sets[0].q1 + '$, median ' + sets[0].med + ', $Q_3 = ' + sets[0].q3 + '$ and maximum ' + maxA + '. Class B has minimum ' + minB + ', $Q_1 = ' + sets[1].q1 + '$, median ' + sets[1].med + ', $Q_3 = ' + sets[1].q3 + '$ and maximum ' + maxB + '. (a) Find the range and IQR of each class. (b) Using the 1.5 × IQR rule, state which maximum, if any, is an outlier. (c) Compare the two classes in context.',
         tex: '', answerTex: 'A: range ' + rangeA + ', IQR ' + sets[0].iqr + '; B: range ' + rangeB + ', IQR ' + sets[1].iqr + '; \\quad ' + (outA ? 'A max outlier; ' : '') + (outB ? 'B max outlier' : '') + (outA || outB ? '' : 'no outliers') + '; \\quad ' + compareText, difficulty: 2, calc: false,
@@ -352,7 +361,7 @@ topic({
           step('Check each extreme value against the fences', out.length ? '\\text{Outlier(s): } ' + out.join(', ') : '\\text{No value lies outside the fences.}'),
           step('Find the mean of the remaining values', kept.length ? '\\bar{x} = \\frac{' + kept.join(' + ') + '}{' + kept.length + '} = ' + sig(meanK, 3) : 'All values removed.'),
         ],
-        solutionGraph: { type: 'box', min: arr[0], q1, med, q3, max: arr[10], outliers: out, xlabel: 'Daily takings (£)', aria: 'Box plot of daily takings' },
+        solutionGraph: { type: 'box', min: out.length ? kept[0] : arr[0], q1, med, q3, max: out.length ? kept[kept.length - 1] : arr[10], outliers: out, xlabel: 'Daily takings (£)', aria: 'Box plot of daily takings' },
       });
     }
     // reverse question, find the greatest non outlier maximum and the smallest range
@@ -455,7 +464,8 @@ topic({
         tex: '', questionGraph: { type: 'plot', xmin: 0.4, xmax: 6.6, ymin: Math.min.apply(null, ys) - 5, ymax: Math.max.apply(null, ys) + 5, aria: 'Scatter diagram of advertising spend and sales', xlabel: 'Advertising spend (x)', ylabel: 'Weekly sales (y)', points: xs.map((x, i) => ({ x, y: ys[i], cls: 2 })) },
         answerTex: 'r = ' + sig(st.r, 3) + ', \\qquad ' + eq + ', \\qquad y \\approx ' + sig(pred, 3) + '; \\quad \\text{interpolation}', difficulty: 3, calc: true,
         steps: [
-          step('Compute the sums and Sxx, Syy, Sxy', 'S_{xx} = ' + stepNum(st.Sxx) + ', \\; S_{yy} = ' + stepNum(st.Syy) + ', \\; S_{xy} = ' + stepNum(st.SxyS)),
+          step('Find the sums', 'n = 6, \\; \\sum x = ' + st.Sx + ', \\; \\sum y = ' + st.Sy + ', \\; \\sum x^{2} = ' + st.Sxx2 + ', \\; \\sum y^{2} = ' + st.Syy2 + ', \\; \\sum xy = ' + st.Sxy),
+          step('Compute Sxx, Syy and Sxy', 'S_{xx} = ' + stepNum(st.Sxx) + ', \\; S_{yy} = ' + stepNum(st.Syy) + ', \\; S_{xy} = ' + stepNum(st.SxyS)),
           step('Calculate r', 'r = \\frac{S_{xy}}{\\sqrt{S_{xx}S_{yy}}} = ' + sig(st.r, 3)),
           step('Find b and a', 'b = \\frac{S_{xy}}{S_{xx}} = ' + sig(st.b, 3) + ', \\qquad a = \\bar{y} - b\\bar{x} = ' + sig(st.a, 3)),
           step('Write the regression line and predict at x = ' + x0, eq + ', \\qquad y \\approx ' + sig(pred, 3)),
@@ -572,7 +582,7 @@ topic({
         steps: [
           step('Let P(B) = x, so P(A) = 2x', 'Because A and B are independent, P(A \\cap B) = 2x^{2}'),
           step('Use the addition rule', '2x + x - 2x^{2} = ' + opt.utex + ' \\;\\Rightarrow\\; 2x^{2} - 3x + ' + opt.utex + ' = 0'),
-          step('Solve the quadratic', 'x = ' + opt.tex + ' \\text{ or } x > 1 \\text{ (reject)}, \\quad \\text{so } P(B) = ' + opt.tex + ', \\; P(A) = ' + ratTex(A)),
+          step('Solve the quadratic', 'x = ' + opt.tex + ' \\text{ or } x = ' + ratTex(ratAdd(rat(3, 2), ratNeg(X))) + ' \\text{ (rejected since } P(B) \\le 1), \\quad \\text{so } P(B) = ' + opt.tex + ', \\; P(A) = ' + ratTex(A)),
           step('Find the complement', 'P(A\' \\cap B\') = 1 - ' + opt.utex + ' = ' + ratTex(other)),
           step('Use conditional probability', 'P(A \\mid B) = \\frac{P(A \\cap B)}{P(B)} = \\frac{2x^{2}}{x} = 2x = P(A)'),
         ],
@@ -587,7 +597,7 @@ topic({
       prompt: 'A survey of ' + N + ' people asked whether they read novels (N), biographies (B) or poetry (P). ' + nN + ' read novels, ' + nB + ' read biographies and ' + nP + ' read poetry. ' + bothAB + ' read novels and biographies only, ' + bothBC + ' read biographies and poetry only, nobody read novels and poetry only, and ' + none + ' read none of the three. (a) Draw a Venn diagram and find how many read all three genres. (b) Find the probability that a randomly chosen person reads exactly one genre. (c) A person is chosen from those who read poetry. Find the probability that they also read biographies.',
       tex: '', answerTex: '\\text{all three} = ' + t0 + ', \\quad P(\\text{exactly one}) = ' + ratTex(rat(one, N)) + ', \\quad P(B \\mid P) = ' + ratTex(pBP), difficulty: 3, calc: false,
       steps: [
-        step('Let t be the number who read all three. The number who read at least one is ' + N + ' minus ' + none, N + ' \\cup B \\cup P \\text{ has } ' + (N - none) + ' \\text{ people}'),
+        step('Let t be the number who read all three. The number who read at least one is ' + N + ' minus ' + none, 'n(N \\cup B \\cup P) = ' + (N - none)),
         step('Use inclusion-exclusion', nN + ' + ' + nB + ' + ' + nP + ' - [(' + bothAB + ' + t) + (' + bothBC + ' + t) + t] + t = ' + (N - none)),
         step('Simplify and solve for t', (nN + nB + nP - bothAB - bothBC) + ' - 2t = ' + (N - none) + ' \\;\\Rightarrow\\; t = ' + t0),
         step('Exactly one genre means the three only regions', '\\text{only N} = ' + nN + ' - ' + bothAB + ' - ' + t0 + ' = ' + only + ', \\; \\text{similarly only B} = ' + only + ', \\; \\text{only P} = ' + only + ', \\quad P(\\text{exactly one}) = \\frac{' + one + '}{' + N + '} = ' + ratTex(rat(one, N))),
@@ -619,7 +629,8 @@ topic({
           ],
         });
       }
-      const total = pick(r, [40, 50, 60, 80]), both = pick(r, [6, 8, 10, 12]), maths = both + pick(r, [10, 12, 14, 16]), phys = both + pick(r, [8, 10, 12, 14]);
+      let total, both, maths, phys;
+      do { total = pick(r, [40, 50, 60, 80]); both = pick(r, [6, 8, 10, 12]); maths = both + pick(r, [10, 12, 14, 16]); phys = both + pick(r, [8, 10, 12, 14]); } while (maths + phys - both > total);
       return mk({
         prompt: 'In a class of ' + total + ' students, ' + maths + ' passed maths, ' + phys + ' passed physics and ' + both + ' passed both. A student is chosen at random from the class. (a) Find the probability that the student passed physics given that they passed maths. (b) Find the probability that the student passed maths given that they passed physics.',
         tex: '', answerTex: '(a) ' + ratTex(rat(both, maths)) + ', \\qquad (b) ' + ratTex(rat(both, phys)), difficulty: 1, calc: false,
@@ -681,7 +692,7 @@ topic({
     const pA = pick(r, [0.4, 0.45, 0.55, 0.6]), dA = pick(r, [0.02, 0.03, 0.04]), dB = pick(r, [0.05, 0.06, 0.08]);
     const pB = 1 - pA, pD = pA * dA + pB * dB, pAgD = pA * dA / pD, pBgD = pB * dB / pD;
     return mk({
-      prompt: 'Factory A supplies ' + fmt(pA * 100, 0) + '% of a company\'s components and factory B supplies the rest. ' + fmt(dA * 100, 1) + '% of A\'s components are faulty, compared with ' + fmt(dB * 100, 1) + '% of B\'s. A component is chosen at random from the combined supply. (a) Find the probability that it is faulty. (b) Given that it is faulty, find the probability that it came from factory A. (c) The company wants to reduce the proportion of faulty components most efficiently. Which factory should it target, and why?',
+      prompt: 'Factory A supplies ' + fmt(pA * 100, 0) + '% of a company\'s components and factory B supplies the rest. ' + fmt(dA * 100, 1) + '% of A\'s components are faulty, compared with ' + fmt(dB * 100, 1) + '% of B\'s. A component is chosen at random from the combined supply. (a) Find the probability that it is faulty. (b) Given that it is faulty, find the probability that it came from factory A. (c) Which factory supplies the larger share of the faulty components? Give a reason.',
       tex: '', answerTex: 'P(F) = ' + sig(pD, 4) + ', \\quad P(A \\mid F) = ' + sig(pAgD, 3) + '; \\quad \\text{target the factory contributing the larger share of faulty items}', difficulty: 3, calc: true,
       steps: [
         step('Use the law of total probability', 'P(F) = (' + fmt(pA, 3) + ')(' + fmt(dA, 3) + ') + (' + fmt(pB, 3) + ')(' + fmt(dB, 3) + ') = ' + sig(pD, 4)),
@@ -806,7 +817,7 @@ topic({
       const terms = [];
       if (upper) { for (let i = 0; i <= k; i++) terms.push(fmt(binomPmf(n, p, i), 6)); }
       else { for (let i = k; i <= n; i++) terms.push(fmt(binomPmf(n, p, i), 6)); }
-      const termText = terms.length <= 6 ? terms.join(' + ') : '\\text{(add the required binomial probabilities)}';
+      const termText = terms.join(' + ');
       return mk({
         prompt: 'The random variable $X \\sim \\mathrm{B}(' + n + ', ' + p + ')$. Find $' + comp + '$. Give your answer to 3 significant figures.',
         tex: '', answerTex: comp + ' \\approx ' + ansS, difficulty: 2,
