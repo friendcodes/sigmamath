@@ -2,6 +2,7 @@
 
 
 # SigmaMath
+<img width="1900" height="939" alt="image" src="https://github.com/user-attachments/assets/1b62b63c-1514-4bf0-a591-a4b9b57bc3b0" />
 
 A free website I made for A Level Maths revision. You do not need an account or login to practise. The questions, progress and saved questions mostly run or stay in your browser. I do use a small separate backend for the report form, so reports can be checked and sent to me. The main revision features are still free to use, with no ads or paywall.
 
