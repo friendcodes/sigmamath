@@ -374,6 +374,14 @@ if (!html.includes('data-tool="highlighter"') || !html.includes('data-bg="graph"
   throw new Error('iPad whiteboard tools are incomplete.');
 }
 if (!html.includes('id="sm-settings-modal"') || !html.includes('sm-settings-dialog')) throw new Error('Offline settings dialog is missing.');
+function isHtmlWhitespace(character) {
+  return character === ' ' || character === '\\t' || character === '\\n' || character === '\\r' || character === '\\f';
+}
+
+function isTagNameBoundary(character, allowSlash) {
+  return character === '>' || (allowSlash && character === '/') || isHtmlWhitespace(character);
+}
+
 function stripRawTextElements(source, tagName) {
   const lowerSource = source.toLowerCase();
   const openingPrefix = '<' + tagName;
