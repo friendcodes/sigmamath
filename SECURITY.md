@@ -45,3 +45,8 @@ When reporting a vulnerability, please include:
   details publicly.
 
 Thank you for helping keep SigmaMath and its users safe.
+
+
+## Security maintenance notes
+
+The offline HTML build validation in `scripts/build-offline.mjs` uses a scanner to remove HTML `script` and `style` raw-text elements before markup filtering, rather than using a regular expression to parse those elements. The fix is present on `main`. A finding should be treated as cleared only after the corresponding CodeQL analysis has rerun and GitHub shows the alert as resolved.
