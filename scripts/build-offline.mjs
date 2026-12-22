@@ -379,15 +379,17 @@ if (!html.includes('id="sm-settings-modal"') || !html.includes('sm-settings-dial
 function stripRawTextElements(source, tagNames) {
   let output = source;
   for (const tagName of tagNames) {
-    const lower = output.toLowerCase();
     const opening = '<' + tagName;
     const closing = '</' + tagName;
     let cursor = 0;
     while (cursor < output.length) {
+      const lower = output.toLowerCase();
       const start = lower.indexOf(opening, cursor);
       if (start === -1) break;
       const boundary = lower[start + opening.length];
-      if (boundary && boundary !== '>' && boundary !== '/' && !/\\s/.test(boundary)) {
+      const boundaryCode = boundary ? boundary.charCodeAt(0) : 0;
+      const isWhitespace = boundaryCode === 32 || (boundaryCode >= 9 && boundaryCode <= 13);
+      if (boundary && boundary !== '>' && boundary !== '/' && !isWhitespace) {
         cursor = start + opening.length;
         continue;
       }
