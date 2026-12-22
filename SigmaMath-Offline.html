@@ -487,6 +487,11 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   color: var(--area-color); opacity: 0.07; pointer-events: none; z-index: 0;
 }
 .qcard > * { position: relative; z-index: 1; }
+.qcard > .q-watermark {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-7deg); z-index: 0;
+  font: 900 clamp(2.4rem, 8vw, 5.2rem)/1 var(--display); letter-spacing: -0.03em; white-space: nowrap;
+  color: var(--ink); opacity: 0.045; pointer-events: none; -webkit-user-select: none; user-select: none;
+}
 .qcard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
 .qmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; }
 .qcode { font-size: 0.68rem; color: var(--faint); margin-left: 2px; }
@@ -1400,6 +1405,7 @@ body.report-open { overflow: hidden; }
 /* dark theme component fixes: readable text on bright accents and calmer decoration */
 [data-theme="dark"] ::selection { background: #4b4487; color: #f1f4f9; }
 [data-theme="dark"] .qcard::after { opacity: 0.1; }
+[data-theme="dark"] .qcard > .q-watermark { opacity: 0.07; }
 [data-theme="dark"] .theme-btn svg { stroke: var(--ink-2); }
 [data-theme="dark"] .btn.primary { background: linear-gradient(135deg, #6a57d8 0%, #8770f0 100%); color: #fff; }
 [data-theme="dark"] .btn.check { background: var(--area-color, var(--pure)); color: #10131a; }
@@ -1427,7 +1433,7 @@ body.report-open { overflow: hidden; }
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SigmaMath">
-<meta name="sigmamath-offline-version" content="98d814d3774ec83093453ee53cfc9dbe9d5a9376">
+<meta name="sigmamath-offline-version" content="62af94f31387261b60e4a388265d6858c7fc5e2f">
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to questions</a>
@@ -12411,6 +12417,7 @@ function questionCardHtml(c, opts) {
   const idx = isTest && state.test ? state.test.index : 0;
   const last = isTest && state.test ? (!state.test.infinite && idx >= state.test.items.length - 1) : false;
   let h = '<article class="qcard area-' + area + ' y' + year + '" id="qcard" data-glyph="' + esc(areaGlyph(area)) + '">';
+  h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
   h += '<div class="qcard-head"><div class="qmeta">' +
     '<span class="pill pill-topic" title="Topic rating: ' + ragLabel(rag) + '"><i class="rag-dot rag-' + rag + '"></i>' + esc(q.topicName) + '</span>' +
     (q.specCode ? '<span class="pill pill-spec" title="' + esc(q.specTitle || '') + '">Spec ' + esc(q.specCode) + '</span>' : '') +
@@ -13264,6 +13271,7 @@ function problemMultipartHtml(s) {
   const area = p.topics[0] ? p.topics[0].area : 'pure';
   const marks = p.parts.reduce((sum, q) => sum + estimateMarks(q), 0);
   let h = '<article class="qcard prob-card area-' + area + '" id="probCard" data-glyph="∞">';
+  h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Linked problem</span>' + probMarkPills(p) +
     '<span class="qstat-chip marks-chip">' + marks + ' marks</span><span class="qstat-chip time-chip">' + estimateTime(marks) + '</span>' +
     (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
@@ -13287,6 +13295,7 @@ function problemSpotHtml(s) {
   const p = s.p, q = p.q;
   const t = TOPIC_BY_ID[q.topicId];
   let h = '<article class="qcard prob-card area-' + (q.area || 'pure') + '" id="probCard" data-glyph="?">';
+  h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Spot the mistake</span>' +
     '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + (t ? pillYear(t.year) : '') + pillArea(q.area) +
     '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' +
@@ -13312,6 +13321,7 @@ function problemSpotHtml(s) {
 function problemOddHtml(s) {
   const p = s.p;
   let h = '<article class="qcard prob-card area-pure" id="probCard" data-glyph="?">';
+  h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Which answer is wrong?</span>' + probMarkPills(p) + '<span class="qstat-chip marks-chip">4 marks</span><span class="qstat-chip time-chip">4 minutes</span>' + (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">Four short questions from different topics. Exactly one claimed answer is wrong. Pick the wrong one, then reveal the answer.</p>';
   h += '<div class="odd-grid">';
@@ -13970,7 +13980,7 @@ renderView();
           <a id="sm-download-update" class="btn primary" hidden href="https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html">Download update</a>
         </div>
         <span class="sm-settings-status" id="sm-offline-status" role="status" aria-live="polite">Update check has not run yet.</span>
-        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">98d814d3774ec83093453ee53cfc9dbe9d5a9376</code></span><span>Single-file offline build</span></div>
+        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">62af94f31387261b60e4a388265d6858c7fc5e2f</code></span><span>Single-file offline build</span></div>
       </section>
     </div>
   </section>
@@ -14170,6 +14180,8 @@ renderView();
 })();
 </script>
 <style id="sm-whiteboard-style">
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html input,html textarea,html select,html [contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .sm-whiteboard-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:8px;border:2px solid var(--ink-border);border-radius:11px;padding:7px 11px;background:linear-gradient(135deg,var(--pure),var(--pure-ink));color:#fff;font:700 13px var(--sans);box-shadow:2px 2px 0 var(--shadow-ink);cursor:pointer;align-self:center}
 .sm-whiteboard-toggle:hover{transform:translateY(-1px)}
 .sm-whiteboard-toggle svg{width:15px;height:15px;flex:none}
@@ -14226,7 +14238,7 @@ body.sm-wb-focus{overflow:hidden}
 #sm-whiteboard .wb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 2px 0;color:var(--muted);font-size:.74rem;line-height:1.4}
 #sm-whiteboard .wb-saved{display:inline-flex;align-items:center;gap:6px}
 #sm-whiteboard .wb-saved i{width:7px;height:7px;border-radius:50%;background:var(--good);display:inline-block}
-.wb-overlay-canvas{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:8;border-radius:20px;pointer-events:auto;touch-action:pan-y;cursor:crosshair}
+.wb-overlay-canvas{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:8;border-radius:20px;pointer-events:auto;touch-action:none;cursor:crosshair}
 .qcard{position:relative}
 #questionHost .qcard,#revisitCardHost .qcard,#testQuestionHost .qcard,#problemHost .qcard{scroll-margin-top:88px}
 .qcard.sm-annotating{-webkit-user-select:none;user-select:none}
@@ -14806,7 +14818,7 @@ body.sm-wb-focus{overflow:hidden}
   canvas.addEventListener('pointerdown',function(e){
    if(panel.hidden)return;
    if(activeSurface==='overlay')return;
-   if(e.pointerType==='touch'){touches[e.pointerId]={x:e.clientX,y:e.clientY};startTouchGestureIfNeeded();return;}
+   if(e.pointerType==='touch'){e.preventDefault();touches[e.pointerId]={x:e.clientX,y:e.clientY};startTouchGestureIfNeeded();return;}
    if(e.button!==undefined&&e.button!==0)return;
    e.preventDefault();
    pointerId=e.pointerId;
@@ -14926,7 +14938,7 @@ body.sm-wb-focus{overflow:hidden}
   if(!overlayCanvas)return;
   overlayCanvas.addEventListener('pointerdown',function(e){
    if(!annotateOn||activeSurface!=='overlay')return;
-   if(e.pointerType==='touch')return;
+   if(e.pointerType==='touch'){e.preventDefault();return;}
    if(e.button!==undefined&&e.button!==0)return;
    e.preventDefault();
    pointerId=e.pointerId;
@@ -14953,7 +14965,7 @@ body.sm-wb-focus{overflow:hidden}
   });
   overlayCanvas.addEventListener('pointermove',function(e){
    if(!annotateOn||activeSurface!=='overlay')return;
-   if(e.pointerType==='touch')return;
+   if(e.pointerType==='touch'){e.preventDefault();return;}
    if(!active||e.pointerId!==pointerId)return;
    e.preventDefault();
    if(active.type==='eraser'){
@@ -15091,6 +15103,11 @@ body.sm-wb-focus{overflow:hidden}
  });
  ['pointerdown','pointermove','pointerup','keydown','keypress'].forEach(function(evt){
   textInput.addEventListener(evt,function(e){e.stopPropagation();});
+ });
+ document.addEventListener('selectstart',function(e){
+  var t=e.target;
+  if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]'))return;
+  e.preventDefault();
  });
  document.addEventListener('keydown',function(e){
   if(e.key!=='Escape'||panel.hidden)return;
