@@ -289,8 +289,49 @@ function randomSeed() { return ((Math.random() * 0xFFFFFFFF) >>> 0) || 1; }
 function newCurrentState(q, extra) {
   return Object.assign({
     q: q, revealed: false, hintLevel: 0, marked: null, route: 0, stage: 0, adaptiveMove: '',
-    exampleOpen: false, example: null, fromRevisit: false, typed: '', marks: estimateMarks(q),
+    exampleOpen: false, example: null, fromRevisit: false, typed: '', marks: estimateMarks(q), partState: {},
   }, extra || {});
+}
+function getPartState(c, letter) {
+  if (!c.partState || typeof c.partState !== 'object') c.partState = {};
+  if (!c.partState[letter]) c.partState[letter] = { hintLevel: 0, answers: {}, checkResult: null, revealed: false };
+  const ps = c.partState[letter];
+  if (!ps.answers || typeof ps.answers !== 'object') ps.answers = {};
+  return ps;
+}
+function questionParts(q) {
+  if (!q || typeof q !== 'object') return null;
+  if (q.__parts !== undefined) return q.__parts;
+  const split = MC.splitPromptParts ? MC.splitPromptParts(q.prompt) : null;
+  let res = null;
+  if (split) {
+    const meta = Array.isArray(q.parts) ? q.parts : [];
+    res = {
+      stem: split.stem,
+      parts: split.parts.map((p, i) => {
+        const m = meta[i] || {};
+        return { letter: p.letter, label: p.label, prompt: p.prompt, hint: String(m.hint || '').trim(), answerTex: String(m.answerTex || ''), altAnswers: Array.isArray(m.altAnswers) ? m.altAnswers : null };
+      }),
+    };
+  }
+  try { Object.defineProperty(q, '__parts', { value: res, configurable: true, enumerable: false, writable: true }); } catch (e) { /* question is frozen */ }
+  return res;
+}
+function partPrecisionText(q) {
+  const s = String(q.prompt || '');
+  const out = [];
+  const re = /(?:to|give[^.]{0,40}?)\s*\d+\s*(?:s\.?\s*f\.?|significant figures?|d\.?\s*p\.?|decimal places?)/gi;
+  let m;
+  while ((m = re.exec(s))) out.push(m[0]);
+  return out.join('; ');
+}
+function partQuestion(q, part) {
+  const prec = partPrecisionText(q);
+  return {
+    prompt: part.prompt + (prec ? ' ' + prec : ''), answerTex: part.answerTex || '',
+    altAnswers: part.altAnswers || null, topicId: q.topicId, topicName: q.topicName,
+    misconception: q.misconception, difficulty: q.difficulty, needsCalc: q.needsCalc, legacy: false,
+  };
 }
 function generateFromPool(pool, avoidSig) {
   if (!pool.length) return null;
@@ -806,7 +847,7 @@ function solutionHtml(c, opts) {
   const shown = Math.max(0, Math.min(total, cap));
   const done = full || shown >= total;
   let h = '';
-  if (done) {
+  if (done && !(opts && opts.hideAnswer)) {
     h += '<section class="answer-panel" aria-label="Answer"><div class="ans-label">Answer</div><div class="answer">' + K(m.answerTex, true) + '</div>' + (m.legacy ? '' : altAnswerHtml(q)) + '</section>';
   }
   const badge = !done && m.badge === 'Step by step' ? 'Step ' + (shown + 1) + ' of ' + total : m.badge;
@@ -998,6 +1039,52 @@ function hintFormulaHtml(q) {
   return '<div class="hint-formulas"><span class="hint-formula-tag">Formula</span><div class="hint-formula-list">' +
     clean.map(f => '<div class="hint-formula">' + K(f, true) + '</div>').join('') + '</div></div>';
 }
+function partHtml(c, q, part) {
+  const ps = getPartState(c, part.letter);
+  const solDone = !!c.revealed && solutionDone(c);
+  const showAnswer = !!part.answerTex && (!!ps.revealed || solDone);
+  const open = !c.revealed && !ps.revealed;
+  const pq = partQuestion(q, part);
+  const spec = open ? MC.AnswerCheck.analyze(pq) : null;
+  let h = '<section class="qpart" data-part="' + part.letter + '" aria-label="Part ' + part.label + '">';
+  h += '<div class="qpart-head"><span class="qpart-tag">' + part.label + '</span><span class="qpart-tools"></span></div>';
+  h += '<p class="qpart-prompt">' + inline(part.prompt) + '</p>';
+  if (open) {
+    if (ps.hintLevel > 0) {
+      h += '<div class="hint-box qpart-hint" role="note"><div class="hint-head"><span class="hint-tag">Hint for part ' + part.label + '</span></div><p class="hint-text">' + inline(part.hint || 'Re-read the part and write down what it asks you to find. Then choose the formula or method that links the given values to the answer.') + '</p></div>';
+    }
+    if (spec && spec.checkable) h += partAnswerBoxHtml(c, q, part, pq, spec);
+    h += '<div class="qpart-actions">';
+    h += '<button type="button" class="btn ghost small hint-btn" data-act="parthint" data-part="' + part.letter + '">' + svgIcon('bulb') + (ps.hintLevel > 0 ? 'Hide hint' : 'Hint') + '</button>';
+    if (part.answerTex) h += '<button type="button" class="btn ghost small" data-act="partreveal" data-part="' + part.letter + '">Show answer</button>';
+    h += '</div>';
+  }
+  if (showAnswer) {
+    h += '<section class="answer-panel qpart-answer" aria-label="Answer ' + part.label + '"><div class="ans-label">Answer ' + part.label + '</div><div class="answer">' + K(part.answerTex, true) + '</div>' + (part.altAnswers && part.altAnswers.length ? altAnswerHtml(pq) : '') + '</section>';
+  }
+  h += '</section>';
+  return h;
+}
+function partAnswerBoxHtml(c, q, part, pq, spec) {
+  const ps = getPartState(c, part.letter);
+  const ans = ps.answers, res = ps.checkResult;
+  const st = res && res.status ? statusClass(res.status) : '';
+  const note = res && res.message ? res.message : ANSWER_NOTE_DEFAULT;
+  let fields = '';
+  spec.fields.forEach((f, i) => {
+    const val = ans[f.key] || '';
+    const id = 'answerInput_' + part.letter + (i === 0 ? '' : '_' + f.key);
+    const prevTex = val.trim() ? MC.AnswerCheck.toLatex(val) : '';
+    fields += '<div class="answer-field' + (f.label ? ' has-prefix' : '') + '">' + answerPrefixHtml(f) +
+      '<div class="answer-field-main"><input id="' + id + '" class="answer-input" data-field="' + esc(f.key) + '" data-part="' + part.letter + '" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(f.placeholder) + '" aria-label="' + esc('Part ' + part.label + ': ' + fieldAria(f, i, spec.fields.length)) + '" value="' + esc(val) + '">' +
+      '<div class="answer-preview' + (val.trim() ? ' show' : '') + '" aria-hidden="true">' + (prevTex ? K(prevTex, false) : '') + '</div></div></div>';
+  });
+  return '<div class="answer-box qpart-answer-box' + (st ? ' ' + st : '') + '" data-answer-box data-part="' + part.letter + '"><div class="answer-label">Check your answer for part ' + part.label + '</div>' +
+    '<div class="answer-fields">' + fields + '</div>' + answerToolsHtml() +
+    '<div class="answer-row"><button type="button" class="btn check" data-act="partcheck" data-part="' + part.letter + '">Check</button><span class="answer-tip">Fractions and powers show as you type.</span></div>' +
+    '<p class="answer-note' + (st ? ' ' + st : '') + '" role="status">' + esc(note) + '</p>' +
+    (resultShowsMistake(res) ? mistakeBoxHtml(pq, res, false) : '') + '</div>';
+}
 function questionCardHtml(c, opts) {
   opts = opts || {};
   const q = c.q, isTest = !!opts.test;
@@ -1027,6 +1114,33 @@ function questionCardHtml(c, opts) {
   if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
   if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
   const hintLv = Number(c.hintLevel) || 0;
+  const qp = questionParts(q);
+  if (qp) {
+    if (!c.revealed) h += workedExampleHtml(c);
+    h += '<div class="qparts">';
+    qp.parts.forEach(part => { h += partHtml(c, q, part); });
+    h += '</div>';
+    if (!c.revealed) {
+      const stepTotal = solutionStepCount(q, c.route);
+      h += '<div class="qactions qparts-actions">';
+      h += '<button type="button" class="btn ghost example-btn' + (c.exampleOpen ? ' on' : '') + '" data-act="example" aria-expanded="' + (!!c.exampleOpen) + '" title="Show a similar question with full working before you try this one.">' + svgIcon('pen') + (c.exampleOpen ? 'Hide example' : 'Worked example') + '</button>';
+      h += '<button type="button" class="btn primary lg" data-act="reveal">' + (stepTotal > 0 ? 'Reveal step by step' : 'Reveal answer') + ' ' + svgIcon('arrow') + '<kbd>Space</kbd></button>';
+      if (isTest) {
+        if (idx > 0) h += '<button type="button" class="btn ghost" data-act="testprev">Previous</button>';
+        h += last ? '<button type="button" class="btn ghost" data-act="endtest">Finish test</button>' : '<button type="button" class="btn ghost" data-act="testnext">Skip question</button>';
+      } else {
+        h += '<button type="button" class="btn ghost" data-act="skip">Skip</button>';
+      }
+      h += '</div>';
+      if (!isTest) h += '<div class="kbd-hints" aria-hidden="true"><span><kbd>H</kbd> hint</span><span><kbd>E</kbd> example</span><span><kbd>Space</kbd> reveal</span><span><kbd>1</kbd> got it right</span><span><kbd>2</kbd> needs practice</span><span><kbd>N</kbd> next</span></div>';
+    } else {
+      const model = solutionModel(c);
+      h += solutionHtml(c, { model: model, hideAnswer: qp.parts.some(p => p.answerTex) });
+      if (solutionDone(c, model)) h += markHtml(c, isTest);
+    }
+    h += '</article>';
+    return h;
+  }
   if (!c.revealed) h += workedExampleHtml(c);
   if (!c.revealed && hintLv > 0) {
     const hl = hintLevels(q);
@@ -1086,6 +1200,19 @@ function currentCardRoot() {
 function showHint() {
   const c = state.current;
   if (!c || !c.q || c.revealed) return;
+  const qp = questionParts(c.q);
+  if (qp) {
+    const next = qp.parts.find(p => !(getPartState(c, p.letter).hintLevel > 0));
+    if (next) {
+      getPartState(c, next.letter).hintLevel = 1;
+      renderCurrentQuestion();
+      announce('Hint for part ' + next.label + ' shown.');
+      focusFirst(currentCardRoot() + ' .qpart[data-part="' + next.letter + '"] [data-act="parthint"]');
+    } else {
+      announce('All part hints are already shown.');
+    }
+    return;
+  }
   const lv = Number(c.hintLevel) || 0;
   if (lv >= 2) return;
   c.hintLevel = lv + 1;
@@ -1255,6 +1382,74 @@ function clearAnswerResultUI(input) {
 }
 
 // answer actions
+function partByLetter(q, letter) {
+  const qp = questionParts(q);
+  return qp ? (qp.parts.find(p => p.letter === letter) || null) : null;
+}
+function togglePartHint(letter) {
+  const c = state.current;
+  if (!c || !c.q || c.revealed) return;
+  const ps = getPartState(c, letter);
+  ps.hintLevel = ps.hintLevel > 0 ? 0 : 1;
+  renderCurrentQuestion();
+  announce(ps.hintLevel > 0 ? 'Hint for part (' + letter + ') shown.' : 'Hint hidden.');
+  focusFirst(currentCardRoot() + ' .qpart[data-part="' + letter + '"] [data-act="parthint"]');
+}
+function revealPart(letter) {
+  const c = state.current;
+  if (!c || !c.q || c.revealed) return;
+  getPartState(c, letter).revealed = true;
+  renderCurrentQuestion();
+  announce('Answer for part (' + letter + ') shown.');
+}
+function clearPartResultUI(input) {
+  const c = state.current, letter = input.getAttribute('data-part');
+  if (!c || !letter) return;
+  const ps = getPartState(c, letter);
+  if (!ps.checkResult) return;
+  ps.checkResult = null;
+  const box = input.closest('.answer-box');
+  if (!box) return;
+  box.classList.remove('st-right', 'st-close', 'st-incomplete', 'st-partial', 'st-wrong', 'st-empty');
+  box.querySelectorAll('.mistake-box').forEach(el => el.remove());
+  const note = box.querySelector('.answer-note');
+  if (note) {
+    note.classList.remove('st-right', 'st-close', 'st-incomplete', 'st-partial', 'st-wrong', 'st-empty');
+    note.textContent = ANSWER_NOTE_DEFAULT;
+  }
+}
+function partCheckAnswer(letter) {
+  const c = state.current;
+  if (!c || !c.q || c.revealed) return;
+  const part = partByLetter(c.q, letter);
+  if (!part || !part.answerTex) return;
+  const ps = getPartState(c, letter);
+  const pq = partQuestion(c.q, part);
+  const spec = MC.AnswerCheck.analyze(pq);
+  if (!spec.checkable) return;
+  document.querySelectorAll('.qpart[data-part="' + letter + '"] .answer-input').forEach(inp => {
+    const k = inp.getAttribute('data-field');
+    if (k) ps.answers[k] = inp.value;
+  });
+  const res = MC.AnswerCheck.grade(pq, ps.answers);
+  ps.checkResult = res;
+  if (res.status === 'right') {
+    ps.revealed = true;
+    renderCurrentQuestion();
+    announce('Part (' + letter + ') is correct!');
+    return;
+  }
+  renderCurrentQuestion();
+  announce('Part (' + letter + '): ' + (res.message || 'Check your answer.') + (resultShowsMistake(res) ? ' Explain my mistake is shown below.' : ''));
+  const next = document.querySelectorAll('.qpart[data-part="' + letter + '"] .answer-input');
+  if (next.length) {
+    let target = next[0];
+    if (res.status === 'incomplete' || res.status === 'empty') {
+      for (const inp of next) { if (!inp.value.trim()) { target = inp; break; } }
+    }
+    target.focus({ preventScroll: true });
+  }
+}
 function checkAnswer() {
   const c = state.current;
   if (!c || !c.q || c.revealed) return;
@@ -2350,6 +2545,9 @@ document.addEventListener('click', e => {
     case 'closecalc': closeCalc(); break;
     case 'reveal': revealCurrent(); break;
     case 'checkanswer': checkAnswer(); break;
+    case 'parthint': togglePartHint(actBtn.getAttribute('data-part')); break;
+    case 'partreveal': revealPart(actBtn.getAttribute('data-part')); break;
+    case 'partcheck': partCheckAnswer(actBtn.getAttribute('data-part')); break;
     case 'skip': case 'next': nextQuestion(true); break;
     case 'right': mark('right'); break;
     case 'wrong': mark('wrong'); break;
@@ -2389,6 +2587,13 @@ document.addEventListener('input', e => {
   }
   if (!t || !t.classList || !t.classList.contains('answer-input') || !state.current) return;
   const key = t.getAttribute('data-field') || 'f0';
+  const partLetter = t.getAttribute('data-part');
+  if (partLetter) {
+    getPartState(state.current, partLetter).answers[key] = t.value;
+    updateAnswerPreview(t);
+    clearPartResultUI(t);
+    return;
+  }
   const ans = getAnswers(state.current);
   ans[key] = t.value;
   if (key === 'f0') state.current.typed = t.value;
@@ -2441,7 +2646,12 @@ document.addEventListener('keydown', e => {
       if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
     }
   }
-  if (target && target.classList && target.classList.contains('answer-input') && e.key === 'Enter') { e.preventDefault(); checkAnswer(); return; }
+  if (target && target.classList && target.classList.contains('answer-input') && e.key === 'Enter') {
+    e.preventDefault();
+    const pl = target.getAttribute('data-part');
+    if (pl) partCheckAnswer(pl); else checkAnswer();
+    return;
+  }
   const tag = (target && target.tagName || '').toLowerCase();
   const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
   if (isInput) return;

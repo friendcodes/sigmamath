@@ -795,6 +795,10 @@ topic({
       return mk({
         prompt: 'A particle of mass $' + m + '$ kg is on a rough plane inclined at $' + theta + '^\\circ$ to the horizontal, where the coefficient of friction is $' + mu + '$. Find its acceleration when it is (a) sliding down the plane and (b) sliding up the plane, taking the direction of motion as positive in each case. Use $g = 9.8$ m s⁻².',
         answerTex: 'a_{\\text{down}} \\approx ' + S(aDown, 3) + '\\text{ m s}^{-2}, \\qquad a_{\\text{up}} \\approx ' + S(aUp, 3) + '\\text{ m s}^{-2}', difficulty: 2, calc: true,
+        parts: [
+          { hint: 'Sliding down: friction acts up the plane. Resolve along the plane: $ma = mg\\sin\\theta - \\mu mg\\cos\\theta$. The mass cancels.', answerTex: 'a_{\\text{down}} \\approx ' + S(aDown, 3) + '\\text{ m s}^{-2}' },
+          { hint: 'Sliding up: weight and friction both act down the plane. Resolve along the plane: $ma = -mg\\sin\\theta - \\mu mg\\cos\\theta$.', answerTex: 'a_{\\text{up}} \\approx ' + S(aUp, 3) + '\\text{ m s}^{-2}' },
+        ],
         steps: [
           step('Resolve weight: component down the plane is $mg\\sin\\theta$, normal reaction is $mg\\cos\\theta$', 'R = ' + m + '(9.8)\\cos ' + theta + '^\\circ'),
           step('Sliding down: friction acts up the plane', 'ma_{\\text{down}} = mg\\sin\\theta - \\mu mg\\cos\\theta'),
@@ -1043,6 +1047,10 @@ topic({
     return mk({
       prompt: 'The displacement of a particle is given by $s = ' + polyTex([[a, 2], [b, 1]], 't') + '$. Find (a) the displacement and instantaneous velocity when $t = ' + t0 + '$ s, and (b) the average velocity over the first $' + T + '$ s.',
       answerTex: 's(' + t0 + ') = ' + s0 + '\\text{ m}, \\quad v(' + t0 + ') = ' + vInst + '\\text{ m s}^{-1}, \\quad \\bar v = ' + (Math.round(avg * 1000) / 1000) + '\\text{ m s}^{-1}', difficulty: 3, calc: false,
+      parts: [
+        { hint: 'Put t = ' + t0 + ' into s. To get the velocity, differentiate s with respect to t, then put t = ' + t0 + ' into v.', answerTex: 's(' + t0 + ') = ' + s0 + '\\text{ m}, \\quad v(' + t0 + ') = ' + vInst + '\\text{ m s}^{-1}' },
+        { hint: 'Average velocity = total displacement ÷ total time. Find s(' + T + ') first, then divide by ' + T + '.', answerTex: '\\bar v = ' + (Math.round(avg * 1000) / 1000) + '\\text{ m s}^{-1}' },
+      ],
       steps: [
         step('Substitute t = ' + t0, 's = ' + a + '(' + t0 + ')^2 + ' + b + '(' + t0 + ') = ' + s0 + '\\text{ m}'),
         step('Differentiate to get velocity', 'v = \\frac{ds}{dt} = ' + (2 * a) + 't + ' + b),

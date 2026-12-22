@@ -109,7 +109,7 @@ topic({
         steps: [
           step('Differentiate and evaluate the tangent gradient at x = ' + x0, 'm_T = ' + m),
           step('Find the coordinates of P', 'y = ' + y0 + ' \\;\\Rightarrow\\; P(' + x0 + ', ' + y0 + ')'),
-          step('Find the tangent equation to locate Q', eqT + ', so Q = (0, ' + (y0 - m * x0) + ')'),
+          step('Find the tangent equation to locate Q', eqT + ' \\text{, so } Q = (0, ' + (y0 - m * x0) + ')'),
           step('Normal gradient: m_N = −1/m_T', 'm_N = ' + ratTex(mn)),
           step('Use the point P to find the normal', eqN),
         ],
@@ -162,7 +162,7 @@ topic({
             step('Set dy/dx = 0', 'x = 0 \\quad \\text{or} \\quad x = ' + (2 * a)),
             step('Substitute to find y', 'x = 0: y = ' + y0 + '; \\qquad x = ' + (2 * a) + ': y = ' + y1),
             step('Use the second derivative', '\\frac{d^{2}y}{dx^{2}} = 6x - ' + (6 * a) + '; \\quad x = 0 \\Rightarrow -' + (6 * a) + ' < 0, \\quad x = ' + (2 * a) + ' \\Rightarrow ' + (6 * a) + ' > 0'),
-            step('State the conclusion', 'local maximum at (0, ' + y0 + '), local minimum at (' + (2 * a) + ', ' + y1 + ')'),
+            step('State the conclusion', '\\text{local maximum at } (0, ' + y0 + ')\\text{, local minimum at } (' + (2 * a) + ', ' + y1 + ')'),
           ],
           solutionGraph: { type: 'plot', xmin: -1, xmax: 2 * a + 1, ymin: y1 - 5, ymax: y0 + 5, aria: 'Cubic with stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], points: [{ x: 0, y: y0, cls: 2, label: 'max' }, { x: 2 * a, y: y1, cls: 3, label: 'min' }] },
         });
@@ -178,7 +178,7 @@ topic({
           step('Set dy/dx = 0', 'x = 0 \\quad \\text{or} \\quad x = \\pm ' + k),
           step('Find the y-coordinates', 'x = 0 \\Rightarrow y = ' + c + '; \\qquad x = \\pm ' + k + ' \\Rightarrow y = ' + yMin),
           step('Use the second derivative', '\\frac{d^{2}y}{dx^{2}} = 12x^{2} - ' + (4 * k * k) + '; \\quad x = 0 \\Rightarrow -' + (4 * k * k) + ' < 0; \\quad x = \\pm ' + k + ' \\Rightarrow ' + (8 * k * k) + ' > 0'),
-          step('State the conclusion', '(0, ' + c + ') is a maximum; (' + k + ', ' + yMin + ') and (-' + k + ', ' + yMin + ') are minima'),
+          step('State the conclusion', '(0, ' + c + ') \\text{ is a maximum; } (' + k + ', ' + yMin + ') \\text{ and } (-' + k + ', ' + yMin + ') \\text{ are minima}'),
         ],
         solutionGraph: { type: 'plot', xmin: -k - 1.5, xmax: k + 1.5, ymin: yMin - 4, ymax: c + 4, aria: 'Quartic with stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], points: [{ x: 0, y: c, cls: 2, label: 'max' }, { x: k, y: yMin, cls: 3, label: 'min' }, { x: -k, y: yMin, cls: 3 }] },
       });
@@ -254,7 +254,7 @@ topic({
         step('The stationary x-values are roots of the derivative', '3x^{2} + 2ax + b = 3' + linFactor(p) + linFactor(q)),
         step('Expand and compare coefficients', polyTex([[3, 2], [-3 * sum, 1], [3 * p * q, 0]]) + ' \\;\\Rightarrow\\; a = ' + a + ', \\; b = ' + b),
         step('The curve passes through (0, ' + c + ')', 'c = ' + c),
-        step('Find the second derivative and classify', '\\frac{d^{2}y}{dx^{2}} = 6x + 2a; \\quad x = ' + p + ': ' + (6 * p + 2 * a) + ' \\Rightarrow ' + nP + '; \\quad x = ' + q + ': ' + (6 * q + 2 * a) + ' \\Rightarrow ' + nQ),
+        step('Find the second derivative and classify', '\\frac{d^{2}y}{dx^{2}} = 6x + 2a; \\quad x = ' + p + ': ' + (6 * p + 2 * a) + ' \\Rightarrow \\text{' + nP + '}; \\quad x = ' + q + ': ' + (6 * q + 2 * a) + ' \\Rightarrow \\text{' + nQ + '}'),
       ],
       solutionGraph: { type: 'plot', xmin: p - 2, xmax: q + 2, ymin: Math.min(yP, yQ) - 5, ymax: Math.max(yP, yQ) + 5, aria: 'Cubic with the two stationary points', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], points: [{ x: p, y: yP, cls: 2, label: nP }, { x: q, y: yQ, cls: 3, label: nQ }] },
     });

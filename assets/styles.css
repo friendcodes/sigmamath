@@ -1400,3 +1400,18 @@ body.report-open { overflow: hidden; }
 [data-theme="dark"] .step-meter b { color: var(--ink-2); }
 [data-theme="dark"] .controls { background: var(--surface); }
 [data-theme="dark"] .report-open-btn { color: var(--ink-2); }
+
+/* multi-part questions */
+.qparts { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 4px; }
+.qpart { position: relative; border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--surface-2); }
+.qpart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.qpart-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; padding: 3px 10px; border-radius: 10px; background: var(--surface); border: 2px solid var(--line-strong); color: var(--ink); font: 800 13px var(--sans); }
+.qpart-tools { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.qpart-prompt { margin: 0 0 4px; font-size: 1rem; line-height: 1.55; color: var(--ink); }
+.qpart .answer-box, .qpart .hint-box { margin-top: 10px; }
+.qpart-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.qpart-answer { margin-top: 10px; }
+.qparts-actions { margin-top: 14px; }
+@media (max-width: 700px) {
+  .qpart { padding: 10px 11px; border-radius: 14px; }
+}

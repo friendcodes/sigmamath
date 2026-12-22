@@ -161,9 +161,45 @@ function binomCdf(n, p, k) { let s = 0; for (let i = 0; i <= k; i++) s += binomP
 function step(lead, tex) { return lead ? { lead, tex } : { tex }; }
 function q(o) { return Object.assign({ steps: [], difficulty: 1, hint: '' }, o); }
 
+// split a prompt with (a), (b), (c) ... markers into a stem and lettered parts
+function splitPromptParts(prompt) {
+  const s = String(prompt || '');
+  const marks = [];
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '$') { i++; while (i < s.length && s[i] !== '$') i++; continue; }
+    if (s[i] === '\\') { i++; continue; }
+    if (s[i] !== '(') continue;
+    const letter = s[i + 1], close = s[i + 2];
+    if (!letter || close !== ')' || !/[a-z]/.test(letter)) continue;
+    if (i > 0 && !/\s/.test(s[i - 1])) continue;
+    marks.push({ letter: letter, at: i, end: i + 3 });
+  }
+  for (let start = 0; start < marks.length; start++) {
+    if (marks[start].letter !== 'a') continue;
+    let n = 1;
+    while (start + n < marks.length && marks[start + n].letter === String.fromCharCode(97 + n)) n++;
+    if (n < 2) continue;
+    const run = marks.slice(start, start + n);
+    const parts = run.map(function (m, i) {
+      let text = s.slice(m.end, i + 1 < run.length ? run[i + 1].at : s.length).trim();
+      for (let pass = 0; pass < 2; pass++) {
+        text = text.replace(/[\s,;]+$/, '');
+        text = text.replace(/\s+and$/i, '');
+      }
+      text = text.replace(/[\s,;]+$/, '');
+      if (/^[a-z]/.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
+      return { letter: m.letter, label: '(' + m.letter + ')', prompt: text };
+    });
+    if (parts.some(function (p) { return !p.prompt; })) continue;
+    return { stem: s.slice(0, run[0].at).trim(), parts: parts };
+  }
+  return null;
+}
+
 MC.U = {
   rng, int: (r, a, b) => r.int(a, b), pick: (r, a) => r.pick(a), wpick: (r, a) => r.wpick(a), nz: (r, a, b) => r.nz(a, b),
   shuffle: (r, a) => r.shuffle(a), fmt, fixed, sig, trimNum, gcd, lcm, nCr, fact, rat, ratTex, ratVal, ratAdd, ratMul, ratNeg, ratEq,
-  monoRat, ratSum, polyTex, linear, linFactor, linearFactor, paren, txt, cubicFromRoots, normCdf, binomPmf, binomCdf, step, q,
+  monoRat, ratSum, polyTex, linear, linFactor, linearFactor, paren, txt, cubicFromRoots, normCdf, binomPmf, binomCdf, step, q, splitPromptParts,
 };
+MC.splitPromptParts = splitPromptParts;
 })(typeof window !== 'undefined' ? window : globalThis);

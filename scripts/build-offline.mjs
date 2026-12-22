@@ -134,7 +134,7 @@ const offlineTools = String.raw`
       </section>
       <section class="sm-settings-section">
         <h3>Whiteboard</h3>
-        <p>Open the whiteboard from any question header. It includes pen, highlighter, shapes, text, graph paper, zoom and question annotations.</p>
+        <p>Open the whiteboard from any question header, or from a part of a multi-part question for a separate board for that part. It includes pen, highlighter, shapes, text, graph paper, zoom and annotations.</p>
         <div class="sm-settings-actions">
           <button type="button" class="btn ghost" id="sm-open-whiteboard">Open whiteboard</button>
           <button type="button" class="btn ghost" id="sm-clear-whiteboard">Clear whiteboard</button>

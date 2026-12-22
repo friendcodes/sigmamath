@@ -103,6 +103,10 @@ B.cleanTr = function (r) {
     return mk({
       prompt: 'In the large data set, some values of Daily Total Rainfall are recorded as tr. (a) State what tr means. (b) State what value should be used in its place before calculating a mean.',
       tex: '', answerTex: '\\text{tr = trace; replace it with }0.05\\text{ mm (or }0\\text{)}', difficulty: 1, calc: false,
+      parts: [
+        { hint: 'What does the abbreviation tr stand for in the large data set?', answerTex: '\\text{tr means trace (a very small amount of rain)}' },
+        { hint: 'A mean needs numbers. Replace tr with a small numerical value that fits the recording rule (0 mm is also accepted).', answerTex: '0.05\\text{ mm}' },
+      ],
       steps: [
         step('Explain tr', txt('tr stands for trace: a very small amount of rain, more than 0 and at most 0.05 mm.')),
         step('Clean the data', txt('Replace tr with 0.05 (or with 0) so that every rainfall value is a number.')),
@@ -245,6 +249,10 @@ B.outlierIQR = function (r) {
     prompt: 'The large data set gives summary statistics for the ' + ldsVarName(o.vk) + ' at ' + o.loc + ' in ' + o.yr + '. An outlier is a value more than 1.5 × the interquartile range above Q3 or more than 1.5 × the interquartile range below Q1. (a) Calculate the upper boundary for outliers. (b) Determine whether the maximum value is an outlier. Show your working.',
     tex: 'Q_1 = ' + s.q1 + ', \\quad Q_3 = ' + s.q3 + ', \\quad \\text{IQR} = ' + s.iqr + ', \\quad \\text{maximum} = ' + fmt(s.max, 3),
     answerTex: '\\text{Upper boundary} = ' + fmt(upper, 3) + '\\text{ ' + unit + '};\\quad ' + fmt(s.max, 3) + (isOut ? ' > ' : ' < ') + fmt(upper, 3) + '\\text{, so the maximum is ' + (isOut ? 'an outlier' : 'not an outlier') + '}',
+    parts: [
+      { hint: 'Use $Q_3 + 1.5 \\times \\text{IQR}$. The quartiles and the IQR are given.', answerTex: '\\text{upper boundary} = ' + fmt(upper, 3) + '\\text{ ' + unit + '}' },
+      { hint: 'Compare the maximum with your upper boundary. If the maximum is above it, it is an outlier.', answerTex: txt('The maximum ' + fmt(s.max, 3) + (isOut ? ' is above ' : ' is below ') + fmt(upper, 3) + ', so it ' + (isOut ? 'is an outlier.' : 'is not an outlier.')) },
+    ],
     difficulty: 2, calc: true,
     steps: [
       step('Write down the upper boundary', 'Q_3 + 1.5\\,\\text{IQR}'),
@@ -264,6 +272,10 @@ B.outlierMean3sd = function (r) {
       prompt: 'Kathleen defines outliers as values more than 3 standard deviations from the mean. For the daily mean temperature at Heathrow in 2015, n = 184, Σt = 2876.7 and Σt² = 46797.3. The maximum value is 28.7 °C. (a) Calculate the outlier limits. (b) Show that 28.7 °C is an outlier.',
       tex: 'n = 184, \\quad \\sum t = 2876.7, \\quad \\sum t^{2} = 46797.3',
       answerTex: '\\bar t = 15.6^{\\circ}\\text{C},\\quad \\sigma = 3.15^{\\circ}\\text{C};\\quad \\text{limits } 6.19^{\\circ}\\text{C}\\text{ to }25.1^{\\circ}\\text{C};\\quad 28.7 > 25.1',
+      parts: [
+        { hint: 'Find the mean $\\bar t = \\frac{\\sum t}{n}$ and $\\sigma = \\sqrt{\\frac{\\sum t^{2}}{n} - \\bar t^{2}}$. The limits are $\\bar t \\pm 3\\sigma$.', answerTex: '\\text{lower limit} = ' + fmt(lower, 3) + '^\\circ\\text{C}, \\; \\text{upper limit} = ' + fmt(upper, 3) + '^\\circ\\text{C}' },
+        { hint: 'Compare 28.7 °C with your upper limit.', answerTex: '28.7 > ' + fmt(upper, 3) + '\\text{, so } 28.7^\\circ\\text{C is an outlier}' },
+      ],
       difficulty: 2, calc: true,
       steps: [
         step('Find the mean', '\\bar t = \\frac{2876.7}{184} = ' + fmt(mean, 4)),
@@ -297,6 +309,11 @@ B.coding = function (r) {
       prompt: 'Stav codes the Daily Mean Pressure x, in hPa, using y = x − 1010. For 30 days at Hurn in September 2015 he finds Σy = 214 and Σy² = 5912. (a) State the units of x. (b) Find the mean Daily Mean Pressure. (c) Find the standard deviation of Daily Mean Pressure. Give the mean to 1 decimal place and the standard deviation to 3 significant figures.',
       tex: 'y = x - 1010, \\quad n = 30, \\quad \\sum y = 214, \\quad \\sum y^{2} = 5912',
       answerTex: '\\text{hPa};\\quad \\bar x = ' + fmt(mx, 1) + '\\text{ hPa},\\quad \\sigma_x = ' + sig(sdy, 3) + '\\text{ hPa}',
+      parts: [
+        { hint: 'Daily Mean Pressure is measured in hectopascals. What is the unit abbreviation?', answerTex: '\\text{units} = \\text{hPa}' },
+        { hint: 'Find $\\bar y = \\frac{\\sum y}{n}$, then use $x = y + 1010$. Give the answer to 1 decimal place.', answerTex: '\\bar x = ' + fmt(mx, 1) + '\\text{ hPa}' },
+        { hint: 'Find $\\sigma_y = \\sqrt{\\frac{\\sum y^{2}}{n} - \\bar y^{2}}$. Adding a constant does not change the standard deviation, so $\\sigma_x = \\sigma_y$.', answerTex: '\\sigma_x = ' + sig(sdy, 3) + '\\text{ hPa}' },
+      ],
       difficulty: 2, calc: true,
       steps: [
         step('State the units', txt('Daily Mean Pressure is measured in hectopascals (hPa).')),
@@ -312,6 +329,10 @@ B.coding = function (r) {
       prompt: 'Edward codes the Daily Mean Visibility v, in decametres, for 5 locations using y = v/100 − 20. He finds that the mean of y is 10.6 and the standard deviation of y is 12.6. (a) Show that the mean of v is 3060. (b) Find the standard deviation of v.',
       tex: 'y = \\frac{v}{100} - 20, \\quad \\bar y = 10.6, \\quad \\sigma_y = 12.6',
       answerTex: '\\bar v = 3060\\text{ dam},\\quad \\sigma_v = 1260\\text{ dam}',
+      parts: [
+        { hint: 'Make v the subject: $v = 100(y + 20)$. Then $\\bar v = 100\\bar y + 2000$.', answerTex: '\\bar v = 3060\\text{ dam}' },
+        { hint: 'Subtracting a constant does not change the standard deviation. Multiplying by 100 scales it by 100.', answerTex: '\\sigma_v = 1260\\text{ dam}' },
+      ],
       difficulty: 2, calc: true,
       steps: [
         step('Make v the subject', 'v = 100(y + 20) = 100y + 2000'),
@@ -326,6 +347,10 @@ B.coding = function (r) {
     prompt: 'Mason calculates the mean and standard deviation of the daily mean temperature in Jacksonville as 76.7 °F and 4.86 °F. Use C = (F − 32) / 1.8. Find, in degrees Celsius, (a) the mean, (b) the standard deviation.',
     tex: '\\text{mean} = 76.7^{\\circ}\\text{F}, \\quad \\sigma = 4.86^{\\circ}\\text{F}, \\quad C = \\frac{F - 32}{1.8}',
     answerTex: '\\text{mean} = ' + fmt(meanC, 2) + '^{\\circ}\\text{C},\\quad \\sigma = ' + fmt(sdC, 2) + '^{\\circ}\\text{C}',
+    parts: [
+      { hint: 'Substitute F = 76.7 into $C = \\frac{F - 32}{1.8}$.', answerTex: '\\text{mean} = ' + fmt(meanC, 2) + '^\\circ\\text{C}' },
+      { hint: 'Subtracting 32 does not change the standard deviation. Dividing by 1.8 does.', answerTex: '\\sigma = ' + fmt(sdC, 2) + '^\\circ\\text{C}' },
+    ],
     difficulty: 2, calc: true,
     steps: [
       step('Convert the mean', '\\frac{76.7 - 32}{1.8} = ' + fmt(meanC, 4) + '^{\\circ}\\text{C}'),
@@ -472,6 +497,10 @@ B.SxxGrouped = function (r) {
     prompt: 'Maggie records the daily total rainfall x mm for 30 randomly selected days at Hurn in 2015. The table summarises her data. (a) Use class midpoints to estimate the mean daily total rainfall. (b) Show that the estimated value of Sxx is 411.4 to 1 decimal place.',
     tex: tableTex(['x', '\\text{Frequency}'], rows),
     answerTex: '\\bar x = ' + fmt(g.mean, 3) + '\\text{ mm},\\quad S_{xx} = ' + fmt(sxx, 1),
+    parts: [
+      { hint: 'Use the midpoint of each class. Find $\\sum fx$ and divide by $n = 30$.', answerTex: '\\bar x = ' + fmt(g.mean, 3) + '\\text{ mm}' },
+      { hint: 'Use $S_{xx} = \\sum fx^{2} - \\frac{(\\sum fx)^{2}}{n}$, then round to 1 decimal place.', answerTex: 'S_{xx} = ' + fmt(sxx, 1) },
+    ],
     difficulty: 3, calc: true,
     steps: [
       step('Choose the class midpoints', txt('Use 0 for the class x = 0, then 0.5, 2, 5 and 11 for the other classes.')),
@@ -515,6 +544,11 @@ B.modelCloud = function (r) {
     prompt: 'The large data set records daily mean total cloud cover C in oktas as whole numbers from 0 to 8. A student models C by a discrete uniform distribution on {0, 1, …, 8}. (a) Write down P(C = c) for c = 0, 1, …, 8. (b) Find P(C < 4). (c) In 2015 at Hurn, 31.5% of days had cloud cover of less than 50% (fewer than 4 oktas). Comment on the suitability of the model.',
     tex: 'C \\sim \\text{discrete uniform on } \\{0, 1, \\ldots, 8\\}',
     answerTex: 'P(C = c) = \\frac{1}{9};\\quad P(C < 4) = \\frac{4}{9} \\approx 0.444;\\quad \\text{model predicts }0.444\\text{ but data give }0.315\\text{, so not suitable}',
+    parts: [
+      { hint: 'There are 9 possible values that are equally likely. Each value has probability 1 ÷ 9.', answerTex: 'P(C = c) = \\frac{1}{9}' },
+      { hint: 'Add the probabilities for c = 0, 1, 2 and 3.', answerTex: 'P(C < 4) = \\frac{4}{9} \\approx 0.444' },
+      { hint: 'Compare the probability predicted by the model with the proportion in the data (31.5%).', answerTex: '\\text{model predicts }0.444\\text{ but data give }0.315\\text{, so not suitable}' },
+    ],
     difficulty: 3, calc: true,
     steps: [
       step('Write down the probability for each value', txt('There are 9 possible values, so P(C = c) = 1/9 for each c.')),
