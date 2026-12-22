@@ -1433,7 +1433,7 @@ body.report-open { overflow: hidden; }
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SigmaMath">
-<meta name="sigmamath-offline-version" content="62af94f31387261b60e4a388265d6858c7fc5e2f">
+<meta name="sigmamath-offline-version" content="b2439bc4bda24168efdf99c15acead0f1cbf61b6">
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to questions</a>
@@ -13980,7 +13980,7 @@ renderView();
           <a id="sm-download-update" class="btn primary" hidden href="https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html">Download update</a>
         </div>
         <span class="sm-settings-status" id="sm-offline-status" role="status" aria-live="polite">Update check has not run yet.</span>
-        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">62af94f31387261b60e4a388265d6858c7fc5e2f</code></span><span>Single-file offline build</span></div>
+        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">b2439bc4bda24168efdf99c15acead0f1cbf61b6</code></span><span>Single-file offline build</span></div>
       </section>
     </div>
   </section>
@@ -14364,6 +14364,7 @@ body.sm-wb-focus{overflow:hidden}
  var overlayItems=null;
  var activeSurface='board';
  var saveTimer=null, drawQueued=false, observerQueued=false;
+ var windowMoveHandlers=[], windowEndHandlers=[], overlayWindowBound=false;
  var MAX_UNDO=60, MIN_ZOOM=.4, MAX_ZOOM=4;
 
  function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
@@ -14746,6 +14747,7 @@ body.sm-wb-focus{overflow:hidden}
   overlayCtx=overlayCanvas.getContext('2d');
   card.appendChild(overlayCanvas);
   if(annotateOn)card.classList.add('sm-annotating');
+  blockScribble(overlayCanvas);
   bindOverlayPointer();
   updateCursor();
   requestAnimationFrame(function(){resizeOverlay();drawOverlay();});
@@ -14814,6 +14816,26 @@ body.sm-wb-focus{overflow:hidden}
  }
 
  function resizeBoard(){var rect=canvas.getBoundingClientRect();if(rect.width&&rect.height){var dpr=resizeCanvas(canvas,rect);ctx.setTransform(dpr,0,0,dpr,0,0);}}
+ function blockScribble(el){
+  // iPadOS Scribble swallows fast Apple Pencil strokes before the page gets
+  // pointerdown/pointerup. A non-passive touchmove preventDefault on the
+  // drawing target stops Scribble from taking the stroke.
+  el.addEventListener('touchmove',function(e){e.preventDefault();},{passive:false});
+ }
+ function bindWindowPointer(h){
+  windowMoveHandlers.push(h.move);
+  windowEndHandlers.push(h.end);
+ }
+ function installWindowPointer(){
+  window.addEventListener('pointermove',function(e){
+   for(var i=0;i<windowMoveHandlers.length;i++)windowMoveHandlers[i](e);
+  },{passive:false});
+  function end(e){
+   for(var i=0;i<windowEndHandlers.length;i++)windowEndHandlers[i](e);
+  }
+  window.addEventListener('pointerup',end);
+  window.addEventListener('pointercancel',end);
+ }
  function bindBoardPointer(){
   canvas.addEventListener('pointerdown',function(e){
    if(panel.hidden)return;
@@ -14821,6 +14843,8 @@ body.sm-wb-focus{overflow:hidden}
    if(e.pointerType==='touch'){e.preventDefault();touches[e.pointerId]={x:e.clientX,y:e.clientY};startTouchGestureIfNeeded();return;}
    if(e.button!==undefined&&e.button!==0)return;
    e.preventDefault();
+   if(active)finishBoardPointer();
+   if(panStart)panStart=null;
    pointerId=e.pointerId;
    try{canvas.setPointerCapture(e.pointerId);}catch(err){}
    if(tool==='pan'){
@@ -14848,39 +14872,9 @@ body.sm-wb-focus{overflow:hidden}
    }
    active={id:uid(),type:tool==='highlighter'?'highlight':'ink',colour:colour,width:width,alpha:tool==='highlighter'?.32:1,points:[raw]};
   });
-  canvas.addEventListener('pointermove',function(e){
-   if(activeSurface==='overlay')return;
-   if(e.pointerType==='touch'){
-    if(touches[e.pointerId]){touches[e.pointerId]={x:e.clientX,y:e.clientY};updateTouchGesture();}
-    return;
-   }
-   if(panStart){
-    e.preventDefault();
-    view.x=panStart.vx+(e.clientX-panStart.x);
-    view.y=panStart.vy+(e.clientY-panStart.y);
-    queueDraw();return;
-   }
-   if(!active||e.pointerId!==pointerId)return;
-   e.preventDefault();
-   if(active.type==='eraser'){
-    active.path.push(pointFor(canvas,e,false));
-   }else if(active.type==='shape'){
-    var sp=pointFor(canvas,e,false);active.x2=sp.x;active.y2=sp.y;
-   }else{
-    var evs=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;
-    if(evs&&evs.length){for(var ci=0;ci<evs.length;ci++)active.points.push(pointFor(canvas,evs[ci],false));}
-    else active.points.push(pointFor(canvas,e,false));
-   }
-   queueDraw();
-  });
-  function endPointer(e){
-   if(e.pointerType==='touch'){
-    if(touches[e.pointerId]){delete touches[e.pointerId];}
-    if(Object.keys(touches).length<2)touchGesture=null;
-    return;
-   }
-   if(panStart&&e.pointerId===pointerId){panStart=null;pointerId=null;updateCursor();return;}
-   if(!active||e.pointerId!==pointerId)return;
+  function finishBoardPointer(){
+   if(panStart){panStart=null;pointerId=null;updateCursor();return;}
+   if(!active)return;
    pointerId=null;
    if(active.type==='eraser'){
     var surface=activeSurface,entryKey=surfaceKey(),before=JSON.stringify(activeItems());
@@ -14892,13 +14886,43 @@ body.sm-wb-focus{overflow:hidden}
    }
    commitInkOrShape();drawSurface();
   }
-  canvas.addEventListener('pointerup',endPointer);
-  canvas.addEventListener('pointercancel',function(e){
-   if(e.pointerType==='touch'){delete touches[e.pointerId];if(Object.keys(touches).length<2)touchGesture=null;return;}
-   if(e.pointerId===pointerId){active=null;pointerId=null;panStart=null;updateCursor();drawSurface();}
-  });
-  canvas.addEventListener('lostpointercapture',function(e){
-   if(e.pointerId===pointerId){active=null;pointerId=null;panStart=null;updateCursor();drawSurface();}
+  bindWindowPointer({
+   move:function(e){
+    if(panel.hidden||activeSurface==='overlay')return;
+    if(e.pointerType==='touch'){
+     if(touches[e.pointerId]){touches[e.pointerId]={x:e.clientX,y:e.clientY};updateTouchGesture();}
+     return;
+    }
+    if(panStart){
+     if(e.pointerId!==pointerId)return;
+     e.preventDefault();
+     view.x=panStart.vx+(e.clientX-panStart.x);
+     view.y=panStart.vy+(e.clientY-panStart.y);
+     queueDraw();return;
+    }
+    if(!active||e.pointerId!==pointerId)return;
+    e.preventDefault();
+    if(active.type==='eraser'){
+     active.path.push(pointFor(canvas,e,false));
+    }else if(active.type==='shape'){
+     var sp=pointFor(canvas,e,false);active.x2=sp.x;active.y2=sp.y;
+    }else{
+     var evs=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;
+     if(evs&&evs.length){for(var ci=0;ci<evs.length;ci++)active.points.push(pointFor(canvas,evs[ci],false));}
+     else active.points.push(pointFor(canvas,e,false));
+    }
+    queueDraw();
+   },
+   end:function(e){
+    if(e.pointerType==='touch'){
+     if(touches[e.pointerId])delete touches[e.pointerId];
+     if(Object.keys(touches).length<2)touchGesture=null;
+     return;
+    }
+    if(panel.hidden||activeSurface==='overlay')return;
+    if(e.pointerId!==pointerId)return;
+    finishBoardPointer();
+   }
   });
   canvas.addEventListener('wheel',function(e){
    if(annotateOn)return;
@@ -14934,6 +14958,21 @@ body.sm-wb-focus{overflow:hidden}
   view.y=cy-g.wy*rect.height*next;
   updateZoomUI();queueDraw();
  }
+ function finishOverlayPointer(){
+  if(!active)return;
+  pointerId=null;
+  if(active.type==='eraser'){
+   if(!overlayCanvas){active=null;return;}
+   var rect=overlayCanvas.getBoundingClientRect();
+   var surface=activeSurface,entryKey=overlayKey,before=JSON.stringify(activeItems());
+   var screenPts=active.path.map(function(pt){return {x:pt.x*rect.width,y:pt.y*rect.height};});
+   var changed=tool==='eraser-pixel'?erasePixel(screenPts,eraser/2,overlayCanvas):eraseStroke(screenPts,eraser/2,overlayCanvas);
+   active=null;
+   if(changed){pushHistoryEntry(surface,entryKey,before);queueSave();drawOverlay();}
+   return;
+  }
+  commitInkOrShape();drawOverlay();
+ }
  function bindOverlayPointer(){
   if(!overlayCanvas)return;
   overlayCanvas.addEventListener('pointerdown',function(e){
@@ -14941,6 +14980,7 @@ body.sm-wb-focus{overflow:hidden}
    if(e.pointerType==='touch'){e.preventDefault();return;}
    if(e.button!==undefined&&e.button!==0)return;
    e.preventDefault();
+   if(active&&activeSurface==='overlay')finishOverlayPointer();
    pointerId=e.pointerId;
    try{overlayCanvas.setPointerCapture(e.pointerId);}catch(err){}
    var raw=pointFor(overlayCanvas,e,true);
@@ -14963,40 +15003,31 @@ body.sm-wb-focus{overflow:hidden}
    if(tool==='pan'){return;}
    active={id:uid(),type:tool==='highlighter'?'highlight':'ink',colour:colour,width:width,alpha:tool==='highlighter'?.32:1,points:[raw]};
   });
-  overlayCanvas.addEventListener('pointermove',function(e){
-   if(!annotateOn||activeSurface!=='overlay')return;
-   if(e.pointerType==='touch'){e.preventDefault();return;}
-   if(!active||e.pointerId!==pointerId)return;
-   e.preventDefault();
-   if(active.type==='eraser'){
-    active.path.push(pointFor(overlayCanvas,e,true));
-   }else if(active.type==='shape'){
-    var sp=pointFor(overlayCanvas,e,true);active.x2=sp.x;active.y2=sp.y;
-   }else{
-    var evs=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;
-    if(evs&&evs.length){for(var ci=0;ci<evs.length;ci++)active.points.push(pointFor(overlayCanvas,evs[ci],true));}
-    else active.points.push(pointFor(overlayCanvas,e,true));
+  if(overlayWindowBound)return;
+  overlayWindowBound=true;
+  bindWindowPointer({
+   move:function(e){
+    if(e.pointerType==='touch')return;
+    if(!annotateOn||activeSurface!=='overlay')return;
+    if(!overlayCanvas||!active||e.pointerId!==pointerId)return;
+    e.preventDefault();
+    if(active.type==='eraser'){
+     active.path.push(pointFor(overlayCanvas,e,true));
+    }else if(active.type==='shape'){
+     var sp=pointFor(overlayCanvas,e,true);active.x2=sp.x;active.y2=sp.y;
+    }else{
+     var evs=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;
+     if(evs&&evs.length){for(var ci=0;ci<evs.length;ci++)active.points.push(pointFor(overlayCanvas,evs[ci],true));}
+     else active.points.push(pointFor(overlayCanvas,e,true));
+    }
+    queueDraw();
+   },
+   end:function(e){
+    if(e.pointerType==='touch')return;
+    if(e.pointerId!==pointerId)return;
+    if(!annotateOn||activeSurface!=='overlay')return;
+    if(active)finishOverlayPointer();else pointerId=null;
    }
-   queueDraw();
-  });
-  function endOverlay(e){
-   if(e.pointerType==='touch')return;
-   if(!active||e.pointerId!==pointerId)return;
-   pointerId=null;
-   if(active.type==='eraser'){
-    var rect=overlayCanvas.getBoundingClientRect();
-    var surface=activeSurface,entryKey=overlayKey,before=JSON.stringify(activeItems());
-    var screenPts=active.path.map(function(pt){return {x:pt.x*rect.width,y:pt.y*rect.height};});
-    var changed=tool==='eraser-pixel'?erasePixel(screenPts,eraser/2,overlayCanvas):eraseStroke(screenPts,eraser/2,overlayCanvas);
-    active=null;
-    if(changed){pushHistoryEntry(surface,entryKey,before);queueSave();drawOverlay();}
-    return;
-   }
-   commitInkOrShape();drawOverlay();
-  }
-  overlayCanvas.addEventListener('pointerup',endOverlay);
-  overlayCanvas.addEventListener('pointercancel',function(e){
-   if(e.pointerId===pointerId){active=null;pointerId=null;drawOverlay();}
   });
  }
  function undo(){
@@ -15182,6 +15213,8 @@ body.sm-wb-focus{overflow:hidden}
  updateHistoryButtons();
  document.querySelectorAll('#sm-whiteboard [data-bg]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.bg===state.bg));});
  bindBoardPointer();
+ installWindowPointer();
+ blockScribble(stage);
  ensureToggles();
  if(typeof ResizeObserver!=='undefined'){
   var ro=new ResizeObserver(function(){if(panel.hidden)return;resizeBoard();drawBoard();if(overlayCanvas){resizeOverlay();drawOverlay();}});
