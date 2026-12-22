@@ -37,7 +37,8 @@ You can choose from 67 topics across the A Level Maths course. Each topic is ali
 * Vectors
 * Numerical methods
 * Exponentials and logarithms
-<img width="1107" height="669" alt="image" src="https://github.com/user-attachments/assets/0a1f3b21-82ba-431d-a31a-03047fce90c6" />
+<img width="1400" height="1125" alt="image" src="https://github.com/user-attachments/assets/afd6a069-2395-474c-b51b-4ba7953f65e6" />
+
 
 **Statistics includes:**
 * Data presentation
@@ -48,7 +49,8 @@ You can choose from 67 topics across the A Level Maths course. Each topic is ali
 * Correlation and regression
 * Sampling
 * Large data set (Edexcel)
-<img width="1110" height="265" alt="image" src="https://github.com/user-attachments/assets/027309cb-eb0c-491f-b4d5-440eaaae2392" />
+<img width="1008" height="340" alt="image" src="https://github.com/user-attachments/assets/49e74e33-1985-4849-80f6-5dd894ce1ee1" />
+
 
 **Mechanics includes:**
 * SUVAT
@@ -62,7 +64,7 @@ You can choose from 67 topics across the A Level Maths course. Each topic is ali
 * Work, energy and power
 * Momentum and impulse
 * Distance-time and displacement-time graphs
-<img width="1120" height="251" alt="image" src="https://github.com/user-attachments/assets/a79d9cc1-930b-4a22-9629-dc02db99cdcd" />
+<img width="1003" height="284" alt="image" src="https://github.com/user-attachments/assets/74e47556-7d9e-45c2-9f4a-f57a37d34e7b" />
 
 ### Learn with hints, examples and step-by-step solutions
 
