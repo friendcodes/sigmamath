@@ -435,6 +435,9 @@ MC.baseGenerate = function (topicId, seed, level) {
   out.misconception = out.misconception || t.misconception || TOPIC_MISCONCEPTIONS[topicId] || '';
   out.formula = out.formula || t.formula || TOPIC_FORMULAS[topicId] || [];
   out.needsCalc = needsCalculator(out);
+  if (!out.marking && MC.MistakeDetector && typeof MC.MistakeDetector.describeQuestion === 'function') {
+    try { out.marking = MC.MistakeDetector.describeQuestion(out); } catch (e) { /* optional metadata */ }
+  }
   if (out.area === 'mechanics' && out.tex) {
     out.prompt = out.prompt + ' Given: $' + out.tex + '$.';
     out.tex = '';

@@ -331,6 +331,8 @@ Parser.prototype.parsePrimary = function (stopFunc) {
   if (t.t === 'id') {
     this.next();
     let name = t.v;
+    // exact function names first, so cosec is not split into cos + ec
+    if (ctxHas(FUNCS, name)) return this.makeFunc(name, null, stopFunc);
     // identifier like sinx, lnx, cosx: split known function prefix
     let pref = null;
     for (const f of FUNCS) if (name.length > f.length && name.indexOf(f) === 0) { pref = f; break; }
@@ -978,6 +980,125 @@ function analyze(q) {
 }
 function checkable(q) { return analyze(q).checkable; }
 
+// ---- lightweight symbolic (polynomial) normal form -----------------------
+function astUnwrap(n) {
+  while (n && n.t === 'group') n = n.a;
+  return n;
+}
+function monoKey(map) {
+  const keys = Object.keys(map).filter(function (k) { return map[k] > 0; }).sort();
+  if (!keys.length) return '';
+  return keys.map(function (k) { return k + '^' + map[k]; }).join('*');
+}
+function polyAddScaled(target, src, factor) {
+  src.forEach(function (v, k) {
+    const nv = (target.get(k) || 0) + v * factor;
+    if (Math.abs(nv) < 1e-12) target.delete(k); else target.set(k, nv);
+  });
+  return target;
+}
+function polyMul(a, b) {
+  const out = new Map();
+  for (const ea of a) {
+    for (const eb of b) {
+      const map = {};
+      [ea[0], eb[0]].forEach(function (key) {
+        if (!key) return;
+        key.split('*').forEach(function (part) {
+          const bits = part.split('^');
+          map[bits[0]] = (map[bits[0]] || 0) + (Number(bits[1]) || 0);
+        });
+      });
+      const k = monoKey(map);
+      const nv = (out.get(k) || 0) + ea[1] * eb[1];
+      if (Math.abs(nv) < 1e-12) out.delete(k); else out.set(k, nv);
+      if (out.size > 250) return null;
+    }
+  }
+  return out;
+}
+function toPoly(node, depth) {
+  node = astUnwrap(node);
+  if (!node || (depth || 0) > 30) return null;
+  const d = (depth || 0) + 1;
+  switch (node.t) {
+    case 'num': {
+      const m = new Map();
+      if (Math.abs(node.v) > 1e-12) m.set('', node.v);
+      return m;
+    }
+    case 'var': {
+      const m = new Map();
+      m.set(node.name + '^1', 1);
+      return m;
+    }
+    case 'neg': {
+      const p = toPoly(node.a, d);
+      if (!p) return null;
+      const m = new Map();
+      p.forEach(function (v, k) { m.set(k, -v); });
+      return m;
+    }
+    case 'add': case 'sub': {
+      const a = toPoly(node.a, d), b = toPoly(node.b, d);
+      if (!a || !b) return null;
+      const m = new Map();
+      polyAddScaled(m, a, 1);
+      polyAddScaled(m, b, node.t === 'add' ? 1 : -1);
+      return m;
+    }
+    case 'mul': {
+      const a = toPoly(node.a, d), b = toPoly(node.b, d);
+      if (!a || !b) return null;
+      return polyMul(a, b);
+    }
+    case 'div': {
+      const a = toPoly(node.a, d), b = toPoly(node.b, d);
+      if (!a || !b || b.size !== 1 || !b.has('')) return null;
+      const den = b.get('');
+      if (!isFinite(den) || Math.abs(den) < 1e-12) return null;
+      const m = new Map();
+      a.forEach(function (v, k) { m.set(k, v / den); });
+      return m;
+    }
+    case 'pow': {
+      const expNode = astUnwrap(node.b);
+      if (!expNode) return null;
+      let exp = null;
+      if (expNode.t === 'num') exp = expNode.v;
+      else if (expNode.t === 'neg' && astUnwrap(expNode.a).t === 'num') exp = -astUnwrap(expNode.a).v;
+      if (exp === null || !isFinite(exp) || Math.abs(exp - Math.round(exp)) > 1e-9) return null;
+      const n = Math.round(exp);
+      if (n < 0 || n > 20) return null;
+      const base = toPoly(node.a, d);
+      if (!base) return null;
+      let out = new Map(); out.set('', 1);
+      for (let i = 0; i < n; i++) {
+        out = polyMul(out, base);
+        if (!out) return null;
+      }
+      return out;
+    }
+    default: return null;
+  }
+}
+function polyEqual(a, b) {
+  if (!a || !b) return false;
+  const keys = new Set();
+  a.forEach(function (v, k) { keys.add(k); });
+  b.forEach(function (v, k) { keys.add(k); });
+  for (const k of keys) {
+    const x = a.get(k) || 0, y = b.get(k) || 0;
+    const tol = 1e-7 * Math.max(1, Math.abs(x), Math.abs(y));
+    if (Math.abs(x - y) > tol) return false;
+  }
+  return true;
+}
+function polyCanonicalEqual(a, b) {
+  const pa = toPoly(a, 0), pb = toPoly(b, 0);
+  return !!pa && !!pb && polyEqual(pa, pb);
+}
+
 // ---- comparing values ---------------------------------------------------
 const SAMPLE_BASE = [0.37, 0.83, 1.29, 1.77, 2.31, 3.07, 3.91, 4.73, 5.9, -0.41, -1.13, -2.07, -3.31, -4.6, 0.61, 1.53, 2.71, -2.87, 3.53, 4.21];
 function samplePoints(vars) {
@@ -1040,6 +1161,7 @@ function compareExprNodes(expNode, usrNode, expVal, precision) {
     return numCompare(evalNode(expNode, {}), evalNode(usrNode, {}), expVal, precision);
   }
   if (JSON.stringify(expNode) === JSON.stringify(usrNode)) return { level: 'right' };
+  if (polyCanonicalEqual(expNode, usrNode)) return { level: 'right' };
   const vars = Array.from(ve).sort();
   const pts = samplePoints(vars);
   let valid = 0, maxRel = 0, diffCount = 0;
@@ -1097,13 +1219,16 @@ function compareEquation(expEq, usrEq, precision) {
 function compareTuple(expVal, usrVal) {
   if (!usrVal || usrVal.kind !== 'tuple') return { level: 'wrong' };
   if (expVal.items.length !== usrVal.items.length) return { level: 'wrong' };
-  let worst = 'right';
+  let worst = 'right', worstReason = 'value';
   for (let i = 0; i < expVal.items.length; i++) {
     const c = compareExprNodes(expVal.items[i].ast, usrVal.items[i].ast, expVal.items[i], null);
     if (c.level === 'wrong') return { level: 'wrong' };
-    if (c.level === 'close') worst = 'close';
+    if (c.level === 'close') {
+      worst = 'close';
+      if (c.reason === 'sign') worstReason = 'sign';
+    }
   }
-  return worst === 'close' ? { level: 'close', reason: 'value' } : { level: 'right' };
+  return worst === 'close' ? { level: 'close', reason: worstReason } : { level: 'right' };
 }
 function relVars(v) {
   const set = new Set();
@@ -1396,7 +1521,24 @@ function grade(q, values) {
     const f = spec.fields[i];
     return { label: labelName(f), field: f.key, status: r.status, reason: r.reason || '', missing: !!r.missing };
   });
-  function out(obj) { obj.details = details; return obj; }
+  function out(obj) {
+    obj.details = details;
+    if (obj.status !== 'right' && obj.status !== 'empty' && obj.status !== 'unchecked') {
+      if (MC.MistakeDetector && typeof MC.MistakeDetector.analyze === 'function') {
+        try {
+          const fb = MC.MistakeDetector.analyze(q, spec, results, vals);
+          if (fb) {
+            const near = obj.status === 'close' || obj.status === 'incomplete';
+            if (!near || (fb.confidence >= 0.5 && (fb.ruleId || fb.confidence >= 0.8))) {
+              obj.mistake = fb;
+              if (!near && fb.confidence >= 0.75 && fb.title) obj.message = 'Not quite — ' + fb.title.charAt(0).toLowerCase() + fb.title.slice(1) + '.';
+            }
+          }
+        } catch (e) { /* marking must never break answer checking */ }
+      }
+    }
+    return obj;
+  }
   if (statuses.every(function (s) { return s === 'right'; })) {
     if (spec.unchecked.length) return out({ status: 'partial', message: 'Your checked parts match. This answer also has a written part, so reveal it to compare.' });
     return out({ status: 'right', message: 'Correct! That matches the answer. Reveal to see the full working.' });
@@ -1483,6 +1625,18 @@ MC.AnswerCheck = {
   checkable: checkable,
   grade: grade,
   toLatex: toLatex,
+  _internal: {
+    parseExprText: parseExprText,
+    parseUserValue: parseUserValue,
+    stripValueText: stripValueText,
+    cleanSpacing: cleanSpacing,
+    compareExprNodes: compareExprNodes,
+    evalNode: evalNode,
+    collectVars: collectVars,
+    toPoly: toPoly,
+    polyEqual: polyEqual,
+    astToTex: astToTex,
+  },
 };
 
 })(typeof window !== 'undefined' ? window : globalThis);

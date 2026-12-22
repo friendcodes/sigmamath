@@ -925,6 +925,22 @@ function topicTrap(q) {
   return (q && q.misconception) || (q && MC.TOPIC_MISCONCEPTIONS && MC.TOPIC_MISCONCEPTIONS[q.topicId]) || 'A common slip is to rush the last line. Compare each line of your working with the steps in the solution.';
 }
 function mistakeExplanation(q, result, selfMarked) {
+  const det = result && result.mistake;
+  if (det && det.title && result) {
+    return {
+      title: det.title,
+      lead: det.message || '',
+      trap: det.hint || '',
+      trapLabel: 'Hint:',
+      fix: det.fix || '',
+    };
+  }
+  if (selfMarked && !result && MC.MistakeDetector && typeof MC.MistakeDetector.analyzeSelfMarked === 'function') {
+    const sm = MC.MistakeDetector.analyzeSelfMarked(q);
+    if (sm && sm.message) {
+      return { title: sm.title || 'Compare your method', lead: sm.message, trap: sm.hint || '', trapLabel: 'Hint:', fix: '' };
+    }
+  }
   const status = result && result.status;
   const details = (result && Array.isArray(result.details)) ? result.details : [];
   const reasons = details.map(d => d.reason).filter(Boolean);
@@ -963,10 +979,10 @@ function mistakeExplanation(q, result, selfMarked) {
 }
 function mistakeBoxHtml(q, result, selfMarked) {
   const ex = mistakeExplanation(q, result, selfMarked);
-  return '<div class="mistake-box" role="note" tabindex="-1"><div class="mistake-head"><span class="mistake-tag">Explain my mistake</span><span class="mistake-kind">' + esc(ex.title) + '</span></div>' +
-    '<p class="mistake-lead">' + esc(ex.lead) + '</p>' +
-    '<p class="mistake-trap"><strong>Common trap in ' + esc(q.topicName || 'this topic') + ':</strong> ' + inline(ex.trap) + '</p>' +
-    '<p class="mistake-fix"><strong>How to fix it:</strong> ' + esc(ex.fix) + '</p></div>';
+  let body = '<p class="mistake-lead">' + inline(ex.lead) + '</p>';
+  if (ex.trap) body += '<p class="mistake-trap"><strong>' + (ex.trapLabel || ('Common trap in ' + esc(q.topicName || 'this topic') + ':')) + '</strong> ' + inline(ex.trap) + '</p>';
+  if (ex.fix) body += '<p class="mistake-fix"><strong>How to fix it:</strong> ' + inline(ex.fix) + '</p>';
+  return '<div class="mistake-box" role="note" tabindex="-1"><div class="mistake-head"><span class="mistake-tag">Explain my mistake</span><span class="mistake-kind">' + esc(ex.title) + '</span></div>' + body + '</div>';
 }
 function hintLevels(q) {
   const gentle = String(q.hint || '').trim() || 'Re-read the question and write down what you need to find.';

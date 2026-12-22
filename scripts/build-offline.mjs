@@ -17,6 +17,8 @@ const jsFiles = [
   'assets/engine.js',
   'assets/problem.js',
   'assets/answer-check.js',
+  'assets/mistake-detector.js',
+  'assets/mistake-topics.js',
   'assets/app.js',
 ];
 
