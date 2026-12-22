@@ -192,9 +192,9 @@ const state = {
   },
   mastery: (saved.mastery && typeof saved.mastery === 'object') ? saved.mastery : {},
   adaptiveMap: (saved.adaptiveMap && typeof saved.adaptiveMap === 'object') ? saved.adaptiveMap : {},
-  theme: saved.theme === 'dark' ? 'dark' : saved.theme === 'light' ? 'light' : (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'),
+  theme: saved.theme === 'dark' ? 'dark' : 'light',
   filters: {
-    diff: savedDiff.length ? Array.from(new Set(savedDiff)).sort() : [1, 2, 3],
+    diff: savedDiff.length ? [savedDiff[0]] : [1],
     years: savedYears.length ? Array.from(new Set(savedYears)).sort() : [1, 2],
     adaptive: saved.filters && typeof saved.filters.adaptive === 'boolean' ? saved.filters.adaptive : true,
     sort: saved.filters && SORT_OPTIONS.some(o => o[0] === saved.filters.sort) ? saved.filters.sort : 'syllabus',
@@ -242,17 +242,34 @@ TOPICS.forEach(t => {
 });
 
 // topic pools and question generation
-function sortedAllowedDiffs() { return [1, 2, 3].filter(d => state.filters.diff.includes(d)); }
+// The difficulty chips are single-select. Step up (when on) starts at the chosen level
+// and may move up to harder levels, and back down, never below the chosen level.
+function baseDifficulty() {
+  const list = cleanList(state.filters.diff, 1, 3);
+  return list[0] || 1;
+}
+function difficultyLadder() {
+  const base = baseDifficulty();
+  if (!state.filters.adaptive) return [base];
+  const ladder = [];
+  for (let d = base; d <= 3; d++) ladder.push(d);
+  return ladder;
+}
+function sortedAllowedDiffs() { return difficultyLadder(); }
 function nearestAllowed(level, allowed) {
   let best = allowed[0], gap = 9;
   allowed.forEach(d => { const g = Math.abs(d - level); if (g < gap) { gap = g; best = d; } });
   return best;
 }
+function clampToLadder(level, ladder) {
+  const n = Number(level);
+  return ladder.includes(n) ? n : nearestAllowed(n, ladder);
+}
 function targetDifficulty() {
-  const allowed = sortedAllowedDiffs();
-  if (!allowed.length) return null;
   if (!state.filters.adaptive) return null;
-  return allowed.includes(state.adaptiveLevel) ? state.adaptiveLevel : nearestAllowed(state.adaptiveLevel, allowed);
+  const ladder = difficultyLadder();
+  if (!ladder.length) return null;
+  return clampToLadder(state.adaptiveLevel, ladder);
 }
 function poolFor(view) {
   let ids;
@@ -304,7 +321,7 @@ function generateFromPool(pool, avoidSig) {
   for (let i = 0; i < 12 && !fallback; i++) {
     const tid = pool[Math.floor(Math.random() * pool.length)];
     const lvl = order[Math.min(order.length - 1, Math.floor(Math.random() * order.length))];
-    try { const q = MC.generate(tid, randomSeed(), lvl); if (!allowed.length || allowed.includes(q.difficulty)) fallback = q; }
+    try { const q = MC.generate(tid, randomSeed(), lvl); if (!allowed.length || allowed.includes(q.difficulty)) fallback = q; else if (!fallback) fallback = q; }
     catch (e) { lastErr = e; }
   }
   if (!fallback && lastErr) console.error('Question generation failed', lastErr);
@@ -336,9 +353,10 @@ function recommendedLevel(view) {
   return 1;
 }
 function loadAdaptiveForView(view) {
+  const ladder = difficultyLadder();
   const rec = state.adaptiveMap[view];
   const savedLevel = rec && [1, 2, 3].includes(Number(rec.level)) ? Number(rec.level) : null;
-  state.adaptiveLevel = savedLevel || recommendedLevel(view);
+  state.adaptiveLevel = savedLevel ? clampToLadder(savedLevel, ladder) : ladder[0];
   state.sessionStreak = savedLevel ? Math.max(0, Math.min(1, Number(rec.streak) || 0)) : 0;
 }
 function saveAdaptiveForView() {
@@ -537,8 +555,11 @@ function renderStrip() {
     '<p class="strip-blurb">' + esc(blurb) + '</p><div class="strip-tags">' + tags + '</div></div>';
 }
 function diffChip(d) {
-  const on = state.filters.diff.includes(d);
-  return '<button type="button" class="chip diff-chip d' + d + (on ? ' on' : '') + '" data-diff="' + d + '" aria-pressed="' + on + '"><span class="diff-dots" aria-hidden="true">' + [1, 2, 3].map(i => '<i class="' + (i <= d ? 'on' : '') + '"></i>').join('') + '</span>' + DIFF_NAME[d] + '</button>';
+  const on = baseDifficulty() === d;
+  return '<button type="button" role="radio" class="chip diff-chip d' + d + (on ? ' on' : '') + '" data-diff="' + d + '" aria-checked="' + on + '"><span class="diff-dots" aria-hidden="true">' + [1, 2, 3].map(i => '<i class="' + (i <= d ? 'on' : '') + '"></i>').join('') + '</span>' + DIFF_NAME[d] + '</button>';
+}
+function diffChipsHtml() {
+  return '<div class="chip-row" role="radiogroup" aria-label="Difficulty. Pick one level.">' + [1, 2, 3].map(diffChip).join('') + '</div>';
 }
 function yearChip(y) {
   const on = state.filters.years.includes(y);
@@ -549,40 +570,44 @@ function renderControls() {
   const show = MIXED[state.view] || TOPIC_BY_ID[state.view] || (state.view === 'custom' && !state.customEditing && state.customTopics.length);
   if (!show) { host.hidden = true; host.innerHTML = ''; return; }
   host.hidden = false;
-  const allowed = sortedAllowedDiffs();
+  const ladder = difficultyLadder();
+  const base = baseDifficulty();
   const target = targetDifficulty();
   let stepInfo = '';
-  if (state.filters.adaptive && allowed.length === 1) {
-    stepInfo = '<div class="step-info"><span class="step-meter">Level ' + DIFF_NAME[allowed[0]] + ' <b>only level ticked</b></span><span class="step-clue">Tick another difficulty above so Step up can move you between levels.</span></div>';
-  } else if (state.filters.adaptive && target) {
-    const idx = Math.max(0, allowed.indexOf(target));
-    const nextLvl = idx < allowed.length - 1 ? allowed[idx + 1] : null;
-    const dots = '<span class="level-track" aria-hidden="true">' + allowed.map((d, i) => '<i class="' + (i < idx ? 'done' : i === idx ? 'now' : '') + '"></i>').join('') + '</span>';
+  if (!state.filters.adaptive) {
+    stepInfo = '<p class="controls-note">Step up is off. Every question stays at ' + DIFF_NAME[base] + '.</p>';
+  } else if (ladder.length === 1) {
+    stepInfo = '<div class="step-info"><span class="step-meter">Level ' + DIFF_NAME[base] + ' <b>highest level</b></span><span class="step-clue">Challenge is already the hardest level, so Step up has nowhere higher to go.</span></div>';
+  } else if (target) {
+    const idx = Math.max(0, ladder.indexOf(target));
+    const nextLvl = idx < ladder.length - 1 ? ladder[idx + 1] : null;
+    const prevLvl = idx > 0 ? ladder[idx - 1] : null;
+    const dots = '<span class="level-track" aria-hidden="true">' + ladder.map((d, i) => '<i class="' + (i < idx ? 'done' : i === idx ? 'now' : '') + '"></i>').join('') + '</span>';
     let clue;
-    if (!nextLvl) clue = 'You are at your highest selected level. A wrong answer steps back down for practice.';
+    if (!nextLvl) clue = 'You are at Challenge. A wrong answer steps back down to ' + DIFF_NAME[prevLvl] + '.';
     else if (state.sessionStreak >= 1) clue = 'One more right answer in a row moves you up to ' + DIFF_NAME[nextLvl] + '.';
-    else clue = 'Two right answers in a row moves you up to ' + DIFF_NAME[nextLvl] + '. A wrong answer steps down.';
-    stepInfo = '<div class="step-info"><span class="step-meter">' + dots + 'Level ' + DIFF_NAME[target] + ' <b>' + (idx + 1) + ' of ' + allowed.length + '</b></span><span class="step-clue">' + clue + '</span></div>';
+    else clue = 'Two right answers in a row moves you up to ' + DIFF_NAME[nextLvl] + '. A wrong answer steps back down.';
+    stepInfo = '<div class="step-info"><span class="step-meter">' + dots + 'Level ' + DIFF_NAME[target] + ' <b>' + (idx + 1) + ' of ' + ladder.length + '</b></span><span class="step-clue">' + clue + '</span></div>';
   }
   host.innerHTML =
     '<div class="controls-row">' +
-      '<div class="control-group"><span class="control-label">Difficulty</span><div class="chip-row">' + [1, 2, 3].map(diffChip).join('') + '</div></div>' +
+      '<div class="control-group"><span class="control-label">Difficulty <span class="control-hint">pick one</span></span>' + diffChipsHtml() + '</div>' +
       '<div class="control-group"><span class="control-label">Year</span><div class="chip-row">' + [1, 2].map(yearChip).join('') + '</div></div>' +
       '<div class="control-group"><span class="control-label">Pace</span><div class="chip-row"><button type="button" class="chip adaptive-chip' + (state.filters.adaptive ? ' on' : '') + '" data-act="adaptive" aria-pressed="' + !!state.filters.adaptive + '">' + (state.filters.adaptive ? 'Step up on' : 'Step up off') + '</button></div></div>' +
       '<div class="control-group sort-group"><label class="control-label" for="sortSelect">Sort topics</label><select id="sortSelect" class="sort-select">' + SORT_OPTIONS.map(o => '<option value="' + o[0] + '"' + (state.filters.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
-    '</div>' + (stepInfo || (state.filters.adaptive ? '' : '<p class="controls-note">Step up is off, so questions use every difficulty you have ticked.</p>'));
+    '</div>' + stepInfo;
 }
 function toggleDiff(d) {
   d = Number(d);
-  const cur = state.filters.diff.slice();
-  const idx = cur.indexOf(d);
-  if (idx >= 0) { if (cur.length === 1) return; cur.splice(idx, 1); } else cur.push(d);
-  state.filters.diff = cur.sort();
-  const allowed = sortedAllowedDiffs();
-  if (!allowed.includes(state.adaptiveLevel)) state.adaptiveLevel = nearestAllowed(state.adaptiveLevel, allowed);
+  if (![1, 2, 3].includes(d)) return;
+  state.filters.diff = [d];
+  state.adaptiveLevel = d;
   state.sessionStreak = 0;
   saveAdaptiveForView();
   save(); afterFilterChange();
+  // Changing the chosen level always starts from that level, even if Step up had moved higher.
+  const cur = state.current;
+  if (cur && cur.q && !cur.fromRevisit && cur.q.difficulty !== d && state.view !== 'test' && state.view !== 'revisit' && state.view !== 'progress') nextQuestion(false);
 }
 function toggleYear(y) {
   y = Number(y);
@@ -602,7 +627,7 @@ function afterFilterChange() {
   if (c && c.q && !c.fromRevisit && !c.fromTest) {
     const t = TOPIC_BY_ID[c.q.topicId];
     const pool = poolFor(state.view);
-    if (!pool.includes(c.q.topicId) || !state.filters.diff.includes(c.q.difficulty)) nextQuestion(false);
+    if (!pool.includes(c.q.topicId) || !difficultyLadder().includes(c.q.difficulty)) nextQuestion(false);
   }
 }
 function lockedAreas() { return (state.view === 'revisit' || state.view === 'test' || state.view === 'progress'); }
@@ -1297,20 +1322,20 @@ function applyMark(q, result) {
 }
 function bumpAdaptive(result) {
   if (state.view === 'test' || state.view === 'revisit') return '';
-  const allowed = sortedAllowedDiffs();
-  if (!state.filters.adaptive || allowed.length < 2) return '';
+  const ladder = difficultyLadder();
+  if (!state.filters.adaptive || ladder.length < 2) return '';
   const target = targetDifficulty();
-  const idx = Math.max(0, allowed.indexOf(target));
+  const idx = Math.max(0, ladder.indexOf(target));
   let move = '';
   if (result === 'right') {
     state.sessionStreak++;
     if (state.sessionStreak >= 2) {
-      if (idx < allowed.length - 1) { state.adaptiveLevel = allowed[idx + 1]; move = 'up'; }
+      if (idx < ladder.length - 1) { state.adaptiveLevel = ladder[idx + 1]; move = 'up'; }
       state.sessionStreak = 0;
     }
   } else {
     state.sessionStreak = 0;
-    if (idx > 0) { state.adaptiveLevel = allowed[idx - 1]; move = 'down'; }
+    if (idx > 0) { state.adaptiveLevel = ladder[idx - 1]; move = 'down'; }
   }
   saveAdaptiveForView();
   return move;
@@ -1455,7 +1480,7 @@ function renderPicker(mode) {
   const selectedUsable = Array.from(sel).filter(id => { const t = TOPIC_BY_ID[id]; return t && state.filters.years.includes(t.year); }).length;
   host.innerHTML = '<div class="picker-page"><div class="picker-head"><h2>Pick your topics</h2><p>Choose as many topics as you like across Pure, Statistics and Mechanics. Your choices are saved for next time. Year and difficulty controls below apply to the practice questions.</p></div>' +
     '<div class="controls-row picker-controls">' +
-      '<div class="control-group"><span class="control-label">Difficulty</span><div class="chip-row">' + [1, 2, 3].map(diffChip).join('') + '</div></div>' +
+      '<div class="control-group"><span class="control-label">Difficulty <span class="control-hint">pick one</span></span>' + diffChipsHtml() + '</div>' +
       '<div class="control-group"><span class="control-label">Year</span><div class="chip-row">' + [1, 2].map(yearChip).join('') + '</div></div>' +
     '</div>' +
     '<div class="picker-tools"><button type="button" class="btn ghost small" data-act="pickall" data-mode="custom">Select all</button><button type="button" class="btn ghost small" data-act="picknone" data-mode="custom">Clear all</button>' +
@@ -1509,8 +1534,8 @@ function buildTest() {
   const sel = pickSet('test');
   const pool = TOPICS.filter(t => sel.has(t.id) && state.filters.years.includes(t.year)).map(t => t.id);
   if (!pool.length) { state.builderMsg = 'Pick at least one topic in an active year before you start.'; renderTest(); return; }
-  const allowed = sortedAllowedDiffs();
-  const levels = allowed.length ? allowed : [1, 2, 3];
+  // A test paper uses the one chosen level; Step up only applies to practice.
+  const levels = [baseDifficulty()];
   const infinite = state.testCount === 'inf';
   const host = $('#testHost');
   if (host) host.innerHTML = '<div class="test-builder">' + loadingHtml(infinite ? 'Starting infinite practice...' : 'Building your test paper...') + '</div>';
@@ -1546,7 +1571,7 @@ function renderTestBuilder() {
   host.innerHTML = '<div class="test-builder"><div class="test-intro"><h2>Make a test paper</h2><p>Pick topics, choose how many questions and start. Questions are ordered from easier to harder. Pick Infinite to keep getting new questions in the selected topics until you press End test. Each question shows its estimated marks and time, using 1 minute per mark.</p></div>' +
     '<div class="controls-row builder-controls">' +
       '<div class="control-group"><span class="control-label">Questions</span><div class="chip-row">' + counts.map(c => '<button type="button" class="chip count-chip' + (state.testCount === c ? ' on' : '') + '" data-count="' + c + '" aria-pressed="' + (state.testCount === c) + '">' + countLbl(c) + '</button>').join('') + '</div></div>' +
-      '<div class="control-group"><span class="control-label">Difficulty</span><div class="chip-row">' + [1, 2, 3].map(diffChip).join('') + '</div></div>' +
+      '<div class="control-group"><span class="control-label">Difficulty <span class="control-hint">pick one</span></span>' + diffChipsHtml() + '</div>' +
       '<div class="control-group"><span class="control-label">Year</span><div class="chip-row">' + [1, 2].map(yearChip).join('') + '</div></div>' +
     '</div>' +
     '<div class="picker-tools"><button type="button" class="btn ghost small" data-act="pickall" data-mode="test">Select all</button><button type="button" class="btn ghost small" data-act="picknone" data-mode="test">Clear all</button>' +
@@ -1672,7 +1697,7 @@ function resetProgress() {
   state.revisit = [];
   state.adaptiveMap = {};
   state.sessionStreak = 0;
-  state.adaptiveLevel = 1;
+  state.adaptiveLevel = baseDifficulty();
   save(); renderView();
 }
 
@@ -2200,6 +2225,8 @@ function submitReport() {
 // theme and mobile sidebar
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', state.theme === 'dark' ? '#0f1115' : '#fbf2e2');
   const btn = $('#themeBtn');
   if (btn) { const label = state.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'; btn.setAttribute('aria-label', label); btn.title = label; }
 }
@@ -2326,7 +2353,7 @@ document.addEventListener('click', e => {
     case 'retry': retryReview(actBtn.getAttribute('data-id')); break;
     case 'remove': removeReview(actBtn.getAttribute('data-id')); break;
     case 'clear': clearReview(); break;
-    case 'adaptive': state.filters.adaptive = !state.filters.adaptive; state.sessionStreak = 0; if (state.filters.adaptive) state.adaptiveLevel = recommendedLevel(state.view); saveAdaptiveForView(); save(); renderControls(); break;
+    case 'adaptive': state.filters.adaptive = !state.filters.adaptive; state.sessionStreak = 0; state.adaptiveLevel = baseDifficulty(); saveAdaptiveForView(); save(); afterFilterChange(); break;
     case 'editchoose': state.customEditing = true; state.customPick = new Set(state.customTopics); state.current = null; renderView(); scrollTop(); break;
     case 'pickall': pickAll(actBtn.getAttribute('data-mode'), true); break;
     case 'picknone': pickAll(actBtn.getAttribute('data-mode'), false); break;

@@ -12,7 +12,7 @@
   (function () {
     try {
       var t = JSON.parse(localStorage.getItem('alevel_maths_v1') || '{}').theme;
-      if (t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
+      document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
     } catch (e) {}
   })();
 </script>
