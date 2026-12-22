@@ -69,3 +69,8 @@ The build script fails if:
 - the report modal, offline version meta, settings dialog, progress tools or whiteboard tools are missing.
 
 After each build, the generated file should be opened in the target iPad preview and on a desktop browser.
+
+
+### HTML filtering implementation
+
+The build script validates the generated HTML before writing the standalone file. It removes `script` and `style` raw-text elements with the `stripRawTextElements` scanner in `scripts/build-offline.mjs`, then performs its markup checks. The scanner handles tag-name boundaries and closing tags explicitly; keep this logic in sync with any changes to the build validation. Do not replace it with a regular-expression-based HTML parser.
