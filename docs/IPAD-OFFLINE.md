@@ -4,14 +4,38 @@ The iPad edition is generated from the same source files as the main SigmaMath s
 
 ## What is included
 
+- One self-contained HTML file. Open it from OneDrive or Files on the iPad with no internet connection.
 - All question generators and topic data from `assets/`.
 - KaTeX and its styles, bundled locally in the HTML.
 - The full practice interface, hints, worked examples, step-by-step solutions, review list, tests, progress tracking, adaptive difficulty, custom topics and themes.
-- No first-party CSS or JavaScript requests at runtime.
-- No report form, report endpoint, CAPTCHA script or CAPTCHA endpoint.
-- An iPad-only whiteboard with Apple Pencil/finger drawing, selectable colours, adjustable pen thickness, undo, clear, automatic local saving, a pixel eraser and a whole-stroke eraser.
+- The site fonts (Fraunces and Outfit, variable WOFF2) embedded as base64 data inside the HTML, so headings and body text match the live site offline. Font files and their SIL Open Font Licence texts live in `scripts/fonts/`.
+- No first-party or third-party CSS, JavaScript, font or iframe requests at runtime.
+- No report button, report form, report endpoint, CAPTCHA script or CAPTCHA endpoint.
+- No NumWorks calculator button or popup. The simulator is an external service and is not bundled, so the offline edition hides it.
 
-The NumWorks calculator simulator is an external service. It opens when internet access is available; it is not bundled into the HTML.
+## Whiteboard
+
+Every question card has a **Whiteboard** button in its header. The panel opens below the question and is saved locally on the device.
+
+- **Draw:** pen, highlighter, pixel eraser and whole-stroke eraser.
+- **Shapes:** line, arrow, rectangle, ellipse, text labels and a pan tool.
+- **Colours and size:** seven colours, pen thickness and eraser size sliders.
+- **Paper:** plain or graph paper. The graph has a labelled origin and grid lines.
+- **View:** zoom in, zoom out and reset (40%–400%). Trackpad pinch or Ctrl/⌘ + scroll zooms around the pointer. On the board, two fingers pan and pinch-zoom.
+- **Question annotations:** **Annotate question** places a transparent layer over the current question card so you can write directly on it. Annotations are stored separately for each question code. **Done annotating** (or Esc) turns the layer off and restores the question buttons.
+- **Expand:** fills the screen with the whiteboard. Esc or **Exit full screen** returns to the page.
+- **History:** undo and redo for strokes, shapes, text and erases. **Clear** asks for a second tap.
+- **Input:** Apple Pencil or a mouse draws; a finger scrolls the page and, with two fingers on the board, pans and pinch-zooms. This follows the earlier iPad behaviour where the Pencil is the drawing tool.
+- **Saving:** drawings and annotations are stored under `sigmamath_ipad_whiteboard_v2`. Older `sigmamath_ipad_whiteboard_v1` strokes are migrated on first load. Corrupt or incomplete saved items are discarded.
+
+## Settings
+
+The gear button in the top bar uses the same `.icon-btn` style as the theme button. The dialog uses the site's colour tokens, display and body fonts and card shadow, and works in light and dark themes.
+
+- **Progress:** back up progress as JSON and restore from a backup file. Restoring replaces `alevel_maths_v1` and reloads the app.
+- **Whiteboard:** open the whiteboard for the current question or clear the board and the current question's annotations.
+- **Updates:** optional online version check against the published HTML, only when you press **Check for updates**. No network request is made when the page loads. Offline, it reports that the app still works. A newer build shows a download link; you replace the HTML file in OneDrive yourself.
+- **Keyboard:** Esc closes the dialog, Tab stays inside it, and focus returns to the settings button when it closes.
 
 ## Build and publish
 
@@ -36,4 +60,12 @@ The updater checks the published HTML version when the device is online. If a ne
 
 ## Verification
 
-The build script fails if a required asset reference is missing, if any first-party CSS/JS asset is left external, or if the CAPTCHA/report endpoints are still configured. The generated file should be opened in the target iPad preview after each material app change.
+The build script fails if:
+
+- a required asset or embedded font file is missing;
+- index.html no longer references an asset the build expects to inline;
+- any first-party CSS/JS asset, Google Fonts request, external script, external stylesheet, external iframe or external media source remains;
+- the CAPTCHA script or report/CAPTCHA endpoints remain configured;
+- the report modal, offline version meta, settings dialog, progress tools or whiteboard tools are missing.
+
+After each build, the generated file should be opened in the target iPad preview and on a desktop browser.
