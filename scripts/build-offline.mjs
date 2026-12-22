@@ -374,7 +374,49 @@ if (!html.includes('data-tool="highlighter"') || !html.includes('data-bg="graph"
   throw new Error('iPad whiteboard tools are incomplete.');
 }
 if (!html.includes('id="sm-settings-modal"') || !html.includes('sm-settings-dialog')) throw new Error('Offline settings dialog is missing.');
-const markupOnly = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+function stripRawTextElements(source, tagName) {
+  const lowerSource = source.toLowerCase();
+  const openingPrefix = '<' + tagName;
+  const closingPrefix = '</' + tagName;
+  let cursor = 0;
+  let output = '';
+
+  while (cursor < source.length) {
+    const opening = lowerSource.indexOf(openingPrefix, cursor);
+    if (opening === -1) {
+      output += source.slice(cursor);
+      break;
+    }
+
+    const openingBoundary = lowerSource[opening + openingPrefix.length];
+    if (openingBoundary && !/[\s/>]/.test(openingBoundary)) {
+      output += source.slice(cursor, opening + openingPrefix.length);
+      cursor = opening + openingPrefix.length;
+      continue;
+    }
+
+    const openingEnd = source.indexOf('>', opening + openingPrefix.length);
+    if (openingEnd === -1) throw new Error('Malformed <' + tagName + '> element in offline HTML.');
+
+    const closing = lowerSource.indexOf(closingPrefix, openingEnd + 1);
+    if (closing === -1) throw new Error('Unclosed <' + tagName + '> element in offline HTML.');
+    const closingBoundary = lowerSource[closing + closingPrefix.length];
+    if (closingBoundary && !/[\s>]/.test(closingBoundary)) {
+      output += source.slice(cursor, openingEnd + 1);
+      cursor = openingEnd + 1;
+      continue;
+    }
+
+    const closingEnd = source.indexOf('>', closing + closingPrefix.length);
+    if (closingEnd === -1) throw new Error('Malformed closing </' + tagName + '> element in offline HTML.');
+    output += source.slice(cursor, opening);
+    cursor = closingEnd + 1;
+  }
+
+  return output;
+}
+
+const markupOnly = stripRawTextElements(stripRawTextElements(html, 'script'), 'style');
 if (/<iframe[^>]+src=/i.test(markupOnly)) throw new Error('An external iframe remains in the offline edition.');
 if (/<(?:img|source|video|audio)[^>]+src=["']https?:/i.test(markupOnly)) throw new Error('An external media request remains in the offline edition.');
 if (/<link[^>]+href=["']https?:\/\/(?!github\.com)/i.test(markupOnly) && !/rel=["']noopener["']/.test(markupOnly)) throw new Error('An external resource link remains in the offline edition.');
