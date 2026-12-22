@@ -270,3 +270,14 @@ If you work on the report service:
 The report service currently accepts the website's production domains and the preview site. If you add another frontend domain, remember to update the Worker CORS allowlist as well.
 
 Thanks again for helping make free maths practice better for students.
+
+
+## Security-sensitive changes
+
+When changing HTML handling or the iPad offline build, keep parsing and validation separate: do not use a regular expression as an HTML parser. The offline build uses `stripRawTextElements` in `scripts/build-offline.mjs` to remove `script` and `style` raw-text elements before its markup checks. Preserve the scanner's tag-boundary handling and add focused regression cases if you change it. Run the offline build locally with:
+
+```bash
+SOURCE_SHA="$(git rev-parse HEAD)" node scripts/build-offline.mjs
+```
+
+Do not describe a security alert as resolved solely because a code change was pushed. Confirm the relevant CodeQL analysis has completed and inspect the alert status in GitHub.
