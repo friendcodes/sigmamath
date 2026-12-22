@@ -931,7 +931,10 @@ body.sm-wb-focus{overflow:hidden}
    btn.setAttribute('data-sm-whiteboard-part',letter);
    btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','sm-whiteboard');
    btn.title='Open the whiteboard for part ('+letter+')';
-   btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.2-1 10-10-3.2-3.2-10 10L4 20zM14 7l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Whiteboard ('+letter+')</span>';
+   btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.2-1 10-10-3.2-3.2-10 10L4 20zM14 7l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+   var label=document.createElement('span');
+   label.textContent='Whiteboard ('+letter+')';
+   btn.appendChild(label);
    tools.appendChild(btn);
   });
  }
