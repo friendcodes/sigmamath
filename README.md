@@ -322,3 +322,8 @@ This project is something I made to help with my own learning, but I hope it can
 The website is free to use, so feel free to give it a try.
 
 I hope it helps with your revision!
+
+
+## Security maintenance
+
+The offline build's HTML validation in `scripts/build-offline.mjs` removes HTML `script` and `style` raw-text elements with a small scanner before applying its markup checks. This avoids relying on regular expressions to parse those multi-character HTML elements. The change was committed on `main`; CodeQL findings should be considered verified only after the repository's subsequent CodeQL analysis reports their status.
