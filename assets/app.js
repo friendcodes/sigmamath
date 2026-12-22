@@ -49,6 +49,7 @@ function svgIcon(name) {
     arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
     puzzle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5h5v3.2a1.8 1.8 0 1 0 3.6 0h1.4v5h-3.2a1.8 1.8 0 1 0 0 3.6V20h-5v-3.2a1.8 1.8 0 1 1-3.6 0H4.5v-5h3.2a1.8 1.8 0 1 0 0-3.6H4.5v-5h5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   };
   return icons[name] || '';
@@ -721,6 +722,186 @@ function closeOverlay() {
 }
 
 // question card rendering
+function copyTypeKey(q) {
+  if (q.item && q.item.type) return String(q.item.type);
+  const p = String(q.prompt || '');
+  const key = p.replace(/\$[^$]*\$/g, '#').replace(/\\\([^)]*\\\)/g, '#').replace(/\\[a-zA-Z]+/g, '').replace(/\d+/g, '#').toLowerCase().replace(/[^a-z#]+/g, ' ').trim();
+  return key.slice(0, 180) || String((q.marking && q.marking.kind) || '');
+}
+function copyQuestionTypeLine(q) {
+  const topic = String(q.topicId || '');
+  const key = copyTypeKey(q);
+  return key && key !== topic ? topic + ' / ' + key : topic;
+}
+function copyDifficulty(q) {
+  const d = Math.max(1, Math.min(3, Number(q.difficulty) || 2));
+  return d + ' (' + (DIFF_NAME[d] || 'Standard') + ')';
+}
+function copyLegacyBlock(b, out) {
+  if (!b) return;
+  (b.before || []).forEach(t => { if (t) out.push(String(t)); });
+  if (b.title) out.push(String(b.title));
+  if (b.head) out.push(String(b.head) + (b.let ? ', Let ' + b.let : ''));
+  else if (b.let) out.push('Let ' + b.let);
+  (b.after || []).forEach(t => { if (t) out.push(String(t)); });
+  if (b.aligned) out.push(String(b.aligned));
+}
+function copySolutionLines(q, route) {
+  if (!q) return [];
+  if (q.legacy) {
+    const sol = q.sol || [];
+    let ri = Number(route) || 0;
+    if (!sol[ri]) ri = 0;
+    const r = sol[ri] || {};
+    const out = [];
+    if (r.inverse) {
+      (r.inverse.setup || []).forEach(t => { if (t) out.push(String(t)); });
+      if (r.inverse.aligned) out.push(String(r.inverse.aligned));
+      (r.inverse.noteLines || []).forEach(t => { if (t) out.push(String(t)); });
+    } else if (r.implicit) {
+      if (r.implicit.aligned) splitAlignedRows(r.implicit.aligned).forEach(x => out.push(String(x)));
+      (r.implicit.noteLines || []).forEach(t => { if (t) out.push(String(t)); });
+    } else if (r.template) {
+      copyLegacyBlock(r.template.main, out);
+      (r.template.sides || []).forEach(sd => {
+        if (sd.summary) out.push('Side working: ' + sd.summary);
+        copyLegacyBlock(sd, out);
+      });
+    } else if (r.steps) {
+      r.steps.forEach(st => { if (st) out.push((st.lead ? st.lead + ': ' : '') + String(st.tex || '')); });
+    }
+    if (!out.length && r.finTex) out.push(String(r.finTex));
+    return out;
+  }
+  return (q.steps || []).map(st => (st.lead ? st.lead + ': ' : '') + String(st.tex || '')).filter(Boolean);
+}
+function copyAnswerLines(q, out, route) {
+  if (q.legacy) {
+    const sol = q.sol || [];
+    let ri = Number(route) || 0;
+    if (!sol[ri]) ri = 0;
+    const r = sol[ri] || {};
+    if (r.finTex) out.push('Answer: dy/dx = ' + r.finTex);
+  } else if (q.answerTex) {
+    out.push('Answer: ' + q.answerTex);
+  }
+  (q.altAnswers || []).forEach(t => { if (t) out.push('Also accepted: ' + t); });
+  const qp = questionParts(q);
+  if (qp && qp.parts) {
+    qp.parts.forEach(part => {
+      if (part.answerTex) out.push('Answer ' + part.label + ': ' + part.answerTex);
+      (part.altAnswers || []).forEach(t => { if (t) out.push('Also accepted for ' + part.label + ': ' + t); });
+    });
+  }
+}
+function copyQuestionLines(q, opts) {
+  opts = opts || {};
+  const lines = opts.header === false ? [] : ['SigmaMath question'];
+  if (q.code) lines.push('Code: ' + q.code);
+  const topic = [];
+  if (q.topicId) topic.push(q.topicId);
+  if (q.topicName && q.topicName !== q.topicId) topic.push(q.topicName);
+  if (topic.length) lines.push('Topic: ' + topic.join(' — '));
+  lines.push('Question type: ' + copyQuestionTypeLine(q));
+  lines.push('Difficulty: ' + copyDifficulty(q));
+  if (q.seed !== undefined) lines.push('Seed: ' + q.seed);
+  if (q.topicId && q.seed !== undefined) {
+    lines.push('Recreate: MC.generate(' + JSON.stringify(String(q.topicId)) + ', ' + q.seed + ', ' + (Math.max(1, Math.min(3, Number(q.difficulty) || 2))) + ')');
+  }
+  if (q.prompt) lines.push('Prompt: ' + q.prompt);
+  if (q.tex) lines.push('LaTeX: ' + q.tex);
+  if (q.questionGraph) lines.push('Diagram: generated graph included on the card');
+  copyAnswerLines(q, lines, opts.route);
+  const sol = copySolutionLines(q, opts.route);
+  if (sol.length) {
+    lines.push('Worked solution:');
+    sol.forEach((step, i) => lines.push((i + 1) + '. ' + step));
+  }
+  return lines;
+}
+function copyProblemLines(p) {
+  const lines = ['SigmaMath problem solving'];
+  lines.push('Problem format: ' + String(p.format || 'problem'));
+  if (p.format === 'multipart') {
+    if (p.lead) lines.push('Lead: ' + p.lead);
+    const parts = p.parts || [];
+    lines.push('Parts: ' + parts.length);
+    parts.forEach((q, i) => {
+      lines.push('');
+      lines.push('Part (' + String.fromCharCode(97 + i) + ')');
+      lines.push.apply(lines, copyQuestionLines(q, { route: 0, header: false }));
+    });
+  } else if (p.format === 'spot' && p.q) {
+    if (p.lead) lines.push('Lead: ' + p.lead);
+    lines.push.apply(lines, copyQuestionLines(p.q, { route: 0, header: false }));
+    if (Array.isArray(p.steps) && p.steps.length) {
+      lines.push('Worked lines:');
+      p.steps.forEach((st, i) => lines.push((i + 1) + '. ' + (st.lead ? st.lead + ': ' : '') + String(st.tex || '')));
+    }
+    if (Number.isInteger(p.wrongIndex)) lines.push('Wrong line: ' + (p.wrongIndex + 1));
+    if (p.correctTex) lines.push('Correct version: ' + p.correctTex);
+  } else if (p.options) {
+    p.options.forEach((opt, i) => {
+      lines.push('');
+      lines.push('Option ' + ('ABCD'[i] || String(i + 1)) + (opt.wrong ? ' (wrong claimed answer)' : ''));
+      if (opt.q) lines.push.apply(lines, copyQuestionLines(opt.q, { route: 0, header: false }));
+      if (opt.claimed) lines.push('Claimed answer: ' + opt.claimed);
+    });
+  }
+  return lines.join('\n');
+}
+function copyTextForCurrent() {
+  if (state.view === 'problem' && state.problem && state.problem.p) return copyProblemLines(state.problem.p);
+  const c = state.current;
+  if (!c || !c.q) return '';
+  return copyQuestionLines(c.q, { route: c.route }).join('\n');
+}
+function copyTextFallback(text) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.top = '-1000px';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  let ok = false;
+  try {
+    area.focus();
+    area.select();
+    ok = document.execCommand('copy');
+  } catch (e) { ok = false; }
+  area.remove();
+  return ok;
+}
+function writeClipboardText(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return copyTextFallback(text); });
+  }
+  return Promise.resolve(copyTextFallback(text));
+}
+function showCopyButtonState(btn, ok) {
+  if (!btn) return;
+  const label = btn.querySelector('span');
+  if (label) label.textContent = ok ? 'Copied' : 'Copy failed';
+  btn.classList.toggle('copied', !!ok);
+  btn.classList.toggle('copy-failed', !ok);
+  clearTimeout(btn._copyTimer);
+  btn._copyTimer = setTimeout(function () {
+    if (label) label.textContent = 'Copy question';
+    btn.classList.remove('copied', 'copy-failed');
+  }, 1800);
+}
+function copyQuestion(btn) {
+  const text = copyTextForCurrent();
+  if (!text) return;
+  writeClipboardText(text).then(function (ok) {
+    showCopyButtonState(btn, ok);
+    announce(ok ? 'Question details copied for a bug report.' : 'Could not copy automatically. Check browser clipboard access and try again.');
+  });
+}
+function copyBtnHtml() {
+  return '<button type="button" class="copy-open-btn" data-act="copyquestion" aria-label="Copy question details for a bug report" title="Copy question details for a bug report">' + svgIcon('copy') + '<span>Copy question</span></button>';
+}
 function stepLi(st, i) {
   return '<li class="step"><span class="step-num" aria-hidden="true">' + (i + 1) + '</span><div class="step-body">' +
     (st.lead ? '<div class="step-lead">' + inline(st.lead) + '</div>' : '') +
@@ -926,7 +1107,7 @@ function topicTrap(q) {
 }
 function mistakeExplanation(q, result, selfMarked) {
   const det = result && result.mistake;
-  if (det && det.title && result) {
+  if (det && det.title) {
     return {
       title: det.title,
       lead: det.message || '',
@@ -1124,7 +1305,7 @@ function questionCardHtml(c, opts) {
     diffDots(q.difficulty) + '<span class="qcode" title="Question code">' + esc(q.code) + '</span>' +
     '</div><div class="qhead-tools"><span class="quickfire-tag">' + svgIcon('bolt') + (isTest ? 'Test' : 'Quickfire') + '</span>' +
     (q.needsCalc ? '<button type="button" class="calc-open-btn" data-act="calc" aria-label="Open the NumWorks calculator" title="Open calculator">' + svgIcon('calc') + '<span>Calculator</span></button>' : '') +
-    reportBtnHtml() +
+    copyBtnHtml() + reportBtnHtml() +
     '</div></div>';
   const qp = questionParts(q);
   const topPrompt = qp ? qp.stem : q.prompt;
@@ -2079,7 +2260,7 @@ function problemMultipartHtml(s) {
   h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Linked problem</span>' + probMarkPills(p) +
     '<span class="qstat-chip marks-chip">' + marks + ' marks</span><span class="qstat-chip time-chip">' + estimateTime(marks) + '</span>' +
-    (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
+    (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') + '</div><div class="qhead-tools">' + copyBtnHtml() + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">' + esc(p.lead || 'Part (b) uses the result from part (a).') + '</p>';
   p.parts.forEach((q, i) => {
     const letter = i === 0 ? 'a' : 'b';
@@ -2104,7 +2285,7 @@ function problemSpotHtml(s) {
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Spot the mistake</span>' +
     '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + (t ? pillYear(t.year) : '') + pillArea(q.area) +
     '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' +
-    (q.needsCalc ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
+    (q.needsCalc ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div><div class="qhead-tools">' + copyBtnHtml() + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">One line of this worked solution has been changed so that it is wrong. Pick the wrong line, then reveal the answer.</p>';
   h += '<p class="qprompt">' + inline(q.prompt) + '</p>' + (q.tex ? '<div class="qplate">' + K(q.tex, true) + '</div>' : '');
   h += '<ol class="steps spot-steps">';
@@ -2127,7 +2308,7 @@ function problemOddHtml(s) {
   const p = s.p;
   let h = '<article class="qcard prob-card area-pure" id="probCard" data-glyph="?">';
   h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
-  h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Which answer is wrong?</span>' + probMarkPills(p) + '<span class="qstat-chip marks-chip">4 marks</span><span class="qstat-chip time-chip">4 minutes</span>' + (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
+      h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Which answer is wrong?</span>' + probMarkPills(p) + '<span class="qstat-chip marks-chip">4 marks</span><span class="qstat-chip time-chip">4 minutes</span>' + (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div><div class="qhead-tools">' + copyBtnHtml() + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">Four short questions from different topics. Exactly one claimed answer is wrong. Pick the wrong one, then reveal the answer.</p>';
   h += '<div class="odd-grid">';
   p.options.forEach((o, i) => {
@@ -2588,6 +2769,7 @@ document.addEventListener('click', e => {
     case 'probreveal': problemReveal(); break;
     case 'probmark': problemMark(actBtn.getAttribute('data-result')); break;
     case 'spotpick': case 'oddpick': problemPick(Number(actBtn.getAttribute('data-idx'))); break;
+    case 'copyquestion': copyQuestion(actBtn); break;
     case 'report': openReport(actBtn); break;
     case 'closereport': closeReport(); break;
   }

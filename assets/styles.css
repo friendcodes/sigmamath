@@ -1245,16 +1245,19 @@ body.sidebar-anim .main { will-change: margin-left; }
   text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: pointer;
 }
 .foot-link:hover { color: var(--ink); }
-.report-open-btn {
+.report-open-btn, .copy-open-btn {
   display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
   padding: 6px 10px; border-radius: 99px; border: 2px solid var(--line-strong);
   background: var(--surface); color: var(--muted); font-family: var(--sans);
-  font-size: 0.78rem; font-weight: 700; line-height: 1.2;
+  font-size: 0.78rem; font-weight: 700; line-height: 1.2; white-space: nowrap;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
-.report-open-btn svg { width: 14px; height: 14px; flex: none; }
+.report-open-btn svg, .copy-open-btn svg { width: 14px; height: 14px; flex: none; }
 .report-open-btn:hover { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
-.report-open-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.copy-open-btn:hover { background: var(--pure-soft); color: var(--pure-ink); border-color: var(--pure-mid); }
+.copy-open-btn.copied { background: var(--good-soft); color: var(--good); border-color: var(--good); }
+.copy-open-btn.copy-failed { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+.report-open-btn:focus-visible, .copy-open-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 body.report-open { overflow: hidden; }
 .report-modal { position: fixed; inset: 0; z-index: 130; display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -1371,7 +1374,7 @@ body.report-open { overflow: hidden; }
   .report-body { padding: 14px 14px 18px; }
   .report-types { grid-template-columns: 1fr; }
   .report-actions .btn { flex: 1 1 auto; min-height: 46px; }
-  .report-open-btn { padding: 6px 9px; min-height: 36px; }
+  .report-open-btn, .copy-open-btn { padding: 6px 9px; min-height: 36px; }
 }
 
 /* dark theme component fixes: readable text on bright accents and calmer decoration */
@@ -1399,7 +1402,7 @@ body.report-open { overflow: hidden; }
 [data-theme="dark"] .step-meter { background: var(--surface-2); border-color: var(--line-strong); color: var(--ink); }
 [data-theme="dark"] .step-meter b { color: var(--ink-2); }
 [data-theme="dark"] .controls { background: var(--surface); }
-[data-theme="dark"] .report-open-btn { color: var(--ink-2); }
+[data-theme="dark"] .report-open-btn, [data-theme="dark"] .copy-open-btn { color: var(--ink-2); }
 
 /* multi-part questions */
 .qparts { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 4px; }
