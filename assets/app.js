@@ -1028,7 +1028,8 @@ function workedExampleHtml(c) {
   const ex = c.example;
   if (!ex) return '<div class="example-box" role="note"><div class="example-head"><span class="example-tag">Worked example</span><button type="button" class="btn ghost small" data-act="example">Hide example</button></div><p class="example-missing">A similar example is not available for this question. Press Hint for a nudge instead.</p></div>';
   let h = '<div class="example-box" role="note"><div class="example-head"><div><span class="example-tag">Worked example</span><span class="example-sub">A similar question, fully solved, so you can see the method before you try yours.</span></div><button type="button" class="btn ghost small" data-act="example">Hide example</button></div>';
-  h += '<div class="example-q"><span class="example-label">Example question</span><p class="qprompt solo">' + inline(ex.prompt) + '</p>' + (ex.tex ? '<div class="qplate">' + K(ex.tex, true) + '</div>' : '') + (ex.questionGraph ? graphFig(ex.questionGraph, 'Diagram') : '') + '</div>';
+  const exParts = questionParts(ex);
+  h += '<div class="example-q"><span class="example-label">Example question</span><p class="qprompt solo">' + inline(exParts ? exParts.stem : ex.prompt) + '</p>' + (ex.tex ? '<div class="qplate">' + K(ex.tex, true) + '</div>' : '') + (ex.questionGraph ? graphFig(ex.questionGraph, 'Diagram') : '') + '</div>';
   h += '<div class="example-solution">' + solutionHtml({ q: ex, route: 0, marked: null }, { full: true }) + '</div></div>';
   return h;
 }
@@ -1109,12 +1110,13 @@ function questionCardHtml(c, opts) {
     (q.needsCalc ? '<button type="button" class="calc-open-btn" data-act="calc" aria-label="Open the NumWorks calculator" title="Open calculator">' + svgIcon('calc') + '<span>Calculator</span></button>' : '') +
     reportBtnHtml() +
     '</div></div>';
+  const qp = questionParts(q);
+  const topPrompt = qp ? qp.stem : q.prompt;
   const noMath = !q.tex && !q.questionGraph;
-  h += '<p class="qprompt' + (noMath ? ' solo' : '') + '">' + inline(q.prompt) + '</p>';
+  if (topPrompt) h += '<p class="qprompt' + (noMath ? ' solo' : '') + '">' + inline(topPrompt) + '</p>';
   if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
   if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
   const hintLv = Number(c.hintLevel) || 0;
-  const qp = questionParts(q);
   if (qp) {
     if (!c.revealed) h += workedExampleHtml(c);
     h += '<div class="qparts">';
