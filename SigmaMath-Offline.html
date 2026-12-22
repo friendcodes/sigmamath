@@ -12,7 +12,7 @@
   (function () {
     try {
       var t = JSON.parse(localStorage.getItem('alevel_maths_v1') || '{}').theme;
-      if (t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
+      document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
     } catch (e) {}
   })();
 </script>
@@ -104,70 +104,75 @@
   --g-text: #5b5178;
 }
 [data-theme="dark"] {
-  --paper: #130f27;
-  --surface: #1f1942;
-  --surface-2: #292154;
-  --surface-3: #332a66;
-  --ink: #f7f1ff;
-  --ink-2: #d6cbf3;
-  --muted: #a99dce;
-  --faint: #8176a8;
-  --line: #3a306b;
-  --line-strong: #51448d;
-  --ink-border: #7b6fc0;
-  --shadow-ink: #080513;
-  --focus: #b6a5ff;
-  --pure: #a793ff;
-  --pure-soft: #2c2260;
-  --pure-mid: #5e4cc0;
-  --pure-ink: #ddd4ff;
-  --stats: #ffa85c;
-  --stats-soft: #3d2916;
-  --stats-mid: #8f5a23;
-  --stats-ink: #ffd6ad;
-  --mech: #4fd6b2;
-  --mech-soft: #12352f;
-  --mech-mid: #257c69;
-  --mech-ink: #baf5e5;
-  --y1: #63c8ff;
-  --y1-soft: #122f49;
-  --y1-mid: #276994;
-  --y1-ink: #c7eaff;
-  --y2: #f18be0;
-  --y2-soft: #3d1a3c;
-  --y2-mid: #853678;
-  --y2-ink: #ffd2f7;
-  --good: #5ce0a7;
-  --good-btn: #12805e;
-  --good-btn-hover: #16916b;
-  --good-soft: #12302a;
-  --good-line: #255a4b;
-  --practice: #ffc06e;
+  /* neutral slate base: calm surfaces, clear borders, higher text contrast */
+  --paper: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1e222b;
+  --surface-3: #262b36;
+  --ink: #f1f4f9;
+  --ink-2: #cdd5e2;
+  --muted: #9ba5b8;
+  --faint: #7f8a9e;
+  --line: #2b313c;
+  --line-strong: #3e4654;
+  --ink-border: #4b5568;
+  --shadow-ink: #05070b;
+  --focus: #a99bff;
+  --pure: #8f7dff;
+  --pure-soft: #242141;
+  --pure-mid: #4b4487;
+  --pure-ink: #d2caff;
+  --stats: #ff9c55;
+  --stats-soft: #30251a;
+  --stats-mid: #775530;
+  --stats-ink: #ffd4af;
+  --mech: #45d1aa;
+  --mech-soft: #122e2a;
+  --mech-mid: #2a6a5c;
+  --mech-ink: #b9f1e2;
+  --y1: #5cc0f7;
+  --y1-soft: #132a3b;
+  --y1-mid: #2c5f82;
+  --y1-ink: #c8e9fc;
+  --y2: #ea8bdc;
+  --y2-soft: #341c32;
+  --y2-mid: #743c6d;
+  --y2-ink: #f8d2f2;
+  --good: #55d8a0;
+  --good-btn: #14805e;
+  --good-btn-hover: #199873;
+  --good-soft: #122e27;
+  --good-line: #27594b;
+  --practice: #f6b660;
   --practice-ink: #ffd7a3;
-  --practice-soft: #3a2a12;
-  --practice-line: #644a22;
-  --bad: #ff8f8a;
-  --bad-soft: #3c1c1f;
-  --rag-green: #5ce0a7;
-  --rag-amber: #ffc45c;
-  --rag-red: #ff8b86;
-  --rag-new: #9a8fc2;
-  --sidebar: #100b24;
-  --sidebar-2: #0b071b;
-  --sidebar-ink: #f5efff;
-  --sidebar-muted: #9388bd;
+  --practice-soft: #312712;
+  --practice-line: #5c4a26;
+  --bad: #ff9490;
+  --bad-soft: #3a1d20;
+  --rag-green: #55d8a0;
+  --rag-amber: #ffc668;
+  --rag-red: #ff918c;
+  --rag-new: #94a0b5;
+  --sidebar: #0c0e13;
+  --sidebar-2: #08090d;
+  --sidebar-ink: #f0f3f9;
+  --sidebar-muted: #98a1b4;
   --sidebar-line: rgba(255, 255, 255, 0.08);
-  --topbar: rgba(19, 15, 39, 0.88);
-  --card-shadow: rgba(0, 0, 0, 0.45);
-  --graph-bg: #191335;
-  --graph-grid: #2b2355;
-  --graph-axis: #6a5fa0;
-  --g1: #a793ff;
-  --g2: #ffa85c;
-  --g3: #4fd6b2;
-  --g4: #f18be0;
-  --g5: #63c8ff;
-  --g-text: #b8afd8;
+  --lime: #d4f76a;
+  --topbar: rgba(15, 17, 21, 0.9);
+  --card-shadow: rgba(0, 0, 0, 0.55);
+  --pure-shadow: rgba(0, 0, 0, 0.5);
+  --stats-shadow: rgba(0, 0, 0, 0.5);
+  --mech-shadow: rgba(0, 0, 0, 0.5);
+  --graph-bg: #12151b;
+  --graph-grid: #262c37;
+  --graph-axis: #5d677a;
+  --g1: #8f7dff;
+  --g2: #ff9c55;
+  --g3: #45d1aa;
+  --g4: #ea8bdc;
+  --g5: #5cc0f7;
+  --g-text: #a3adc0;
 }
 
 /* colour tokens for areas and years */
@@ -199,10 +204,9 @@ body {
 }
 [data-theme="dark"] body {
   background:
-    radial-gradient(640px 460px at 92% -8%, rgba(140, 110, 255, 0.2), transparent 64%),
-    radial-gradient(540px 440px at 104% 46%, rgba(255, 150, 70, 0.1), transparent 62%),
-    radial-gradient(660px 520px at -4% 104%, rgba(50, 210, 170, 0.11), transparent 66%),
-    radial-gradient(480px 360px at 24% 4%, rgba(240, 120, 220, 0.08), transparent 66%),
+    radial-gradient(680px 480px at 92% -10%, rgba(143, 125, 255, 0.1), transparent 62%),
+    radial-gradient(560px 460px at 104% 48%, rgba(255, 156, 85, 0.05), transparent 62%),
+    radial-gradient(640px 520px at -4% 104%, rgba(69, 209, 170, 0.06), transparent 66%),
     var(--paper);
 }
 ::selection { background: var(--pure-mid); color: var(--ink); }
@@ -448,6 +452,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .controls-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 22px; }
 .control-group { display: flex; flex-direction: column; gap: 5px; }
 .control-label { font-size: 0.74rem; font-weight: 700; color: var(--muted); }
+.control-hint { margin-left: 4px; font-weight: 600; color: var(--faint); }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .sort-select {
   font-family: var(--sans); font-size: 0.83rem; font-weight: 700; color: var(--ink); background: var(--surface);
@@ -1392,11 +1397,37 @@ body.report-open { overflow: hidden; }
   .report-open-btn { padding: 6px 9px; min-height: 36px; }
 }
 
+/* dark theme component fixes: readable text on bright accents and calmer decoration */
+[data-theme="dark"] ::selection { background: #4b4487; color: #f1f4f9; }
+[data-theme="dark"] .qcard::after { opacity: 0.1; }
+[data-theme="dark"] .theme-btn svg { stroke: var(--ink-2); }
+[data-theme="dark"] .btn.primary { background: linear-gradient(135deg, #6a57d8 0%, #8770f0 100%); color: #fff; }
+[data-theme="dark"] .btn.check { background: var(--area-color, var(--pure)); color: #10131a; }
+[data-theme="dark"] .btn.good { background: linear-gradient(135deg, var(--good-btn) 0%, #1b946f 100%); color: #fff; }
+[data-theme="dark"] .chip.adaptive-chip.on { background: linear-gradient(135deg, #6a57d8 0%, #8770f0 100%); color: #fff; }
+[data-theme="dark"] .chip.count-chip.on { background: var(--pure); color: #10131a; }
+[data-theme="dark"] .chip.on { background: var(--ink); color: var(--surface); }
+[data-theme="dark"] .chip.diff-chip.d1.on { color: #06251d; }
+[data-theme="dark"] .chip.diff-chip.d2.on { color: #2c1400; }
+[data-theme="dark"] .chip.diff-chip.d3.on, [data-theme="dark"] .chip.year-chip.y2.on { color: #2a0626; }
+[data-theme="dark"] .chip.year-chip.y1.on { color: #04243a; }
+[data-theme="dark"] .strip-glyph, [data-theme="dark"] .strip-glyph.tone-stats, [data-theme="dark"] .strip-glyph.tone-mechanics { color: #10131a; }
+[data-theme="dark"] .tone-mixed .strip-glyph, [data-theme="dark"] .tone-custom .strip-glyph { color: #fff; }
+[data-theme="dark"] .loading-sigma { background: linear-gradient(135deg, #6a57d8, #8770f0); color: #fff; }
+[data-theme="dark"] .home-steps li > span { color: #10131a; }
+[data-theme="dark"] .odd-letter { color: #10131a; }
+[data-theme="dark"] .pick-box { color: #10131a; }
+[data-theme="dark"] .pick-chip.on .pick-box { color: #10131a; }
+[data-theme="dark"] .step-meter { background: var(--surface-2); border-color: var(--line-strong); color: var(--ink); }
+[data-theme="dark"] .step-meter b { color: var(--ink-2); }
+[data-theme="dark"] .controls { background: var(--surface); }
+[data-theme="dark"] .report-open-btn { color: var(--ink-2); }
+
 </style>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SigmaMath">
-<meta name="sigmamath-offline-version" content="09a6425c9d4b7787c611398dd44157cf94ae5880">
+<meta name="sigmamath-offline-version" content="5989ed818075053b916174baa5ad1063d7b296e4">
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to questions</a>
@@ -11563,9 +11594,9 @@ const state = {
   },
   mastery: (saved.mastery && typeof saved.mastery === 'object') ? saved.mastery : {},
   adaptiveMap: (saved.adaptiveMap && typeof saved.adaptiveMap === 'object') ? saved.adaptiveMap : {},
-  theme: saved.theme === 'dark' ? 'dark' : saved.theme === 'light' ? 'light' : (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'),
+  theme: saved.theme === 'dark' ? 'dark' : 'light',
   filters: {
-    diff: savedDiff.length ? Array.from(new Set(savedDiff)).sort() : [1, 2, 3],
+    diff: savedDiff.length ? [savedDiff[0]] : [1],
     years: savedYears.length ? Array.from(new Set(savedYears)).sort() : [1, 2],
     adaptive: saved.filters && typeof saved.filters.adaptive === 'boolean' ? saved.filters.adaptive : true,
     sort: saved.filters && SORT_OPTIONS.some(o => o[0] === saved.filters.sort) ? saved.filters.sort : 'syllabus',
@@ -11613,17 +11644,34 @@ TOPICS.forEach(t => {
 });
 
 // topic pools and question generation
-function sortedAllowedDiffs() { return [1, 2, 3].filter(d => state.filters.diff.includes(d)); }
+// The difficulty chips are single-select. Step up (when on) starts at the chosen level
+// and may move up to harder levels, and back down, never below the chosen level.
+function baseDifficulty() {
+  const list = cleanList(state.filters.diff, 1, 3);
+  return list[0] || 1;
+}
+function difficultyLadder() {
+  const base = baseDifficulty();
+  if (!state.filters.adaptive) return [base];
+  const ladder = [];
+  for (let d = base; d <= 3; d++) ladder.push(d);
+  return ladder;
+}
+function sortedAllowedDiffs() { return difficultyLadder(); }
 function nearestAllowed(level, allowed) {
   let best = allowed[0], gap = 9;
   allowed.forEach(d => { const g = Math.abs(d - level); if (g < gap) { gap = g; best = d; } });
   return best;
 }
+function clampToLadder(level, ladder) {
+  const n = Number(level);
+  return ladder.includes(n) ? n : nearestAllowed(n, ladder);
+}
 function targetDifficulty() {
-  const allowed = sortedAllowedDiffs();
-  if (!allowed.length) return null;
   if (!state.filters.adaptive) return null;
-  return allowed.includes(state.adaptiveLevel) ? state.adaptiveLevel : nearestAllowed(state.adaptiveLevel, allowed);
+  const ladder = difficultyLadder();
+  if (!ladder.length) return null;
+  return clampToLadder(state.adaptiveLevel, ladder);
 }
 function poolFor(view) {
   let ids;
@@ -11675,7 +11723,7 @@ function generateFromPool(pool, avoidSig) {
   for (let i = 0; i < 12 && !fallback; i++) {
     const tid = pool[Math.floor(Math.random() * pool.length)];
     const lvl = order[Math.min(order.length - 1, Math.floor(Math.random() * order.length))];
-    try { const q = MC.generate(tid, randomSeed(), lvl); if (!allowed.length || allowed.includes(q.difficulty)) fallback = q; }
+    try { const q = MC.generate(tid, randomSeed(), lvl); if (!allowed.length || allowed.includes(q.difficulty)) fallback = q; else if (!fallback) fallback = q; }
     catch (e) { lastErr = e; }
   }
   if (!fallback && lastErr) console.error('Question generation failed', lastErr);
@@ -11707,9 +11755,10 @@ function recommendedLevel(view) {
   return 1;
 }
 function loadAdaptiveForView(view) {
+  const ladder = difficultyLadder();
   const rec = state.adaptiveMap[view];
   const savedLevel = rec && [1, 2, 3].includes(Number(rec.level)) ? Number(rec.level) : null;
-  state.adaptiveLevel = savedLevel || recommendedLevel(view);
+  state.adaptiveLevel = savedLevel ? clampToLadder(savedLevel, ladder) : ladder[0];
   state.sessionStreak = savedLevel ? Math.max(0, Math.min(1, Number(rec.streak) || 0)) : 0;
 }
 function saveAdaptiveForView() {
@@ -11908,8 +11957,11 @@ function renderStrip() {
     '<p class="strip-blurb">' + esc(blurb) + '</p><div class="strip-tags">' + tags + '</div></div>';
 }
 function diffChip(d) {
-  const on = state.filters.diff.includes(d);
-  return '<button type="button" class="chip diff-chip d' + d + (on ? ' on' : '') + '" data-diff="' + d + '" aria-pressed="' + on + '"><span class="diff-dots" aria-hidden="true">' + [1, 2, 3].map(i => '<i class="' + (i <= d ? 'on' : '') + '"></i>').join('') + '</span>' + DIFF_NAME[d] + '</button>';
+  const on = baseDifficulty() === d;
+  return '<button type="button" role="radio" class="chip diff-chip d' + d + (on ? ' on' : '') + '" data-diff="' + d + '" aria-checked="' + on + '"><span class="diff-dots" aria-hidden="true">' + [1, 2, 3].map(i => '<i class="' + (i <= d ? 'on' : '') + '"></i>').join('') + '</span>' + DIFF_NAME[d] + '</button>';
+}
+function diffChipsHtml() {
+  return '<div class="chip-row" role="radiogroup" aria-label="Difficulty. Pick one level.">' + [1, 2, 3].map(diffChip).join('') + '</div>';
 }
 function yearChip(y) {
   const on = state.filters.years.includes(y);
@@ -11920,40 +11972,44 @@ function renderControls() {
   const show = MIXED[state.view] || TOPIC_BY_ID[state.view] || (state.view === 'custom' && !state.customEditing && state.customTopics.length);
   if (!show) { host.hidden = true; host.innerHTML = ''; return; }
   host.hidden = false;
-  const allowed = sortedAllowedDiffs();
+  const ladder = difficultyLadder();
+  const base = baseDifficulty();
   const target = targetDifficulty();
   let stepInfo = '';
-  if (state.filters.adaptive && allowed.length === 1) {
-    stepInfo = '<div class="step-info"><span class="step-meter">Level ' + DIFF_NAME[allowed[0]] + ' <b>only level ticked</b></span><span class="step-clue">Tick another difficulty above so Step up can move you between levels.</span></div>';
-  } else if (state.filters.adaptive && target) {
-    const idx = Math.max(0, allowed.indexOf(target));
-    const nextLvl = idx < allowed.length - 1 ? allowed[idx + 1] : null;
-    const dots = '<span class="level-track" aria-hidden="true">' + allowed.map((d, i) => '<i class="' + (i < idx ? 'done' : i === idx ? 'now' : '') + '"></i>').join('') + '</span>';
+  if (!state.filters.adaptive) {
+    stepInfo = '<p class="controls-note">Step up is off. Every question stays at ' + DIFF_NAME[base] + '.</p>';
+  } else if (ladder.length === 1) {
+    stepInfo = '<div class="step-info"><span class="step-meter">Level ' + DIFF_NAME[base] + ' <b>highest level</b></span><span class="step-clue">Challenge is already the hardest level, so Step up has nowhere higher to go.</span></div>';
+  } else if (target) {
+    const idx = Math.max(0, ladder.indexOf(target));
+    const nextLvl = idx < ladder.length - 1 ? ladder[idx + 1] : null;
+    const prevLvl = idx > 0 ? ladder[idx - 1] : null;
+    const dots = '<span class="level-track" aria-hidden="true">' + ladder.map((d, i) => '<i class="' + (i < idx ? 'done' : i === idx ? 'now' : '') + '"></i>').join('') + '</span>';
     let clue;
-    if (!nextLvl) clue = 'You are at your highest selected level. A wrong answer steps back down for practice.';
+    if (!nextLvl) clue = 'You are at Challenge. A wrong answer steps back down to ' + DIFF_NAME[prevLvl] + '.';
     else if (state.sessionStreak >= 1) clue = 'One more right answer in a row moves you up to ' + DIFF_NAME[nextLvl] + '.';
-    else clue = 'Two right answers in a row moves you up to ' + DIFF_NAME[nextLvl] + '. A wrong answer steps down.';
-    stepInfo = '<div class="step-info"><span class="step-meter">' + dots + 'Level ' + DIFF_NAME[target] + ' <b>' + (idx + 1) + ' of ' + allowed.length + '</b></span><span class="step-clue">' + clue + '</span></div>';
+    else clue = 'Two right answers in a row moves you up to ' + DIFF_NAME[nextLvl] + '. A wrong answer steps back down.';
+    stepInfo = '<div class="step-info"><span class="step-meter">' + dots + 'Level ' + DIFF_NAME[target] + ' <b>' + (idx + 1) + ' of ' + ladder.length + '</b></span><span class="step-clue">' + clue + '</span></div>';
   }
   host.innerHTML =
     '<div class="controls-row">' +
-      '<div class="control-group"><span class="control-label">Difficulty</span><div class="chip-row">' + [1, 2, 3].map(diffChip).join('') + '</div></div>' +
+      '<div class="control-group"><span class="control-label">Difficulty <span class="control-hint">pick one</span></span>' + diffChipsHtml() + '</div>' +
       '<div class="control-group"><span class="control-label">Year</span><div class="chip-row">' + [1, 2].map(yearChip).join('') + '</div></div>' +
       '<div class="control-group"><span class="control-label">Pace</span><div class="chip-row"><button type="button" class="chip adaptive-chip' + (state.filters.adaptive ? ' on' : '') + '" data-act="adaptive" aria-pressed="' + !!state.filters.adaptive + '">' + (state.filters.adaptive ? 'Step up on' : 'Step up off') + '</button></div></div>' +
       '<div class="control-group sort-group"><label class="control-label" for="sortSelect">Sort topics</label><select id="sortSelect" class="sort-select">' + SORT_OPTIONS.map(o => '<option value="' + o[0] + '"' + (state.filters.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
-    '</div>' + (stepInfo || (state.filters.adaptive ? '' : '<p class="controls-note">Step up is off, so questions use every difficulty you have ticked.</p>'));
+    '</div>' + stepInfo;
 }
 function toggleDiff(d) {
   d = Number(d);
-  const cur = state.filters.diff.slice();
-  const idx = cur.indexOf(d);
-  if (idx >= 0) { if (cur.length === 1) return; cur.splice(idx, 1); } else cur.push(d);
-  state.filters.diff = cur.sort();
-  const allowed = sortedAllowedDiffs();
-  if (!allowed.includes(state.adaptiveLevel)) state.adaptiveLevel = nearestAllowed(state.adaptiveLevel, allowed);
+  if (![1, 2, 3].includes(d)) return;
+  state.filters.diff = [d];
+  state.adaptiveLevel = d;
   state.sessionStreak = 0;
   saveAdaptiveForView();
   save(); afterFilterChange();
+  // Changing the chosen level always starts from that level, even if Step up had moved higher.
+  const cur = state.current;
+  if (cur && cur.q && !cur.fromRevisit && cur.q.difficulty !== d && state.view !== 'test' && state.view !== 'revisit' && state.view !== 'progress') nextQuestion(false);
 }
 function toggleYear(y) {
   y = Number(y);
@@ -11973,7 +12029,7 @@ function afterFilterChange() {
   if (c && c.q && !c.fromRevisit && !c.fromTest) {
     const t = TOPIC_BY_ID[c.q.topicId];
     const pool = poolFor(state.view);
-    if (!pool.includes(c.q.topicId) || !state.filters.diff.includes(c.q.difficulty)) nextQuestion(false);
+    if (!pool.includes(c.q.topicId) || !difficultyLadder().includes(c.q.difficulty)) nextQuestion(false);
   }
 }
 function lockedAreas() { return (state.view === 'revisit' || state.view === 'test' || state.view === 'progress'); }
@@ -12668,20 +12724,20 @@ function applyMark(q, result) {
 }
 function bumpAdaptive(result) {
   if (state.view === 'test' || state.view === 'revisit') return '';
-  const allowed = sortedAllowedDiffs();
-  if (!state.filters.adaptive || allowed.length < 2) return '';
+  const ladder = difficultyLadder();
+  if (!state.filters.adaptive || ladder.length < 2) return '';
   const target = targetDifficulty();
-  const idx = Math.max(0, allowed.indexOf(target));
+  const idx = Math.max(0, ladder.indexOf(target));
   let move = '';
   if (result === 'right') {
     state.sessionStreak++;
     if (state.sessionStreak >= 2) {
-      if (idx < allowed.length - 1) { state.adaptiveLevel = allowed[idx + 1]; move = 'up'; }
+      if (idx < ladder.length - 1) { state.adaptiveLevel = ladder[idx + 1]; move = 'up'; }
       state.sessionStreak = 0;
     }
   } else {
     state.sessionStreak = 0;
-    if (idx > 0) { state.adaptiveLevel = allowed[idx - 1]; move = 'down'; }
+    if (idx > 0) { state.adaptiveLevel = ladder[idx - 1]; move = 'down'; }
   }
   saveAdaptiveForView();
   return move;
@@ -12826,7 +12882,7 @@ function renderPicker(mode) {
   const selectedUsable = Array.from(sel).filter(id => { const t = TOPIC_BY_ID[id]; return t && state.filters.years.includes(t.year); }).length;
   host.innerHTML = '<div class="picker-page"><div class="picker-head"><h2>Pick your topics</h2><p>Choose as many topics as you like across Pure, Statistics and Mechanics. Your choices are saved for next time. Year and difficulty controls below apply to the practice questions.</p></div>' +
     '<div class="controls-row picker-controls">' +
-      '<div class="control-group"><span class="control-label">Difficulty</span><div class="chip-row">' + [1, 2, 3].map(diffChip).join('') + '</div></div>' +
+      '<div class="control-group"><span class="control-label">Difficulty <span class="control-hint">pick one</span></span>' + diffChipsHtml() + '</div>' +
       '<div class="control-group"><span class="control-label">Year</span><div class="chip-row">' + [1, 2].map(yearChip).join('') + '</div></div>' +
     '</div>' +
     '<div class="picker-tools"><button type="button" class="btn ghost small" data-act="pickall" data-mode="custom">Select all</button><button type="button" class="btn ghost small" data-act="picknone" data-mode="custom">Clear all</button>' +
@@ -12880,8 +12936,8 @@ function buildTest() {
   const sel = pickSet('test');
   const pool = TOPICS.filter(t => sel.has(t.id) && state.filters.years.includes(t.year)).map(t => t.id);
   if (!pool.length) { state.builderMsg = 'Pick at least one topic in an active year before you start.'; renderTest(); return; }
-  const allowed = sortedAllowedDiffs();
-  const levels = allowed.length ? allowed : [1, 2, 3];
+  // A test paper uses the one chosen level; Step up only applies to practice.
+  const levels = [baseDifficulty()];
   const infinite = state.testCount === 'inf';
   const host = $('#testHost');
   if (host) host.innerHTML = '<div class="test-builder">' + loadingHtml(infinite ? 'Starting infinite practice...' : 'Building your test paper...') + '</div>';
@@ -12917,7 +12973,7 @@ function renderTestBuilder() {
   host.innerHTML = '<div class="test-builder"><div class="test-intro"><h2>Make a test paper</h2><p>Pick topics, choose how many questions and start. Questions are ordered from easier to harder. Pick Infinite to keep getting new questions in the selected topics until you press End test. Each question shows its estimated marks and time, using 1 minute per mark.</p></div>' +
     '<div class="controls-row builder-controls">' +
       '<div class="control-group"><span class="control-label">Questions</span><div class="chip-row">' + counts.map(c => '<button type="button" class="chip count-chip' + (state.testCount === c ? ' on' : '') + '" data-count="' + c + '" aria-pressed="' + (state.testCount === c) + '">' + countLbl(c) + '</button>').join('') + '</div></div>' +
-      '<div class="control-group"><span class="control-label">Difficulty</span><div class="chip-row">' + [1, 2, 3].map(diffChip).join('') + '</div></div>' +
+      '<div class="control-group"><span class="control-label">Difficulty <span class="control-hint">pick one</span></span>' + diffChipsHtml() + '</div>' +
       '<div class="control-group"><span class="control-label">Year</span><div class="chip-row">' + [1, 2].map(yearChip).join('') + '</div></div>' +
     '</div>' +
     '<div class="picker-tools"><button type="button" class="btn ghost small" data-act="pickall" data-mode="test">Select all</button><button type="button" class="btn ghost small" data-act="picknone" data-mode="test">Clear all</button>' +
@@ -13043,7 +13099,7 @@ function resetProgress() {
   state.revisit = [];
   state.adaptiveMap = {};
   state.sessionStreak = 0;
-  state.adaptiveLevel = 1;
+  state.adaptiveLevel = baseDifficulty();
   save(); renderView();
 }
 
@@ -13571,6 +13627,8 @@ function submitReport() {
 // theme and mobile sidebar
 function applyTheme() {
   document.documentElement.dataset.theme = state.theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', state.theme === 'dark' ? '#0f1115' : '#fbf2e2');
   const btn = $('#themeBtn');
   if (btn) { const label = state.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'; btn.setAttribute('aria-label', label); btn.title = label; }
 }
@@ -13697,7 +13755,7 @@ document.addEventListener('click', e => {
     case 'retry': retryReview(actBtn.getAttribute('data-id')); break;
     case 'remove': removeReview(actBtn.getAttribute('data-id')); break;
     case 'clear': clearReview(); break;
-    case 'adaptive': state.filters.adaptive = !state.filters.adaptive; state.sessionStreak = 0; if (state.filters.adaptive) state.adaptiveLevel = recommendedLevel(state.view); saveAdaptiveForView(); save(); renderControls(); break;
+    case 'adaptive': state.filters.adaptive = !state.filters.adaptive; state.sessionStreak = 0; state.adaptiveLevel = baseDifficulty(); saveAdaptiveForView(); save(); afterFilterChange(); break;
     case 'editchoose': state.customEditing = true; state.customPick = new Set(state.customTopics); state.current = null; renderView(); scrollTop(); break;
     case 'pickall': pickAll(actBtn.getAttribute('data-mode'), true); break;
     case 'picknone': pickAll(actBtn.getAttribute('data-mode'), false); break;
@@ -13912,7 +13970,7 @@ renderView();
           <a id="sm-download-update" class="btn primary" hidden href="https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html">Download update</a>
         </div>
         <span class="sm-settings-status" id="sm-offline-status" role="status" aria-live="polite">Update check has not run yet.</span>
-        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">09a6425c9d4b7787c611398dd44157cf94ae5880</code></span><span>Single-file offline build</span></div>
+        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">5989ed818075053b916174baa5ad1063d7b296e4</code></span><span>Single-file offline build</span></div>
       </section>
     </div>
   </section>
@@ -13953,7 +14011,7 @@ renderView();
     btn.setAttribute('aria-controls', 'sm-settings-modal');
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('title', 'Settings');
-    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5L17 7M7 17l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     var wrap = document.querySelector('.topbar-right');
     if (wrap) {
       var themeBtn = wrap.querySelector('#themeBtn');
