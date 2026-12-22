@@ -1,4 +1,6 @@
 <style id="sm-whiteboard-style">
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html input,html textarea,html select,html [contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .sm-whiteboard-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:8px;border:2px solid var(--ink-border);border-radius:11px;padding:7px 11px;background:linear-gradient(135deg,var(--pure),var(--pure-ink));color:#fff;font:700 13px var(--sans);box-shadow:2px 2px 0 var(--shadow-ink);cursor:pointer;align-self:center}
 .sm-whiteboard-toggle:hover{transform:translateY(-1px)}
 .sm-whiteboard-toggle svg{width:15px;height:15px;flex:none}
@@ -55,7 +57,7 @@ body.sm-wb-focus{overflow:hidden}
 #sm-whiteboard .wb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 2px 0;color:var(--muted);font-size:.74rem;line-height:1.4}
 #sm-whiteboard .wb-saved{display:inline-flex;align-items:center;gap:6px}
 #sm-whiteboard .wb-saved i{width:7px;height:7px;border-radius:50%;background:var(--good);display:inline-block}
-.wb-overlay-canvas{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:8;border-radius:20px;pointer-events:auto;touch-action:pan-y;cursor:crosshair}
+.wb-overlay-canvas{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:8;border-radius:20px;pointer-events:auto;touch-action:none;cursor:crosshair}
 .qcard{position:relative}
 #questionHost .qcard,#revisitCardHost .qcard,#testQuestionHost .qcard,#problemHost .qcard{scroll-margin-top:88px}
 .qcard.sm-annotating{-webkit-user-select:none;user-select:none}
@@ -635,7 +637,7 @@ body.sm-wb-focus{overflow:hidden}
   canvas.addEventListener('pointerdown',function(e){
    if(panel.hidden)return;
    if(activeSurface==='overlay')return;
-   if(e.pointerType==='touch'){touches[e.pointerId]={x:e.clientX,y:e.clientY};startTouchGestureIfNeeded();return;}
+   if(e.pointerType==='touch'){e.preventDefault();touches[e.pointerId]={x:e.clientX,y:e.clientY};startTouchGestureIfNeeded();return;}
    if(e.button!==undefined&&e.button!==0)return;
    e.preventDefault();
    pointerId=e.pointerId;
@@ -755,7 +757,7 @@ body.sm-wb-focus{overflow:hidden}
   if(!overlayCanvas)return;
   overlayCanvas.addEventListener('pointerdown',function(e){
    if(!annotateOn||activeSurface!=='overlay')return;
-   if(e.pointerType==='touch')return;
+   if(e.pointerType==='touch'){e.preventDefault();return;}
    if(e.button!==undefined&&e.button!==0)return;
    e.preventDefault();
    pointerId=e.pointerId;
@@ -782,7 +784,7 @@ body.sm-wb-focus{overflow:hidden}
   });
   overlayCanvas.addEventListener('pointermove',function(e){
    if(!annotateOn||activeSurface!=='overlay')return;
-   if(e.pointerType==='touch')return;
+   if(e.pointerType==='touch'){e.preventDefault();return;}
    if(!active||e.pointerId!==pointerId)return;
    e.preventDefault();
    if(active.type==='eraser'){
@@ -920,6 +922,11 @@ body.sm-wb-focus{overflow:hidden}
  });
  ['pointerdown','pointermove','pointerup','keydown','keypress'].forEach(function(evt){
   textInput.addEventListener(evt,function(e){e.stopPropagation();});
+ });
+ document.addEventListener('selectstart',function(e){
+  var t=e.target;
+  if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]'))return;
+  e.preventDefault();
  });
  document.addEventListener('keydown',function(e){
   if(e.key!=='Escape'||panel.hidden)return;

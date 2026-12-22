@@ -1009,6 +1009,7 @@ function questionCardHtml(c, opts) {
   const idx = isTest && state.test ? state.test.index : 0;
   const last = isTest && state.test ? (!state.test.infinite && idx >= state.test.items.length - 1) : false;
   let h = '<article class="qcard area-' + area + ' y' + year + '" id="qcard" data-glyph="' + esc(areaGlyph(area)) + '">';
+  h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
   h += '<div class="qcard-head"><div class="qmeta">' +
     '<span class="pill pill-topic" title="Topic rating: ' + ragLabel(rag) + '"><i class="rag-dot rag-' + rag + '"></i>' + esc(q.topicName) + '</span>' +
     (q.specCode ? '<span class="pill pill-spec" title="' + esc(q.specTitle || '') + '">Spec ' + esc(q.specCode) + '</span>' : '') +
@@ -1862,6 +1863,7 @@ function problemMultipartHtml(s) {
   const area = p.topics[0] ? p.topics[0].area : 'pure';
   const marks = p.parts.reduce((sum, q) => sum + estimateMarks(q), 0);
   let h = '<article class="qcard prob-card area-' + area + '" id="probCard" data-glyph="∞">';
+  h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Linked problem</span>' + probMarkPills(p) +
     '<span class="qstat-chip marks-chip">' + marks + ' marks</span><span class="qstat-chip time-chip">' + estimateTime(marks) + '</span>' +
     (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
@@ -1885,6 +1887,7 @@ function problemSpotHtml(s) {
   const p = s.p, q = p.q;
   const t = TOPIC_BY_ID[q.topicId];
   let h = '<article class="qcard prob-card area-' + (q.area || 'pure') + '" id="probCard" data-glyph="?">';
+  h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Spot the mistake</span>' +
     '<span class="pill pill-topic"><i class="rag-dot rag-' + ragFor(q.topicId) + '"></i>' + esc(q.topicName) + '</span>' + (t ? pillYear(t.year) : '') + pillArea(q.area) +
     '<span class="qstat-chip marks-chip">3 marks</span><span class="qstat-chip time-chip">3 minutes</span>' +
@@ -1910,6 +1913,7 @@ function problemSpotHtml(s) {
 function problemOddHtml(s) {
   const p = s.p;
   let h = '<article class="qcard prob-card area-pure" id="probCard" data-glyph="?">';
+  h += '<span class="q-watermark" aria-hidden="true">SigmaMath</span>';
   h += '<div class="qcard-head"><div class="qmeta"><span class="pill prob-format-pill">Which answer is wrong?</span>' + probMarkPills(p) + '<span class="qstat-chip marks-chip">4 marks</span><span class="qstat-chip time-chip">4 minutes</span>' + (problemNeedsCalc(p) ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div><div class="qhead-tools">' + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">Four short questions from different topics. Exactly one claimed answer is wrong. Pick the wrong one, then reveal the answer.</p>';
   h += '<div class="odd-grid">';
