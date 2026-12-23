@@ -93,7 +93,7 @@ function build(topicId, sub, def, r) {
   }
   const opts = [{ tex: correct, ok: true }].concat(wrongs.slice(0, 4).map(tex => ({ tex, ok: false })));
   for (let i = opts.length - 1; i > 0; i--) { const j = r.int(0, i), t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
-  const paper = (topicId === 'logic' || (topicId === 'number' && sub.id === 'num-proof')) ? 'Paper 2' : 'Paper 1';
+  const paper = def.paper || ((topicId === 'logic' || (topicId === 'number' && sub.id === 'num-proof')) ? 'Paper 2' : 'Paper 1');
   return {
     topicId, subtopicId: sub.id, subtopic: sub.name,
     prompt: def.prompt, tex: def.tex || '', options: opts.map(o => o.tex),
@@ -101,6 +101,8 @@ function build(topicId, sub, def, r) {
     difficulty: def.difficulty || 2, paper,
   };
 }
+
+/* ---------- topics, subtopics and question types ---------- */
 function isPrime(n) { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; }
 
 /* ---------- topic template libraries ---------- */
@@ -1355,79 +1357,1920 @@ geometryTemplates.push(function (r) {
   };
 });
 
+function addHard(list, fn) { fn.weight = 3; list.push(fn); }
+function wrongList(correct, list) {
+  const seen = new Set([String(correct)]), out = [];
+  (list || []).forEach(v => { if (v === null || v === undefined) return; const s = String(v); if (!seen.has(s)) { seen.add(s); out.push(s); } });
+  return out.slice(0, 4);
+}
+function buildReal(entry, idx) {
+  const r = U.rng((hashStr(entry.prompt) + idx * 7919 + 17) >>> 0 || 1);
+  const opts = [{ tex: entry.correct, ok: true }].concat((entry.wrongs || []).slice(0, 4).map(tex => ({ tex, ok: false })));
+  for (let i = opts.length - 1; i > 0; i--) { const j = r.int(0, i), t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
+  return {
+    topicId: entry.topicId, subtopicId: entry.subtopicId, subtopic: subtopicName(entry.topicId, entry.subtopicId),
+    prompt: entry.prompt, tex: entry.tex || '', options: opts.map(o => o.tex),
+    answer: opts.findIndex(o => o.ok), steps: entry.steps || [], hints: entry.hints || [],
+    difficulty: entry.difficulty || 5, paper: entry.paper || 'Paper 1',
+  };
+}
+
+/* Real questions from the uploaded TMUA Practice Questions sheet.
+   The sheet gives no year or paper number for them, so none is claimed. */
+const REAL_QUESTIONS = [
+  {
+    topicId: 'coord', subtopicId: 'coord-lines', difficulty: 5,
+    prompt: 'Find the area of the finite triangular region bounded by the three lines $y = \\frac{1}{2}x + 8$, $y = -x + 8$ and $y = -\\frac{1}{4}x + 3$.',
+    correct: '\\frac{100}{3}',
+    wrongs: ['\\frac{25}{3}', '\\frac{25\\sqrt{17}}{3}', '\\frac{100}{9}', '\\frac{100\\sqrt{10}}{9}', '\\frac{100\\sqrt{17}}{3}'],
+    hints: [
+      { text: 'Two of the lines meet at $(0, 8)$. Check that this point is not on the third line. Then the third line contains the side opposite $(0, 8)$.' },
+      { text: 'Find the two points where $y = -\\frac{1}{4}x + 3$ meets the other two lines. These two points are the ends of a base on that line.', tex: 'y = \\tfrac{1}{2}x + 8 \\;\\cap\\; y = -\\tfrac{1}{4}x + 3, \\qquad y = -x + 8 \\;\\cap\\; y = -\\tfrac{1}{4}x + 3' },
+      { text: 'Use area $= \\frac{1}{2} \\times \\text{base} \\times \\text{height}$. The height is the perpendicular distance from $(0, 8)$ to $x + 4y - 12 = 0$, which is $\\frac{|0 + 32 - 12|}{\\sqrt{1 + 16}}$.' },
+    ],
+    steps: [
+      { lead: 'Find the vertex $A$ where $y = \\frac{1}{2}x + 8$ meets $y = -x + 8$. Subtracting gives $\\frac{3}{2}x = 0$, so $x = 0$ and $y = 8$.', tex: 'A(0, 8)' },
+      { lead: 'Find the other two vertices on the third line. For $\\frac{1}{2}x + 8 = -\\frac{1}{4}x + 3$, $x = -\\frac{20}{3}$ and $y = \\frac{14}{3}$. For $-x + 8 = -\\frac{1}{4}x + 3$, $x = \\frac{20}{3}$ and $y = \\frac{4}{3}$.', tex: 'B\\left(-\\frac{20}{3}, \\frac{14}{3}\\right), \\qquad C\\left(\\frac{20}{3}, \\frac{4}{3}\\right)' },
+      { lead: 'Take $BC$ as the base. The difference in $x$ is $\\frac{40}{3}$ and the difference in $y$ is $-\\frac{10}{3}$.', tex: 'BC = \\sqrt{\\left(\\frac{40}{3}\\right)^{2} + \\left(\\frac{10}{3}\\right)^{2}} = \\frac{10\\sqrt{17}}{3}' },
+      { lead: 'The third line is $x + 4y - 12 = 0$. The height is the distance from $A(0, 8)$ to it.', tex: 'h = \\frac{|0 + 4(8) - 12|}{\\sqrt{1^{2} + 4^{2}}} = \\frac{20}{\\sqrt{17}}' },
+      { lead: 'Multiply. The $\\sqrt{17}$ cancels.', tex: '\\text{Area} = \\frac{1}{2} \\times \\frac{10\\sqrt{17}}{3} \\times \\frac{20}{\\sqrt{17}} = \\frac{100}{3}' },
+    ],
+  },
+  {
+    topicId: 'number', subtopicId: 'num-primes', difficulty: 5,
+    prompt: 'Let $f(n) = n!$ where $n$ is a positive integer. For which one of the following values of $n$ does $f(n)$ have exactly $2023$ trailing zeroes?',
+    correct: '8106', wrongs: ['7992', '7999', '8000', '8113', '\\text{There is no such value of } n'],
+    hints: [
+      { text: 'A trailing zero comes from a factor $10 = 2 \\times 5$. In $n!$ there are always more factors of $2$ than of $5$, so count the factors of $5$ only.' },
+      { text: 'Count multiples of $5$, then multiples of $25$, then $125$, and so on, and add them.', tex: 'Z(n) = \\left\\lfloor \\frac{n}{5} \\right\\rfloor + \\left\\lfloor \\frac{n}{25} \\right\\rfloor + \\left\\lfloor \\frac{n}{125} \\right\\rfloor + \\left\\lfloor \\frac{n}{625} \\right\\rfloor + \\left\\lfloor \\frac{n}{3125} \\right\\rfloor' },
+      { text: 'Work backwards too: estimate $n \\approx \\frac{2023 \\times 5}{?}$. Since $\\frac{1}{5} + \\frac{1}{25} + \\cdots = \\frac{1}{4}$, about $2023 \\times 4 \\approx 8100$ is a good first guess. Check near it.' },
+    ],
+    steps: [
+      { lead: 'Trailing zeroes are pairs of factors $2 \\times 5$. Factors of $2$ are plentiful, so the number of zeroes is the number of factors of $5$ in $n!$.', tex: 'Z(n) = \\sum_{k \\ge 1} \\left\\lfloor \\frac{n}{5^{k}} \\right\\rfloor' },
+      { lead: 'For $n = 8106$: $1621$ multiples of $5$, $324$ of $25$, $64$ of $125$, $12$ of $625$, $2$ of $3125$.', tex: '1621 + 324 + 64 + 12 + 2 = 2023' },
+      { lead: 'Check the other options the same way.', tex: 'Z(7992) = 1994,\\quad Z(7999) = 1995,\\quad Z(8000) = 1998,\\quad Z(8113) = 2024' },
+      { lead: 'The count rises by 1 at each multiple of $5$ and jumps at multiples of $25$ and higher. It equals $2023$ for $8105 \\le n \\le 8109$, so $8106$ is a valid value. The answer is D.', tex: 'Z(8106) = 2023' },
+    ],
+  },
+  {
+    topicId: 'logic', subtopicId: 'logic-err', difficulty: 5, paper: 'Paper 2',
+    prompt: 'A student attempts to solve two equations. Problem 1: solve $\\sin x = \\cos x$ for $0 \\le x \\le 2\\pi$. The student divides by $\\cos x$ to get $\\tan x = 1$, so $x = \\frac{\\pi}{4}, \\frac{5\\pi}{4}$. Problem 2: solve $\\sin x \\sin 2x = \\cos x \\cos 2x$ for $0 \\le x \\le 2\\pi$. The student divides by $\\cos x \\cos 2x$ to get $\\tan x \\tan 2x = 1$, then $\\tan x \\cdot \\frac{2\\tan x}{1 - \\tan^{2}x} = 1$, so $3\\tan^{2}x = 1$ and $x = \\frac{\\pi}{6}, \\frac{5\\pi}{6}, \\frac{7\\pi}{6}, \\frac{11\\pi}{6}$. Which statement is correct?',
+    correct: '\\text{Problem 1 is correct, but the student missed some solutions of Problem 2}',
+    wrongs: [
+      '\\text{Both problems are correct}',
+      '\\text{Problem 1 is correct, but the student has too many solutions for Problem 2}',
+      '\\text{Problem 2 is correct, but the student has too many solutions for Problem 1}',
+      '\\text{Problem 2 is correct, but the student missed some solutions of Problem 1}',
+      '\\text{Both problems are wrong because the student missed solutions}',
+      '\\text{Both problems are wrong because the student has too many solutions}',
+    ],
+    hints: [
+      { text: 'Dividing by an expression is only safe when that expression is not zero. Check what happens where $\\cos x = 0$, or where $\\cos x \\cos 2x = 0$.' },
+      { text: 'In Problem 1, at $x = \\frac{\\pi}{2}$ we have $\\cos x = 0$ but $\\sin x = 1$, so $x = \\frac{\\pi}{2}$ is not a solution. No solution is lost by dividing.' },
+      { text: 'Do not divide in Problem 2. Move everything to one side and use the addition formula for $\\cos(A + B)$.' },
+    ],
+    steps: [
+      { lead: 'Check Problem 1. Dividing by $\\cos x$ could only lose solutions with $\\cos x = 0$. At $x = \\frac{\\pi}{2}$ and $x = \\frac{3\\pi}{2}$, $\\sin x = \\pm 1 \\ne 0$, so these are not solutions. The two answers $\\frac{\\pi}{4}$ and $\\frac{5\\pi}{4}$ are all the solutions. Problem 1 is correct.', tex: '\\sin x = \\cos x \\iff \\tan x = 1, \\quad x = \\frac{\\pi}{4}, \\frac{5\\pi}{4}' },
+      { lead: 'Rewrite Problem 2 without dividing.', tex: '\\cos x \\cos 2x - \\sin x \\sin 2x = 0 \\iff \\cos(x + 2x) = 0' },
+      { lead: 'Solve $\\cos 3x = 0$ for $0 \\le x \\le 2\\pi$. Then $3x = \\frac{\\pi}{2} + k\\pi$, so $x = \\frac{\\pi}{6} + \\frac{k\\pi}{3}$ for $k = 0, 1, 2, 3, 4, 5$.', tex: 'x = \\frac{\\pi}{6},\\ \\frac{\\pi}{2},\\ \\frac{5\\pi}{6},\\ \\frac{7\\pi}{6},\\ \\frac{3\\pi}{2},\\ \\frac{11\\pi}{6}' },
+      { lead: 'The attempt found only four of the six solutions. The two missing ones, $x = \\frac{\\pi}{2}$ and $x = \\frac{3\\pi}{2}$, are where $\\cos x \\cos 2x = 0$, so the division lost them. Therefore Problem 1 is correct and Problem 2 has too few solutions (it missed some).', tex: '\\text{Answer: Problem 1 correct; Problem 2 missed some solutions}' },
+    ],
+  },
+  {
+    topicId: 'functions', subtopicId: 'func-graphs', difficulty: 5,
+    prompt: 'The graph of the equation $\\tan(x^{2} + y^{2}) = 1$ is shown in which one of the following diagrams?',
+    correct: svgRings(radiiSqrt()), wrongs: [svgRings([1, 2, 3, 4]), svgRings(radiiSqrt().slice(0, 3)), svgRings([1, 2, 3, 4].map(k => k * Math.sqrt(Math.PI / 4))), svgRings(radiiStep())],
+    hints: [
+      { text: 'Let $u = x^{2} + y^{2}$. Solve $\\tan u = 1$ for $u \\ge 0$.' },
+      { text: 'The first solution is $u = \\frac{\\pi}{4}$, and the next is $u = \\frac{\\pi}{4} + \\pi$. Each value of $u$ gives a circle $x^{2} + y^{2} = u$ with radius $\\sqrt{u}$.' },
+      { text: 'Check the first radius: $\\sqrt{\\frac{\\pi}{4}} \\approx 0.89$. Then check the gaps: the radii grow like $\\sqrt{k}$, so the rings get closer together as you move out.' },
+    ],
+    steps: [
+      { lead: 'Solve $\\tan u = 1$ for $u \\ge 0$.', tex: 'u = \\frac{\\pi}{4} + k\\pi, \\quad k = 0, 1, 2, \\dots' },
+      { lead: 'Replace $u$ by $x^{2} + y^{2}$. Each value of $k$ gives a circle centred at the origin.', tex: 'x^{2} + y^{2} = \\frac{\\pi}{4} + k\\pi \\;\\Longrightarrow\\; r = \\sqrt{\\frac{\\pi}{4} + k\\pi}' },
+      { lead: 'The radii are $\\sqrt{\\frac{\\pi}{4}} \\approx 0.89$, $\\sqrt{\\frac{5\\pi}{4}} \\approx 1.98$, $\\sqrt{\\frac{9\\pi}{4}} \\approx 2.66$, and so on. They are not equally spaced: gaps shrink. There is no circle of radius $0$, and the smallest circle is not at the origin. The matching diagram has five rings with the smallest near the centre, and the gaps get smaller outwards. The answer is D.', tex: 'r = \\sqrt{\\frac{\\pi}{4} + k\\pi}, \\quad k = 0, 1, 2, \\dots' },
+    ],
+  },
+  {
+    topicId: 'geometry', subtopicId: 'geo-angles', difficulty: 5,
+    prompt: 'The triangle $ABC$ is isosceles with $AB = AC$. The circle with diameter $AB$ intersects the straight line through $B$ and $C$ at the point $P$ (other than $B$). What is the ratio $BC : BP$?',
+    correct: '2 : 1', wrongs: ['1 : 2', '\\sqrt{2} : 2', '1 : 1', '2 : \\sqrt{2}', '\\text{The ratio cannot be determined}'],
+    hints: [
+      { text: 'Join $A$ to $P$. Angle $APB$ is the angle in a semicircle.' },
+      { text: 'So $AP$ is perpendicular to $BC$: it is the altitude from $A$ to the base $BC$.' },
+      { text: 'In a triangle with $AB = AC$, the altitude from $A$ meets $BC$ at its midpoint. So where is $P$ on $BC$?' },
+    ],
+    steps: [
+      { lead: 'Join $A$ to $P$. The angle in a semicircle is a right angle, so $\\angle APB = 90^\\circ$ and $AP \\perp BC$.', tex: '\\angle APB = 90^\\circ' },
+      { lead: 'In the isosceles triangle $AB = AC$, the altitude from $A$ bisects the base $BC$. So $P$ is the midpoint of $BC$.', tex: 'BP = PC = \\frac{1}{2} BC' },
+      { lead: 'Divide $BC$ by $BP$.', tex: 'BC : BP = BC : \\frac{BC}{2} = 2 : 1' },
+    ],
+  },
+  {
+    topicId: 'coord', subtopicId: 'coord-circles', difficulty: 5,
+    prompt: 'Circle $C_1$ has equation $(x + 7)^{2} + (y - 6)^{2} = 9$. Circle $C_2$ has equation $(x - 5)^{2} + (y + 10)^{2} = 49$. The lines $L_1$ and $L_2$ are the two common tangents that do not cross between the circles. The point $P$ is the intersection of $L_1$ and $L_2$. What are the coordinates of $P$?',
+    correct: '(-16, 18)', wrongs: ['(-10, 10)', '(-13, 14)', '(-19, 22)', '(-22, 26)', '(16, -18)'],
+    hints: [
+      { text: 'By symmetry, $P$ lies on the line through the two centres. Find the centres and radii first.' },
+      { text: 'From $P$, the two tangents to each circle have equal length. The right triangles at the points of contact are similar, so $PO_1 : PO_2$ equals the ratio of the radii, $3 : 7$.' },
+      { text: 'The centres are $O_1(-7, 6)$ and $O_2(5, -10)$. Their distance is $20$. $P$ is outside the segment $O_1O_2$, on the side of $O_1$, so $PO_1 = \\frac{3}{7 - 3} \\times 20 = 15$.' },
+    ],
+    steps: [
+      { lead: 'Read off the centres and radii.', tex: 'O_1(-7, 6),\\ r_1 = 3; \\qquad O_2(5, -10),\\ r_2 = 7' },
+      { lead: 'The tangent lengths from $P$ to a circle are equal, and the radii at the contact points are perpendicular to the tangents. So the two right triangles $PO_1T_1$ and $PO_2T_2$ are similar.', tex: '\\frac{PO_1}{PO_2} = \\frac{r_1}{r_2} = \\frac{3}{7}' },
+      { lead: 'The distance between the centres is $\\sqrt{12^{2} + 16^{2}} = 20$. Since $PO_2 - PO_1 = 20$ and $PO_1 : PO_2 = 3 : 7$, we get $PO_1 = 15$ and $PO_2 = 35$.', tex: 'O_1O_2 = \\sqrt{(5 + 7)^{2} + (-10 - 6)^{2}} = 20' },
+      { lead: 'The point $P$ is on the line from $O_2$ through $O_1$, extended past $O_1$. The vector from $O_2$ to $O_1$ is $(-12, 16)$, and $P = O_1 + \\frac{15}{20}(-12, 16)$.', tex: 'P = (-7, 6) + \\frac{3}{4}(-12, 16) = (-7 - 9,\\ 6 + 12) = (-16, 18)' },
+    ],
+  },
+  {
+    topicId: 'inequalities', subtopicId: 'ineq-mod', difficulty: 5,
+    prompt: 'Which one of the following expressions is equivalent to $\\max\\{x, y\\}$ for all real numbers $x$ and $y$?',
+    correct: '\\frac{x + y}{2} + \\frac{|x - y|}{2}',
+    wrongs: ['\\frac{|x| + |y|}{2} + \\frac{|x - y|}{2}', '\\frac{|x + y|}{2} + \\frac{|x - y|}{2}', '\\frac{|x + y|}{2} - \\frac{|x - y|}{2}', '\\frac{x + y}{2} - \\frac{|x - y|}{2}', '\\frac{x + y}{2} - \\frac{x - y}{2}'],
+    hints: [
+      { text: 'Split into two cases: $x \\ge y$ and $x < y$. In each case decide what $|x - y|$ equals.' },
+      { text: 'If $x \\ge y$, then $|x - y| = x - y$. The expression must give $x$ in this case. If $x < y$, it must give $y$.' },
+      { text: 'Test the options with $x = 3, y = 1$ (answer must be 3) and with $x = 1, y = 3$ (answer must be 3).' },
+    ],
+    steps: [
+      { lead: 'Case $x \\ge y$: then $|x - y| = x - y$. Test the expression $\\frac{x + y}{2} + \\frac{|x - y|}{2}$.', tex: '\\frac{x + y}{2} + \\frac{x - y}{2} = \\frac{2x}{2} = x = \\max\\{x, y\\}' },
+      { lead: 'Case $x < y$: then $|x - y| = y - x$. The same expression gives:', tex: '\\frac{x + y}{2} + \\frac{y - x}{2} = \\frac{2y}{2} = y = \\max\\{x, y\\}' },
+      { lead: 'It works in both cases. The similar expression with a minus sign gives $\\min\\{x, y\\}$. Checking $x = 3, y = 1$ rules out the options with $|x + y|$ or $|x| + |y|$. The answer is G.', tex: '\\max\\{x, y\\} = \\frac{x + y + |x - y|}{2}' },
+    ],
+  },
+  {
+    topicId: 'coord', subtopicId: 'coord-circles', difficulty: 5,
+    prompt: 'Circle $C_1$ has equation $x^{2} + \\left(y - 4c^{2} - \\frac{1}{4}\\right)^{2} = \\frac{c^{2}}{4}$, where $c$ is a constant with $c > \\frac{1}{4}$. Curve $C_2$ has equation $y = x^{2}$. Find the shortest distance between $C_1$ and $C_2$.',
+    correct: '\\frac{3c}{2}', wrongs: ['0', 'c - \\frac{1}{2}', 'c', '\\frac{3c}{2} - \\frac{1}{4}', '\\frac{9c^{2}}{4} - \\frac{1}{4}', '16c^{2}'],
+    hints: [
+      { text: 'The centre of $C_1$ is $O\\left(0, 4c^{2} + \\frac{1}{4}\\right)$ and its radius is $\\frac{c}{2}$. The shortest distance is the smallest distance from $O$ to the parabola, minus the radius.' },
+      { text: 'For a point $(x, x^{2})$ on the parabola, write the square of its distance from $O$.', tex: 'D^{2} = x^{2} + \\left(x^{2} - 4c^{2} - \\frac{1}{4}\\right)^{2}' },
+      { text: 'Put $u = x^{2} \\ge 0$ and complete the square in $u$. Check that the best $u$ is in the allowed range $u \\ge 0$. Then subtract the radius.' },
+    ],
+    steps: [
+      { lead: 'The centre is $O\\left(0, h\\right)$ with $h = 4c^{2} + \\frac{1}{4}$, and the radius is $\\frac{c}{2}$.', tex: 'O\\left(0, 4c^{2} + \\tfrac{1}{4}\\right), \\quad r = \\frac{c}{2}' },
+      { lead: 'Let $(x, x^{2})$ be a point on the parabola. Its squared distance from $O$ is', tex: 'D^{2} = x^{2} + \\left(x^{2} - h\\right)^{2}' },
+      { lead: 'Put $u = x^{2} \\ge 0$. Then $D^{2} = u + (u - h)^{2} = u^{2} + (1 - 2h)u + h^{2}$. This quadratic in $u$ is smallest when $u = h - \\frac{1}{2} = 4c^{2} - \\frac{1}{4}$, which is positive because $c > \\frac{1}{4}$.', tex: 'D^{2}_{\\min} = h - \\frac{1}{4} = 4c^{2}' },
+      { lead: 'So the smallest distance from $O$ to the parabola is $\\sqrt{4c^{2}} = 2c$. Subtract the radius of the circle to get the gap between the circle and the parabola.', tex: 'd = 2c - \\frac{c}{2} = \\frac{3c}{2}' },
+    ],
+  },
+];
+
+/* SVG helpers for the graph-diagram question */
+function svgRings(radii) {
+  const scale = 15, c = 60;
+  let s = '<svg class="tmua-graph-opt" viewBox="0 0 120 120" role="img" aria-label="Concentric circles diagram"><line x1="4" y1="60" x2="116" y2="60" stroke="currentColor" stroke-width="1" opacity="0.35"/><line x1="60" y1="4" x2="60" y2="116" stroke="currentColor" stroke-width="1" opacity="0.35"/>';
+  radii.forEach(r => { const rr = Math.min(56, r * scale); if (rr > 1) s += '<circle cx="' + c + '" cy="' + c + '" r="' + rr.toFixed(1) + '" fill="none" stroke="currentColor" stroke-width="2.2"/>'; });
+  return s + '</svg>';
+}
+function radiiSqrt() { const a = []; for (let k = 0; k < 5; k++) a.push(Math.sqrt(Math.PI / 4 + k * Math.PI)); return a; }
+function radiiStep() { const a = []; for (let k = 0; k < 4; k++) a.push(Math.sqrt(Math.PI / 4 + 2 * k * Math.PI)); return a; }
+
+/* ---------- harder question types (multi-step, D4-D5) ---------- */
+
+/* Coordinate geometry */
+addHard(coordTemplates, function (r) {
+  const t = r.pick([[6, 8, 10], [10, 24, 26], [16, 30, 34], [12, 16, 20], [18, 24, 30]]);
+  const dx = t[0], dy = t[1], D = t[2], rad = D / 2, area = rad * rad;
+  const x1 = r.int(-5, 3), y1 = r.int(-5, 4), x2 = x1 + dx, y2 = y1 + dy;
+  return {
+    prompt: 'The points $A(' + x1 + ', ' + y1 + ')$ and $B(' + x2 + ', ' + y2 + ')$ are the ends of a diameter of a circle. Find the area of the circle in terms of $\\pi$.',
+    tex: 'A(' + x1 + ', ' + y1 + '), \\quad B(' + x2 + ', ' + y2 + ')', correct: area + '\\pi',
+    wrongs: [D * D + '\\pi', rad + '\\pi', 2 * area + '\\pi', '\\frac{' + area + '\\pi}{2}', D + '\\pi'],
+    difficulty: 4,
+    hints: [
+      { text: 'The centre is the midpoint of $AB$, but you do not need it to find the radius: the diameter is the length $AB$.' },
+      { text: 'Use $AB = \\sqrt{(x_2 - x_1)^{2} + (y_2 - y_1)^{2}}$. Here the differences are ' + dx + ' and ' + dy + ', which form a Pythagorean triple.' },
+      { text: 'The radius is half the diameter. Then use $A = \\pi r^{2}$.' },
+    ],
+    steps: [
+      { lead: 'Find the diameter using the distance formula.', tex: 'AB = \\sqrt{(' + dx + ')^{2} + (' + dy + ')^{2}} = \\sqrt{' + (dx * dx) + ' + ' + (dy * dy) + '} = ' + D },
+      { lead: 'The radius is half the diameter.', tex: 'r = \\frac{' + D + '}{2} = ' + rad },
+      { lead: 'Compute the area.', tex: 'A = \\pi r^{2} = \\pi \\times ' + rad + '^{2} = ' + area + '\\pi' },
+    ],
+  };
+});
+addHard(coordTemplates, function (r) {
+  const t = r.pick([[3, 4, 5], [4, 3, 5], [6, 8, 10], [8, 6, 10], [5, 12, 13], [12, 5, 13]]);
+  const a = t[0], b = t[1], H = t[2], x0 = r.int(-4, 4), y0 = r.int(-4, 4), k = r.nz(-4, 4);
+  const c = k * H - a * x0 - b * y0, ans = Math.abs(k);
+  const line = a + 'x ' + (b >= 0 ? '+ ' + b : '- ' + (-b)) + 'y ' + (c >= 0 ? '+ ' + c : '- ' + (-c)) + ' = 0';
+  return {
+    prompt: 'Find the shortest distance from the point $(' + x0 + ', ' + y0 + ')$ to the line $' + line + '$.' + ' Give the answer as an exact number.',
+    tex: 'P(' + x0 + ', ' + y0 + '), \\quad ' + line, correct: String(ans),
+    wrongs: numWrongs(ans, [ans + 1, ans - 1, ans * H, H, 2 * ans]),
+    difficulty: 4,
+    hints: [
+      { text: 'The shortest distance from a point to a line is the perpendicular distance.' },
+      { text: 'Use $d = \\frac{|ax_0 + by_0 + c|}{\\sqrt{a^{2} + b^{2}}}$.', tex: 'd = \\frac{|' + a + '(' + x0 + ') + ' + b + '(' + y0 + ') ' + (c >= 0 ? '+ ' + c : '- ' + (-c)) + '|}{\\sqrt{' + a + '^{2} + ' + b + '^{2}}}' },
+      { text: 'The denominator is $\\sqrt{' + (a * a + b * b) + '} = ' + H + '$. Simplify the fraction.' },
+    ],
+    steps: [
+      { lead: 'Substitute the point into $ax + by + c$ and take the absolute value.', tex: '|' + a + '(' + x0 + ') + ' + b + '(' + y0 + ') ' + (c >= 0 ? '+ ' + c : '- ' + (-c)) + '| = |' + (a * x0 + b * y0 + c) + '| = ' + Math.abs(k * H) },
+      { lead: 'Divide by $\\sqrt{a^{2} + b^{2}}$. Here $\\sqrt{' + (a * a + b * b) + '} = ' + H + '$.', tex: 'd = \\frac{' + Math.abs(k * H) + '}{' + H + '} = ' + ans },
+    ],
+  };
+});
+addHard(coordTemplates, function (r) {
+  const t = r.int(-2, 3), k = r.int(1, 4), c1 = -2 * t + 2 * k, c2 = t + 2 * k, ans = 3 * k * k;
+  const l1 = 'y = 2x ' + (c1 >= 0 ? '+ ' + c1 : '- ' + (-c1)), l2 = 'y = -x ' + (c2 >= 0 ? '+ ' + c2 : '- ' + (-c2));
+  return {
+    prompt: 'The lines $' + l1 + '$, $' + l2 + '$ and $y = 0$ form a triangle. Find its area.',
+    tex: l1 + ', \\quad ' + l2 + ', \\quad y = 0', correct: String(ans),
+    wrongs: numWrongs(ans, [6 * k * k, ans + k, k * k, 3 * k, ans * 2]),
+    difficulty: 4,
+    hints: [
+      { text: 'Sketch the three lines. Two sides meet the $x$-axis, and the third side is the part of $y = 0$ between those two points.' },
+      { text: 'Find the three vertices: the meeting point of the two sloping lines, and the two $x$-intercepts.' },
+      { text: 'Once you have the base on the $x$-axis and the height, use area $= \\frac{1}{2} \\times \\text{base} \\times \\text{height}$.' },
+    ],
+    steps: [
+      { lead: 'Find where the two sloping lines meet.', tex: '2x ' + (c1 >= 0 ? '+ ' + c1 : '- ' + (-c1)) + ' = -x ' + (c2 >= 0 ? '+ ' + c2 : '- ' + (-c2)) + ' \\Rightarrow x = ' + t + ', \\ y = ' + (2 * k) },
+      { lead: 'Find the $x$-intercepts of the two sloping lines.', tex: l1 + ' \\Rightarrow x = ' + (t - k) + ', \\qquad ' + l2 + ' \\Rightarrow x = ' + (t + 2 * k) },
+      { lead: 'The base on the $x$-axis runs from $x = ' + (t - k) + '$ to $x = ' + (t + 2 * k) + '$, so its length is $' + (3 * k) + '$. The height is the $y$-coordinate of the meeting point, $' + (2 * k) + '$.', tex: '\\text{base} = ' + (3 * k) + ', \\quad \\text{height} = ' + (2 * k) },
+      { lead: 'Multiply.', tex: '\\text{Area} = \\frac{1}{2} \\times ' + (3 * k) + ' \\times ' + (2 * k) + ' = ' + ans },
+    ],
+  };
+});
+addHard(coordTemplates, function (r) {
+  const pair = r.pick([[2, 4], [4, 2], [6, 2], [2, 6]]), dx = pair[0], dy = pair[1];
+  const xM = 6 * r.nz(-2, 2), yM = r.int(-4, 4);
+  const x1 = xM - dx / 2, x2 = xM + dx / 2, y1 = yM - dy / 2, y2 = yM + dy / 2;
+  const f = dx / dy, g = dy / dx, k = yM + f * xM;
+  return {
+    prompt: 'The points $A(' + x1 + ', ' + y1 + ')$ and $B(' + x2 + ', ' + y2 + ')$ are joined. The perpendicular bisector of $AB$ meets the $y$-axis at $(0, k)$. Find $k$.',
+    tex: 'A(' + x1 + ', ' + y1 + '), \\quad B(' + x2 + ', ' + y2 + ')', correct: String(k),
+    wrongs: numWrongs(k, [yM - f * xM, yM + g * xM, yM - g * xM, k + 2, k - 2]),
+    difficulty: 4,
+    hints: [
+      { text: 'The perpendicular bisector passes through the midpoint of $AB$, and its gradient is the negative reciprocal of the gradient of $AB$.' },
+      { text: 'Midpoint $M\\left(' + xM + ', ' + yM + '\\right)$. Gradient of $AB$ is $\\frac{' + dy + '}{' + dx + '} = ' + (dy / dx) + '$, so the perpendicular gradient is $-' + fracTex(dx, dy) + '$.' },
+      { text: 'Write $y - y_M = m(x - x_M)$ and put $x = 0$ to get the $y$-intercept.' },
+    ],
+    steps: [
+      { lead: 'Find the midpoint and the gradient of $AB$.', tex: 'M(' + xM + ', ' + yM + '), \\quad m_{AB} = \\frac{' + dy + '}{' + dx + '} = ' + (dy / dx) },
+      { lead: 'The perpendicular gradient is $-\\frac{1}{m_{AB}}$.', tex: 'm_{\\perp} = -' + fracTex(dx, dy) },
+      { lead: 'Use the line through $M$ with gradient $m_{\\perp}$, then set $x = 0$.', tex: 'y = ' + yM + ' - \\left(' + fracTex(dx, dy) + '\\right)(0 - ' + xM + ') = ' + k },
+    ],
+  };
+});
+addHard(coordTemplates, function (r) {
+  const t = r.pick([[3, 4, 5], [4, 3, 5], [5, 12, 13]]), p = t[0], q = t[1], h = t[2];
+  const k = r.int(1, 4), rad = q * k, c = h * k;
+  const mTex = q === 1 ? String(p) : '\\frac{' + p + '}{' + q + '}';
+  return {
+    prompt: 'The line $y = ' + mTex + 'x + c$ with $c > 0$ is a tangent to the circle $x^{2} + y^{2} = ' + (rad * rad) + '$. Find the value of $c$.',
+    tex: 'y = ' + mTex + 'x + c, \\quad x^{2} + y^{2} = ' + (rad * rad), correct: String(c),
+    wrongs: numWrongs(c, [rad, rad * p / q, c + 1, c - 1, h * k * k]),
+    difficulty: 4,
+    hints: [
+      { text: 'A tangent meets the circle at exactly one point. Substitute $y = mx + c$ into the circle equation and set the discriminant to zero.' },
+      { text: 'You get $(1 + m^{2})x^{2} + 2mc\\,x + (c^{2} - r^{2}) = 0$. For one repeated root, the discriminant is zero.', tex: '(2mc)^{2} - 4(1 + m^{2})(c^{2} - r^{2}) = 0' },
+      { text: 'Simplify to $c^{2} = r^{2}(1 + m^{2})$. Use the right triangle with legs $' + p + '$, $' + q + '$, hypotenuse $' + h + '$ to handle $1 + m^{2}$.' },
+    ],
+    steps: [
+      { lead: 'Substitute the line into the circle.', tex: 'x^{2} + \\left(' + mTex + 'x + c\\right)^{2} = ' + (rad * rad) + ' \\Rightarrow \\left(1 + \\frac{' + p * p + '}{' + q * q + '}\\right)x^{2} + \\frac{' + 2 * p + '}{' + q + '}c\\,x + c^{2} - ' + (rad * rad) + ' = 0' },
+      { lead: 'Set the discriminant to zero. This gives $c^{2} = r^{2}\\left(1 + m^{2}\\right)$.', tex: 'c^{2} = ' + (rad * rad) + '\\left(1 + \\frac{' + p * p + '}{' + q * q + '}\\right) = ' + (rad * rad) + ' \\times \\frac{' + (h * h) + '}{' + (q * q) + '} = ' + (c * c) },
+      { lead: 'Take the positive root because $c > 0$.', tex: 'c = ' + c },
+    ],
+  };
+});
+addHard(coordTemplates, function (r) {
+  const t = r.pick([[3, 4, 5], [4, 3, 5], [6, 8, 10], [8, 6, 10], [5, 12, 13]]), dx = t[0], dy = t[1], D = t[2];
+  const rad = r.int(1, 3), sx = r.pick([-1, 1]), sy = r.pick([-1, 1]);
+  const a = r.int(-3, 3), b = r.int(-3, 3), hx = sx * dx, hy = sy * dy;
+  const px = a + hx, py = b + hy, ans = D - rad;
+  return {
+    prompt: 'Find the shortest distance from the point $P(' + px + ', ' + py + ')$ to the circle with equation $(x ' + (a >= 0 ? '- ' + a : '+ ' + (-a)) + ')^{2} + (y ' + (b >= 0 ? '- ' + b : '+ ' + (-b)) + ')^{2} = ' + (rad * rad) + '$.' + ' Give the answer as an exact number.',
+    tex: '(x ' + (a >= 0 ? '- ' + a : '+ ' + (-a)) + ')^{2} + (y ' + (b >= 0 ? '- ' + b : '+ ' + (-b)) + ')^{2} = ' + (rad * rad), correct: String(ans),
+    wrongs: numWrongs(ans, [D, D + rad, ans + 1, rad, D - rad * rad]),
+    difficulty: 4,
+    hints: [
+      { text: 'The shortest path from $P$ to the circle is along the line from $P$ to the centre of the circle. It meets the circle at the near side.' },
+      { text: 'Find the distance from $P$ to the centre $(' + a + ', ' + b + ')$ first.' },
+      { text: 'Subtract the radius from the distance to the centre.' },
+    ],
+    steps: [
+      { lead: 'Read off the centre and radius: centre $(' + a + ', ' + b + ')$, radius $' + rad + '$.' },
+      { lead: 'Find the distance from $P$ to the centre.', tex: 'd = \\sqrt{(' + px + ' - ' + a + ')^{2} + (' + py + ' - ' + b + ')^{2}} = \\sqrt{' + (dx * dx) + ' + ' + (dy * dy) + '} = ' + D },
+      { lead: 'The nearest point of the circle is one radius closer, so subtract the radius.', tex: '\\text{shortest distance} = ' + D + ' - ' + rad + ' = ' + ans },
+    ],
+  };
+});
+
+/* Differentiation: harder multi-step types */
+addHard(diffTemplates, function (r) {
+  const t = r.int(1, 3), a = 3 * t * t, c = 3 * t, ans = 'k < -' + c + ' \\text{ or } k > ' + c;
+  return {
+    prompt: 'The curve $y = x^{3} + kx^{2} + ' + a + 'x$ has two distinct stationary points. Find the complete set of possible values of $k$.',
+    tex: 'y = x^{3} + kx^{2} + ' + a + 'x', correct: ans,
+    wrongs: ['-' + c + ' < k < ' + c, '-' + c + ' \\le k \\le ' + c, 'k > ' + c, 'k < -' + c, 'k < -' + a + ' \\text{ or } k > ' + a], difficulty: 4,
+    hints: [
+      { text: 'Stationary points are where $\\frac{dy}{dx} = 0$. Two distinct stationary points means this quadratic has two distinct real roots.' },
+      { text: 'Differentiate and write down the discriminant of $3x^{2} + 2kx + ' + a + ' = 0$.', tex: '\\Delta = (2k)^{2} - 4(3)(' + a + ')' },
+      { text: 'Set the discriminant greater than zero, then solve the inequality in $k$. Recall $k^{2} > ' + (c * c) + '$ gives $k < -' + c + '$ or $k > ' + c + '$.' },
+    ],
+    steps: [
+      { lead: 'Differentiate and set the gradient to zero.', tex: '\\frac{dy}{dx} = 3x^{2} + 2kx + ' + a + ' = 0' },
+      { lead: 'Two distinct real roots need a positive discriminant.', tex: '(2k)^{2} - 4(3)(' + a + ') > 0 \\Rightarrow 4k^{2} > ' + (12 * a) + ' \\Rightarrow k^{2} > ' + (c * c) },
+      { lead: 'Take square roots. The inequality $k^{2} > ' + (c * c) + '$ holds outside the interval between the roots.', tex: ans },
+    ],
+  };
+});
+addHard(diffTemplates, function (r) {
+  const m = r.nz(-3, 3), p = 2 * m, a = -3 * m, q = r.int(-3, 8), b = q + 4 * m * m * m, ans = a + b;
+  return {
+    prompt: 'The curve $y = x^{3} + ax^{2} + b$ has a stationary point at $(' + p + ', ' + q + ')$. Find $a + b$.',
+    tex: 'y = x^{3} + ax^{2} + b, \\quad (' + p + ', ' + q + ')', correct: String(ans),
+    wrongs: numWrongs(ans, [a, b, q, -a + b, ans + 2]), difficulty: 4,
+    hints: [
+      { text: 'A stationary point means the gradient is zero there. Also the point lies on the curve.' },
+      { text: 'Differentiate: $3x^{2} + 2ax = 0$ at $x = ' + p + '$. Solve this for $a$.' },
+      { text: 'Then substitute $x = ' + p + '$, $y = ' + q + '$ into $y = x^{3} + ax^{2} + b$ to find $b$.' },
+    ],
+    steps: [
+      { lead: 'The gradient is zero at $x = ' + p + '$.', tex: '3(' + p + ')^{2} + 2a(' + p + ') = 0 \\Rightarrow a = ' + a },
+      { lead: 'The point is on the curve.', tex: '(' + p + ')^{3} + (' + a + ')(' + p + ')^{2} + b = ' + q + ' \\Rightarrow b = ' + b },
+      { lead: 'Add $a$ and $b$.', tex: 'a + b = ' + a + ' + ' + b + ' = ' + ans },
+    ],
+  };
+});
+addHard(diffTemplates, function (r) {
+  const c = r.int(1, 4), n = r.pick([1, 2, 3]), k = n * n, ans = 5 * c * n * n * n;
+  return {
+    prompt: 'Find the gradient of the curve $y = ' + (2 * c) + 'x^{2}\\sqrt{x}$ at the point where $x = ' + k + '$.',
+    tex: 'y = ' + (2 * c) + 'x^{2}\\sqrt{x}', correct: String(ans),
+    wrongs: numWrongs(ans, [5 * c * n * n, 10 * c * n * n * n, 2 * c * n * n * n, 4 * c * n * n * n, ans + 2]), difficulty: 4,
+    hints: [
+      { text: 'Rewrite the square root as a power of $x$ before you differentiate.', tex: 'x^{2}\\sqrt{x} = x^{2} \\cdot x^{1/2} = x^{5/2}' },
+      { text: 'Differentiate using $\\frac{d}{dx}(x^{n}) = nx^{n-1}$.' },
+      { text: 'Now substitute $x = ' + k + '$. Note that $' + k + ' = ' + n + '^{2}$, so $x^{3/2} = ' + n + '^{3}$.' },
+    ],
+    steps: [
+      { lead: 'Rewrite the curve as a power of $x$.', tex: 'y = ' + (2 * c) + 'x^{5/2}' },
+      { lead: 'Differentiate.', tex: '\\frac{dy}{dx} = ' + (2 * c) + ' \\times \\frac{5}{2} x^{3/2} = ' + (5 * c) + 'x^{3/2}' },
+      { lead: 'Substitute $x = ' + k + '$.', tex: '\\frac{dy}{dx} = ' + (5 * c) + ' \\times (' + n + ')^{3} = ' + ans },
+    ],
+  };
+});
+addHard(diffTemplates, function (r) {
+  const m = r.int(1, 3), a = 3 * m, ans = 4 * m * m * m;
+  return {
+    prompt: 'The curve $y = x(x - ' + a + ')^{2}$ has a local maximum. Find the $y$-coordinate of this local maximum.',
+    tex: 'y = x(x - ' + a + ')^{2}', correct: String(ans),
+    wrongs: numWrongs(ans, [0, 27 * m * m * m, 4 * m, 12 * m * m, ans + 2]), difficulty: 4,
+    hints: [
+      { text: 'Expand the bracket, or use the product rule, to find $\\frac{dy}{dx}$.' },
+      { text: 'Show that $\\frac{dy}{dx} = (x - ' + a + ')(3x - ' + a + ')$. The stationary points are at $x = ' + a + '$ and $x = ' + m + '$.' },
+      { text: 'Check which one is the maximum, then substitute it into $y$.' },
+    ],
+    steps: [
+      { lead: 'Differentiate with the product rule.', tex: '\\frac{dy}{dx} = (x - ' + a + ')^{2} + 2x(x - ' + a + ') = (x - ' + a + ')(3x - ' + a + ')' },
+      { lead: 'Stationary points at $x = ' + a + '$ and $x = ' + m + '$. The gradient is positive for $x < ' + m + '$, negative between $' + m + '$ and $' + a + '$, and positive again after $' + a + '$. So the local maximum is at $x = ' + m + '$.', tex: 'x = ' + m },
+      { lead: 'Substitute $x = ' + m + '$.', tex: 'y = ' + m + '(' + m + ' - ' + a + ')^{2} = ' + ans },
+    ],
+  };
+});
+addHard(diffTemplates, function (r) {
+  const m = r.int(2, 6), c = r.int(-4, 4), ans = m + c - 1;
+  const line = 'y = ' + m + 'x' + term(c, 0);
+  return {
+    prompt: 'The line $' + line + '$ is a tangent to the curve $y = x^{3} + ax^{2} + bx$ at the point where $x = 1$. Find $a + b$.',
+    tex: line + ', \\quad y = x^{3} + ax^{2} + bx', correct: String(ans),
+    wrongs: numWrongs(ans, [m + c + 1, m - c - 1, m + c, c - 1, ans + 2]), difficulty: 4,
+    hints: [
+      { text: 'A tangency gives two facts at $x = 1$: the curve has the same $y$-value as the line, and the same gradient as the line.' },
+      { text: 'Write both equations: $1 + a + b = ' + (m + c) + '$ and $3 + 2a + b = ' + m + '$.' },
+      { text: 'Subtract the first from the second to find $a$, then find $b$.' },
+    ],
+    steps: [
+      { lead: 'The point on the line at $x = 1$ is $(' + 1 + ', ' + (m + c) + ')$, so the curve passes through it.', tex: '1 + a + b = ' + (m + c) },
+      { lead: 'The gradient of the curve at $x = 1$ equals the gradient of the line.', tex: '3 + 2a + b = ' + m },
+      { lead: 'Subtract the first equation from the second.', tex: '2 + a = ' + (m - (m + c)) + ' \\Rightarrow a = ' + (-c - 2) },
+      { lead: 'Then find $b$ and add.', tex: 'b = ' + (m + c - 1 - (-c - 2)) + ', \\quad a + b = ' + ans },
+    ],
+  };
+});
+addHard(diffTemplates, function (r) {
+  const p = r.int(1, 3), a = r.int(-3 * p + 1, 5), b = -3 * p * p - 2 * a * p, ans = -2 * p * p * p - a * p * p;
+  return {
+    prompt: 'The curve $y = x^{3} + ax^{2} + bx$ has a local minimum at $x = ' + p + '$. Given that $a = ' + a + '$, find the $y$-coordinate of this local minimum.',
+    tex: 'y = x^{3} ' + term(a, 2) + ' + bx', correct: String(ans),
+    wrongs: numWrongs(ans, [-ans, p * p * p, a * p * p, -2 * p * p * p + a * p * p, ans + 1]), difficulty: 4,
+    hints: [
+      { text: 'At a local minimum the gradient is zero, so substitute $x = ' + p + '$ into $\\frac{dy}{dx}$ and set it to 0. This gives $b$.' },
+      { text: 'Then substitute $x = ' + p + '$ into the equation of the curve.' },
+      { text: 'Check it is a minimum: $\\frac{d^{2}y}{dx^{2}} = 6x + 2a$ must be positive at $x = ' + p + '$.' },
+    ],
+    steps: [
+      { lead: 'Differentiate and use $y\'(' + p + ') = 0$.', tex: '3(' + p + ')^{2} + 2(' + a + ')(' + p + ') + b = 0 \\Rightarrow b = ' + b },
+      { lead: 'Substitute $x = ' + p + '$ into the curve.', tex: 'y = (' + p + ')^{3} + (' + a + ')(' + p + ')^{2} + (' + b + ')(' + p + ') = ' + ans },
+      { lead: 'The second derivative is $6(' + p + ') + 2(' + a + ') = ' + (6 * p + 2 * a) + ' > 0$, so this stationary point is indeed a minimum.', tex: 'y = ' + ans },
+    ],
+  };
+});
+
+/* Exponentials and logarithms: harder multi-step types */
+addHard(expLogTemplates, function (r) {
+  const a = r.int(0, 1), b = r.int(a + 1, 3), S = Math.pow(2, a) + Math.pow(2, b), P = Math.pow(2, a + b), ans = a + b;
+  return {
+    prompt: 'Solve $4^{x} - ' + S + ' \\cdot 2^{x} + ' + P + ' = 0$. Find the sum of all real solutions.',
+    tex: '4^{x} - ' + S + ' \\cdot 2^{x} + ' + P + ' = 0', correct: String(ans),
+    wrongs: numWrongs(ans, [a, b, S, P, ans + 1]), difficulty: 4,
+    hints: [
+      { text: 'Notice that $4^{x} = (2^{x})^{2}$. Substitute $u = 2^{x}$ to turn the equation into a quadratic in $u$.' },
+      { text: 'Factorise the quadratic. Both roots should be positive powers of 2.' },
+      { text: 'Each positive root $u$ gives one solution $x = \\log_2 u$. Add the two values of $x$.' },
+    ],
+    steps: [
+      { lead: 'Let $u = 2^{x}$. Then $4^{x} = u^{2}$.', tex: 'u^{2} - ' + S + 'u + ' + P + ' = 0' },
+      { lead: 'Factorise.', tex: '(u - ' + Math.pow(2, a) + ')(u - ' + Math.pow(2, b) + ') = 0 \\Rightarrow u = ' + Math.pow(2, a) + ' \\text{ or } u = ' + Math.pow(2, b) },
+      { lead: 'Both roots are positive, so both give real $x$.', tex: '2^{x} = ' + Math.pow(2, a) + ' \\Rightarrow x = ' + a + ', \\qquad 2^{x} = ' + Math.pow(2, b) + ' \\Rightarrow x = ' + b },
+      { lead: 'Add the solutions.', tex: a + ' + ' + b + ' = ' + ans },
+    ],
+  };
+});
+addHard(expLogTemplates, function (r) {
+  const cases = [[2, 3, 5], [2, 4, 3], [3, 2, 4], [3, 2, 5], [5, 2, 3], [2, 2, 7], [2, 3, 7], [3, 3, 2], [5, 2, 7], [7, 2, 5]];
+  const c = r.pick(cases), base = c[0], m = c[1], n = c[2];
+  const ans = '\\frac{1}{' + m + '}\\log_' + base + ' ' + n;
+  return {
+    prompt: 'Solve $' + base + '^{' + m + 'x} = ' + n + '$.',
+    tex: base + '^{' + m + 'x} = ' + n, correct: ans,
+    wrongs: wrongList(ans, [m + '\\log_' + base + ' ' + n, '\\log_' + base + ' ' + n, '\\frac{1}{' + m + '}\\log_' + n + ' ' + base, '\\log_' + base + ' ' + (n * m), '\\frac{1}{' + (m + 1) + '}\\log_' + base + ' ' + n, '\\log_' + base + ' ' + n + ' - ' + m]), difficulty: 3,
+    hints: [
+      { text: 'Take logarithms to base $' + base + '$ of both sides.' },
+      { text: 'Use $\\log_' + base + '(' + base + '^{' + m + 'x}) = ' + m + 'x$.', tex: m + 'x = \\log_' + base + ' ' + n },
+      { text: 'Divide by $' + m + '$. The answer is between 0 and 1 because $1 < ' + n + ' < ' + base + '^{' + m + '}$.' },
+    ],
+    steps: [
+      { lead: 'Take $\\log_' + base + '$ of both sides.', tex: '\\log_' + base + '(' + base + '^{' + m + 'x}) = \\log_' + base + ' ' + n },
+      { lead: 'Use the power law, then divide by $' + m + '$.', tex: m + 'x = \\log_' + base + ' ' + n + ' \\Rightarrow x = ' + ans },
+    ],
+  };
+});
+addHard(expLogTemplates, function (r) {
+  const c = r.int(2, 6), a = 8 - c, B = c - 1;
+  return {
+    prompt: 'Solve $\\log_2(x + ' + a + ') + \\log_2(x - ' + B + ') = 3$.',
+    tex: '\\log_2(x + ' + a + ') + \\log_2(x - ' + B + ') = 3', correct: String(c),
+    wrongs: numWrongs(c, [B, c - 1, c + 1, a, c - 9, 2 * c]), difficulty: 4,
+    hints: [
+      { text: 'Combine the two logarithms into one using $\\log a + \\log b = \\log(ab)$.' },
+      { text: 'Rewrite $\\log_2(\\text{something}) = 3$ as $\\text{something} = 2^{3} = 8$.', tex: '(x + ' + a + ')(x - ' + B + ') = 8' },
+      { text: 'Expand and factorise. One root makes $x - ' + B + '$ negative or zero, so reject it.' },
+    ],
+    steps: [
+      { lead: 'Combine the logarithms and remove them.', tex: '\\log_2\\left((x + ' + a + ')(x - ' + B + ')\\right) = 3 \\Rightarrow (x + ' + a + ')(x - ' + B + ') = 8' },
+      { lead: 'Expand and collect terms.', tex: 'x^{2} + ' + (a - B) + 'x - ' + (a * B + 8) + ' = 0' },
+      { lead: 'Factorise.', tex: '(x - ' + c + ')(x + ' + (9 - c) + ') = 0' },
+      { lead: 'The second root gives $x - ' + B + ' = -8 < 0$, which is not allowed in a logarithm. So only the first root is valid.', tex: 'x = ' + c },
+    ],
+  };
+});
+addHard(expLogTemplates, function (r) {
+  const cases = [
+    ['\\log_2 45', '2p + q', '45 = 3^{2} \\times 5', ['p + 2q', '2p - q', 'p + q', '2pq', 'pq^{2}']],
+    ['\\log_2 75', 'p + 2q', '75 = 3 \\times 5^{2}', ['2p + q', '2q - p', 'p + q', '2pq', 'p^{2}q']],
+    ['\\log_2 12', '2 + p', '12 = 2^{2} \\times 3', ['2p', 'p + 1', '2 + 2p', 'p - 2', '4p']],
+    ['\\log_2 30', '1 + p + q', '30 = 2 \\times 3 \\times 5', ['p + q', '2 + p + q', '1 + pq', 'p + q - 1', '3 + p + q']],
+    ['\\log_2 \\frac{3}{5}', 'p - q', '\\frac{3}{5} = 3 \\div 5', ['q - p', 'p + q', '\\frac{p}{q}', 'pq', 'q - p + 1']],
+    ['\\log_2 60', '2 + p + q', '60 = 2^{2} \\times 3 \\times 5', ['1 + p + q', '2 + pq', 'p + q', '2p + q', '4 + p + q']],
+    ['\\log_2 \\frac{9}{5}', '2p - q', '\\frac{9}{5} = 3^{2} \\div 5', ['p^{2} - q', '2p + q', 'p - 2q', '2(p - q)', '\\frac{p^{2}}{q}']],
+    ['\\log_2 15', 'p + q', '15 = 3 \\times 5', ['pq', 'p - q', '2p + 2q', '1 + p + q', 'p + q + 1']],
+  ];
+  const c = r.pick(cases);
+  return {
+    prompt: 'Given that $\\log_2 3 = p$ and $\\log_2 5 = q$, find $' + c[0] + '$ in terms of $p$ and $q$.',
+    tex: '\\log_2 3 = p, \\quad \\log_2 5 = q', correct: c[1], wrongs: c[3], difficulty: 3,
+    hints: [
+      { text: 'Write the number as a product or quotient of powers of 2, 3 and 5.' },
+      { text: 'Use $\\log(xy) = \\log x + \\log y$, $\\log\\frac{x}{y} = \\log x - \\log y$ and $\\log(x^{k}) = k\\log x$. Remember $\\log_2 2 = 1$.' },
+      { text: 'Now replace $\\log_2 3$ by $p$ and $\\log_2 5$ by $q$.' },
+    ],
+    steps: [
+      { lead: 'Write the number using powers of 2, 3 and 5.', tex: c[2] },
+      { lead: 'Apply the log laws, then substitute $\\log_2 3 = p$, $\\log_2 5 = q$ and $\\log_2 2 = 1$.', tex: c[0] + ' = ' + c[1] },
+    ],
+  };
+});
+addHard(expLogTemplates, function (r) {
+  const m = r.int(2, 4), n = r.int(m + 1, 5), S = m + n, P = m * n, ans = '\\ln ' + P;
+  return {
+    prompt: 'Solve $e^{2x} - ' + S + 'e^{x} + ' + P + ' = 0$. Find the sum of all real solutions.',
+    tex: 'e^{2x} - ' + S + 'e^{x} + ' + P + ' = 0', correct: ans,
+    wrongs: wrongList(ans, ['\\ln ' + S, '\\ln ' + m + ' \\cdot \\ln ' + n, '\\frac{1}{2}\\ln ' + P, String(P), '\\ln ' + (P + 1)]), difficulty: 4,
+    hints: [
+      { text: 'Let $u = e^{x}$. Then $e^{2x} = u^{2}$ and the equation is a quadratic in $u$.' },
+      { text: 'Factorise the quadratic. The roots are $u = ' + m + '$ and $u = ' + n + '$, so $x = \\ln ' + m + '$ or $x = \\ln ' + n + '$.' },
+      { text: 'Add the two solutions using $\\ln a + \\ln b = \\ln(ab)$.' },
+    ],
+    steps: [
+      { lead: 'Let $u = e^{x}$ and factorise.', tex: 'u^{2} - ' + S + 'u + ' + P + ' = 0 \\Rightarrow (u - ' + m + ')(u - ' + n + ') = 0' },
+      { lead: 'Both roots are positive, so solve $e^{x} = ' + m + '$ and $e^{x} = ' + n + '$.', tex: 'x = \\ln ' + m + ' \\quad \\text{or} \\quad x = \\ln ' + n },
+      { lead: 'Add the solutions with a log law.', tex: '\\ln ' + m + ' + \\ln ' + n + ' = \\ln(' + m + ' \\times ' + n + ') = ' + ans },
+    ],
+  };
+});
+addHard(expLogTemplates, function (r) {
+  const c = r.int(3, 6), b = r.int(1, Math.min(3, c - 2)), a = c * c - 2 * c - 2 * b;
+  return {
+    prompt: 'Solve $\\log_2(x^{2} - ' + a + ') = \\log_2(x + ' + b + ') + 1$.',
+    tex: '\\log_2(x^{2} - ' + a + ') = \\log_2(x + ' + b + ') + 1', correct: String(c),
+    wrongs: numWrongs(c, [2 - c, c + 1, c - 1, c + b, 2 * (c + b)]), difficulty: 4,
+    hints: [
+      { text: 'Write $1$ as $\\log_2 2$, then combine the right-hand side into one logarithm.' },
+      { text: 'Removing the logarithms gives $x^{2} - ' + a + ' = 2(x + ' + b + ')$.' },
+      { text: 'Solve the quadratic, then check both roots in the original equation: $x^{2} - ' + a + ' > 0$ and $x + ' + b + ' > 0$.' },
+    ],
+    steps: [
+      { lead: 'Combine the right-hand side and remove the logarithms.', tex: 'x^{2} - ' + a + ' = 2(x + ' + b + ') \\Rightarrow x^{2} - 2x - ' + (a + 2 * b) + ' = 0' },
+      { lead: 'Factorise.', tex: '(x - ' + c + ')(x + ' + (c - 2) + ') = 0 \\Rightarrow x = ' + c + ' \\text{ or } x = ' + (2 - c) },
+      { lead: 'Check the second root: $x + ' + b + ' = ' + (2 - c + b) + ' \\le 0$, so it is not in the domain of $\\log_2(x + ' + b + ')$. Reject it.', tex: 'x = ' + c },
+    ],
+  };
+});
+
+/* Functions and graphs: harder multi-step types */
+addHard(functionTemplates, function (r) {
+  const s = r.int(3, 7), b = r.int(1, 3), a = r.int(1, 6), k = s * s - a;
+  if (s <= b) return null;
+  return {
+    prompt: 'The functions are $f(x) = x^{2} - ' + a + '$ and $g(x) = x + ' + b + '$. Solve $f(g(x)) = ' + k + '$.',
+    tex: 'f(x) = x^{2} - ' + a + ', \\quad g(x) = x + ' + b + ', \\quad f(g(x)) = ' + k, correct: String(s - b),
+    wrongs: numWrongs(s - b, [-s - b, s + b, s, s - b + 2, k - a]), difficulty: 3,
+    hints: [
+      { text: 'First write $f(g(x))$ by putting $g(x)$ into $f$.', tex: 'f(g(x)) = (x + ' + b + ')^{2} - ' + a },
+      { text: 'Set the result equal to $' + k + '$ and add $' + a + '$ to both sides.', tex: '(x + ' + b + ')^{2} = ' + (k + a) },
+      { text: 'Take square roots: $x + ' + b + ' = \\pm ' + s + '$. The question gives one value, so check which sign fits.' },
+    ],
+    steps: [
+      { lead: 'Form the composite function.', tex: 'f(g(x)) = (x + ' + b + ')^{2} - ' + a },
+      { lead: 'Set it equal to $' + k + '$.', tex: '(x + ' + b + ')^{2} = ' + (k + a) + ' = ' + s + '^{2}' },
+      { lead: 'So $x + ' + b + ' = ' + s + '$ or $x + ' + b + ' = -' + s + '$. The question asks for the single solution $x = ' + s + ' - ' + b + '$.', tex: 'x = ' + (s - b) },
+    ],
+  };
+});
+addHard(functionTemplates, function (r) {
+  const b = r.pick([1, 2]), c = r.pick([1, 2]), d = r.int(-2, 2), t = r.pick([-2, -1, 2, 3, 4]);
+  const num = 2 * c * b + d - 3 * c * t, ans = fracTex(num, 3);
+  return {
+    prompt: 'The function $f$ satisfies $f(x) + 2f(' + (b === 1 ? '1 - x' : '2 - x') + ') = ' + (c === 1 ? 'x' : '2x') + (d === 0 ? '' : (d > 0 ? ' + ' + d : ' - ' + (-d))) + '$ for all real $x$. Find $f(' + t + ')$.',
+    tex: 'f(x) + 2f(' + (b === 1 ? '1 - x' : '2 - x') + ') = ' + (c === 1 ? 'x' : '2x') + (d === 0 ? '' : (d > 0 ? ' + ' + d : ' - ' + (-d))), correct: ans,
+    wrongs: wrongList(ans, [fracTex(c * t + d, 3), fracTex(-num, 3), fracTex(2 * c * b - c * t + d, 3), fracTex(num + 3, 3), fracTex(2 * c * t + d, 3)]), difficulty: 5,
+    hints: [
+      { text: 'Put $x = ' + t + '$ in the equation. This gives one equation with $f(' + t + ')$ and $f(' + (b - t) + ')$.' },
+      { text: 'Now put $x = ' + (b - t) + '$. The bracket becomes $' + t + '$ again, so you get a second equation with the same two unknowns.' },
+      { text: 'Solve the two simultaneous equations for $f(' + t + ')$.' },
+    ],
+    steps: [
+      { lead: 'Put $x = ' + t + '$.', tex: 'f(' + t + ') + 2f(' + (b - t) + ') = ' + (c * t + d) },
+      { lead: 'Put $x = ' + (b - t) + '$.', tex: 'f(' + (b - t) + ') + 2f(' + t + ') = ' + (c * (b - t) + d) },
+      { lead: 'Subtract the first equation from twice the second to eliminate $f(' + (b - t) + ')$.', tex: '3f(' + t + ') = ' + (2 * c * (b - t) + 2 * d - c * t - d) },
+      { lead: 'Divide by 3.', tex: 'f(' + t + ') = ' + ans },
+    ],
+  };
+});
+addHard(functionTemplates, function (r) {
+  const m = r.int(1, 3), c = m * (m + 1), ans = 'k < -' + m + ' \\text{ or } k > ' + (m + 1);
+  return {
+    prompt: 'The equation $x^{2} - 2kx + k + ' + c + ' = 0$ has two distinct real roots. Find the complete set of possible values of $k$.',
+    tex: 'x^{2} - 2kx + k + ' + c + ' = 0', correct: ans,
+    wrongs: ['-' + m + ' < k < ' + (m + 1), '-' + m + ' \\le k \\le ' + (m + 1), 'k < -' + (m + 1) + ' \\text{ or } k > ' + m, 'k > ' + (m + 1), 'k < -' + m], difficulty: 4,
+    hints: [
+      { text: 'Two distinct real roots means the discriminant $b^{2} - 4ac$ is greater than zero.' },
+      { text: 'Here $a = 1$, $b = -2k$ and $c = k + ' + c + '$. Substitute and simplify.', tex: '(-2k)^{2} - 4(1)(k + ' + c + ') > 0' },
+      { text: 'You should get $k^{2} - k - ' + c + ' > 0$. Factorise it, then solve the inequality.' },
+    ],
+    steps: [
+      { lead: 'Write the discriminant and simplify.', tex: '4k^{2} - 4(k + ' + c + ') > 0 \\Rightarrow k^{2} - k - ' + c + ' > 0 \\Rightarrow (k + ' + m + ')(k - ' + (m + 1) + ') > 0' },
+      { lead: 'The parabola opens upwards, so the product is positive outside the roots.', tex: ans },
+    ],
+  };
+});
+addHard(functionTemplates, function (r) {
+  const p = r.nz(-4, 4), m = r.int(-3, 6), b = m + p * p, ans = -p + b;
+  return {
+    prompt: 'The function $f(x) = x^{2} + 2ax + b$ has minimum value $' + m + '$ when $x = ' + p + '$. Find $a + b$.',
+    tex: 'f(x) = x^{2} + 2ax + b', correct: String(ans),
+    wrongs: numWrongs(ans, [m, -p + p * p, b, p + b, m + p * p]), difficulty: 3,
+    hints: [
+      { text: 'The minimum of a quadratic is at its vertex. Either complete the square or use $f\'(' + p + ') = 0$.' },
+      { text: 'From $f\'(x) = 2x + 2a$ and $f\'(' + p + ') = 0$, find $a$.' },
+      { text: 'Then use $f(' + p + ') = ' + m + '$ to find $b$.' },
+    ],
+    steps: [
+      { lead: 'The vertex is at $x = ' + p + '$, so $f\'(' + p + ') = 0$.', tex: '2(' + p + ') + 2a = 0 \\Rightarrow a = ' + (-p) },
+      { lead: 'The minimum value is $f(' + p + ') = ' + m + '$.', tex: '(' + p + ')^{2} + 2(' + (-p) + ')(' + p + ') + b = ' + m + ' \\Rightarrow b = ' + b },
+      { lead: 'Add.', tex: 'a + b = ' + (-p) + ' + ' + b + ' = ' + ans },
+    ],
+  };
+});
+addHard(functionTemplates, function (r) {
+  const kind = r.int(0, 2), a = 2 * r.nz(-3, 3), b = r.int(-4, 4), p = r.nz(-3, 3), q = r.int(-4, 5), c = r.int(-4, 5);
+  let expr, nx, ny, ask, rule, wrongs;
+  if (kind === 0) {
+    expr = 'y = f(2x) ' + term(c, 0); nx = fracTex(a, 2); ny = String(b + c); ask = 'minimum'; rule = 'For $y = f(2x)$, the $x$-coordinate is divided by 2. Then the $y$-coordinate changes by $' + c + '$.';
+    wrongs = ['(' + a + ', ' + (b + c) + ')', '(' + (2 * a) + ', ' + (b + c) + ')', '(' + nx + ', ' + (b - c) + ')', '(' + a + ', ' + b + ')'];
+  } else if (kind === 1) {
+    expr = 'y = 3f(x ' + (p >= 0 ? '- ' + p : '+ ' + (-p)) + ') ' + term(q, 0); nx = String(a + p); ny = String(3 * b + q); ask = 'minimum'; rule = 'The bracket shifts the graph by $' + p + '$ in $x$. The factor 3 multiplies the $y$-coordinate, and then $' + q + '$ is added to it.';
+    wrongs = ['(' + (a - p) + ', ' + ny + ')', '(' + (a + p) + ', ' + (3 * b) + ')', '(' + (3 * a) + ', ' + ny + ')', '(' + a + ', ' + (3 * b + q) + ')'];
+  } else {
+    expr = 'y = -2f(x ' + (p >= 0 ? '+ ' + p : '- ' + (-p)) + ') ' + term(q, 0); nx = String(a - p); ny = String(-2 * b + q); ask = 'maximum'; rule = 'The bracket shifts the graph by $-' + p + '$ in $x$. The factor $-2$ flips the minimum into a maximum and multiplies the $y$-coordinate by $-2$.';
+    wrongs = ['(' + (a + p) + ', ' + ny + ')', '(' + (a - p) + ', ' + (2 * b + q) + ')', '(' + (2 * a) + ', ' + ny + ')', '(' + (a - p) + ', ' + (-2 * b - q) + ')'];
+  }
+  const ans = '(' + nx + ', ' + ny + ')';
+  return {
+    prompt: 'The curve $y = f(x)$ has a minimum point at $(' + a + ', ' + b + ')$. The curve $' + expr + '$ has a ' + ask + ' point. Find its coordinates.',
+    tex: 'y = f(x), \\quad \\text{minimum at } (' + a + ', ' + b + '), \\quad ' + expr, correct: ans,
+    wrongs: wrongList(ans, wrongs), difficulty: 4,
+    hints: [
+      { text: 'Track the point $(' + a + ', ' + b + ')$ through each change to the graph, one at a time.' },
+      { text: rule },
+      { text: 'Remember: changes inside the bracket affect $x$ and usually act in the opposite way to the sign; changes outside affect $y$ directly.' },
+    ],
+    steps: [
+      { lead: rule, tex: expr },
+      { lead: 'Apply the changes to the point $(' + a + ', ' + b + ')$.', tex: '(' + a + ', ' + b + ') \\mapsto ' + ans },
+    ],
+  };
+});
+addHard(functionTemplates, function (r) {
+  const a = r.int(2, 12), b = r.int(1, 12), s2 = a - b;
+  const count = s2 > 0 ? 4 : s2 === 0 ? 3 : 2;
+  return {
+    prompt: 'How many real solutions does the equation $|x^{2} - ' + a + '| = ' + b + '$ have?',
+    tex: '|x^{2} - ' + a + '| = ' + b, correct: String(count),
+    wrongs: wrongList(String(count), [String(2), String(3), String(4), String(0), String(6), String(count + 2)]), difficulty: 4,
+    hints: [
+      { text: 'Split the modulus into two equations: $x^{2} - ' + a + ' = ' + b + '$ and $x^{2} - ' + a + ' = -' + b + '$.' },
+      { text: 'Each equation has the form $x^{2} = c$. It has two solutions if $c > 0$, one solution if $c = 0$, and no solutions if $c < 0$.' },
+      { text: 'Here the two values of $c$ are $' + (a + b) + '$ and $' + (a - b) + '$. Count the solutions for each and add them.' },
+    ],
+    steps: [
+      { lead: 'Write $|x^{2} - ' + a + '| = ' + b + '$ as two equations.', tex: 'x^{2} = ' + (a + b) + ' \\quad \\text{or} \\quad x^{2} = ' + s2 },
+      { lead: 'The first gives two solutions because $' + (a + b) + ' > 0$. For the second, $' + s2 + ' ' + (s2 > 0 ? '> 0, so it gives two more' : s2 === 0 ? '= 0, so it gives one solution ($x = 0$)' : '< 0, so it gives no solutions') + '.', tex: 'x = \\pm\\sqrt{' + (a + b) + '}' + (s2 > 0 ? ',\\ \\pm\\sqrt{' + s2 + '}' : s2 === 0 ? ',\\ 0' : '') },
+      { lead: 'Add the counts.', tex: '\\text{Total: } ' + count },
+    ],
+  };
+});
+
+/* Geometry: harder multi-step types */
+addHard(geometryTemplates, function (r) {
+  const s = 2 * r.int(2, 7), area = s * s, q = area / 4;
+  return {
+    prompt: 'A circle is drawn inside a square of side $' + s + '$ cm so that it touches all four sides. Find the area inside the square but outside the circle, in exact form.',
+    tex: '\\text{side of square} = ' + s + '\\text{ cm}', correct: area + ' - ' + q + '\\pi',
+    wrongs: [area + ' - ' + area + '\\pi', area + ' - ' + (2 * q) + '\\pi', q + '\\pi', area + ' - ' + (q / 2) + '\\pi', area + '\\pi'], difficulty: 3,
+    hints: [
+      { text: 'The circle touches all four sides, so its diameter equals the side of the square.' },
+      { text: 'Radius $r = ' + (s / 2) + '$ cm. Find the area of the circle, $\\pi r^{2}$.' },
+      { text: 'Subtract the circle area from the square area $' + area + '$.' },
+    ],
+    steps: [
+      { lead: 'Find the radius of the circle.', tex: 'r = \\frac{' + s + '}{2} = ' + (s / 2) },
+      { lead: 'Find the circle area.', tex: '\\pi r^{2} = \\pi \\times ' + (s / 2) + '^{2} = ' + q + '\\pi' },
+      { lead: 'Subtract from the square area.', tex: 'A = ' + area + ' - ' + q + '\\pi' },
+    ],
+  };
+});
+addHard(geometryTemplates, function (r) {
+  const b = 2 * r.int(3, 8), H = 2 * r.int(2, 6), ans = b * H / 4;
+  return {
+    prompt: 'A rectangle has one side on the base of a triangle with base $' + b + '$ cm and height $' + H + '$ cm. The opposite two corners lie on the other two sides of the triangle. Find the largest possible area of the rectangle, in cm$^{2}$.',
+    tex: '\\text{base} = ' + b + ', \\quad \\text{height} = ' + H, correct: String(ans),
+    wrongs: numWrongs(ans, [b * H / 2, b * H / 8, b * H, ans + 2, 2 * ans]), difficulty: 5,
+    hints: [
+      { text: 'Let the height of the rectangle be $h$. Use similar triangles to find its width $w$ in terms of $h$.' },
+      { text: 'The small triangle above the rectangle is similar to the whole triangle, so $\\frac{w}{' + b + '} = \\frac{' + H + ' - h}{' + H + '}$.' },
+      { text: 'Write the area as a quadratic in $h$, then find its maximum (complete the square or differentiate).' },
+    ],
+    steps: [
+      { lead: 'Let the rectangle have height $h$ and width $w$. By similar triangles, $w = ' + b + '\\left(1 - \\frac{h}{' + H + '}\\right)$.', tex: 'w = ' + b + ' - \\frac{' + b + 'h}{' + H + '}' },
+      { lead: 'Write the area.', tex: 'A = wh = ' + b + 'h - \\frac{' + b + '}{' + H + '}h^{2}' },
+      { lead: 'The maximum is at $h = ' + (H / 2) + '$ (the midpoint of $0$ and $' + H + '$, or set the derivative to zero).', tex: 'A_{\\max} = ' + b + ' \\times \\frac{' + H + '}{2} - \\frac{' + b + '}{' + H + '} \\times ' + (H / 2) + '^{2} = ' + ans },
+    ],
+  };
+});
+addHard(geometryTemplates, function (r) {
+  const k = r.int(2, 11), n = 2 * (k + 1);
+  return {
+    prompt: 'In a regular polygon, each interior angle is $' + k + '$ times each exterior angle. Find the number of sides of the polygon.',
+    tex: '\\text{interior angle} = ' + k + ' \\times \\text{exterior angle}', correct: String(n),
+    wrongs: numWrongs(n, [k + 1, 2 * k + 1, 2 * k + 3, 4 * (k + 1), k + 2]), difficulty: 4,
+    hints: [
+      { text: 'At each vertex the interior and exterior angles add to $180^\\circ$.' },
+      { text: 'If the exterior angle is $e$, then the interior angle is $' + k + 'e$, so $' + (k + 1) + 'e = 180^\\circ$.' },
+      { text: 'The exterior angles of any polygon add to $360^\\circ$, so the number of sides is $360 \\div e$.' },
+    ],
+    steps: [
+      { lead: 'Find the exterior angle.', tex: '(' + k + ' + 1)e = 180^\\circ \\Rightarrow e = \\frac{180^\\circ}{' + (k + 1) + '}' },
+      { lead: 'Divide $360^\\circ$ by the exterior angle.', tex: 'n = \\frac{360^\\circ}{e} = 2(' + (k + 1) + ') = ' + n },
+    ],
+  };
+});
+addHard(geometryTemplates, function (r) {
+  const p = r.int(2, 4), q = r.int(1, 5), t = r.int(1, 3), A = p * p * t, total = (p + q) * (p + q) * t, ans = total - A;
+  return {
+    prompt: 'In triangle $ABC$, the point $D$ lies on $AB$ with $AD = ' + p + '$ cm and $DB = ' + q + '$ cm. The point $E$ lies on $AC$ and $DE$ is parallel to $BC$. Triangle $ADE$ has area $' + A + '$ cm$^{2}$. Find the area of the quadrilateral $DBCE$, in cm$^{2}$.',
+    tex: 'AD = ' + p + ', \\quad DB = ' + q + ', \\quad DE \\parallel BC', correct: String(ans),
+    wrongs: numWrongs(ans, [total, A, A * (p + q) / p, total - A + p, 2 * A]), difficulty: 4,
+    hints: [
+      { text: 'Because $DE \\parallel BC$, triangles $ADE$ and $ABC$ are similar.' },
+      { text: 'The ratio of their sides is $AD : AB = ' + p + ' : ' + (p + q) + '$. The ratio of their areas is the square of that.' },
+      { text: 'Find the area of triangle $ABC$, then subtract the area of triangle $ADE$.' },
+    ],
+    steps: [
+      { lead: 'Triangles $ADE$ and $ABC$ are similar with scale factor $\\frac{' + (p + q) + '}{' + p + '}$.', tex: 'AB = ' + p + ' + ' + q + ' = ' + (p + q) },
+      { lead: 'The area ratio is the square of the scale factor.', tex: '\\frac{\\text{Area}(ABC)}{' + A + '} = \\left(\\frac{' + (p + q) + '}{' + p + '}\\right)^{2} = \\frac{' + ((p + q) * (p + q)) + '}{' + (p * p) + '} \\Rightarrow \\text{Area}(ABC) = ' + total },
+      { lead: 'Subtract the small triangle.', tex: '\\text{Area}(DBCE) = ' + total + ' - ' + A + ' = ' + ans },
+    ],
+  };
+});
+addHard(geometryTemplates, function (r) {
+  const radius = r.pick([4, 6, 8, 10]), k = r.int(2, 6), area = radius * k / 2;
+  return {
+    prompt: 'A sector of a circle has radius $' + radius + '$ cm and arc length $' + k + '\\pi$ cm. Find the area of the sector in terms of $\\pi$.',
+    tex: 'r = ' + radius + ', \\quad \\text{arc length} = ' + k + '\\pi', correct: area + '\\pi',
+    wrongs: [radius * k + '\\pi', (area + 1) + '\\pi', (radius * radius * k / 2) + '\\pi', (2 * radius * k) + '\\pi', Math.round(radius * k / 4 * 10) / 10 + '\\pi'], difficulty: 4,
+    hints: [
+      { text: 'First find the angle $\\theta$ in radians from arc length $= r\\theta$.' },
+      { text: 'Then use area $= \\frac{1}{2}r^{2}\\theta$. Equivalently, area $= \\frac{1}{2} r \\times \\text{arc length}$.' },
+      { text: 'Substitute $r = ' + radius + '$ and arc length $= ' + k + '\\pi$ into area $= \\frac{1}{2} r L$.' },
+    ],
+    steps: [
+      { lead: 'Find the angle in radians.', tex: '\\theta = \\frac{L}{r} = \\frac{' + k + '\\pi}{' + radius + '}' },
+      { lead: 'Use the sector area formula.', tex: 'A = \\frac{1}{2} r^{2}\\theta = \\frac{1}{2} \\times ' + radius + ' \\times ' + k + '\\pi = ' + area + '\\pi' },
+    ],
+  };
+});
+addHard(geometryTemplates, function (r) {
+  const radius = r.pick([6, 12]), r2 = radius * radius, deg = r.pick([60, 90, 120, 150]);
+  let sector, tri;
+  if (deg === 60) { sector = fracTex(r2, 6) + '\\pi'; tri = fracTex(r2, 4) + '\\sqrt{3}'; }
+  else if (deg === 90) { sector = fracTex(r2, 4) + '\\pi'; tri = fracTex(r2, 2); }
+  else if (deg === 120) { sector = fracTex(r2, 3) + '\\pi'; tri = fracTex(r2, 4) + '\\sqrt{3}'; }
+  else { sector = fracTex(5 * r2, 12) + '\\pi'; tri = fracTex(r2, 4); }
+  const ans = sector + ' - ' + tri;
+  return {
+    prompt: 'A circle has radius $' + radius + '$ cm. A chord $AB$ subtends an angle of $' + deg + '^\\circ$ at the centre. Find the area of the minor segment cut off by the chord, in exact form.',
+    tex: 'r = ' + radius + ', \\quad \\angle AOB = ' + deg + '^\\circ', correct: ans,
+    wrongs: wrongList(ans, [sector + ' + ' + tri, tri, sector, fracTex(r2, 2) + '\\pi - ' + tri, sector + ' - ' + fracTex(r2, 2), tri + ' - ' + sector]), difficulty: 5,
+    hints: [
+      { text: 'The segment is the sector minus the triangle $AOB$.' },
+      { text: 'Sector area $= \\frac{' + deg + '}{360}\\pi r^{2}$. Triangle area $= \\frac{1}{2}r^{2}\\sin ' + deg + '^\\circ$.', tex: '\\text{segment} = \\frac{' + deg + '}{360}\\pi r^{2} - \\frac{1}{2}r^{2}\\sin ' + deg + '^\\circ' },
+      { text: 'Use exact values: $\\sin 60^\\circ = \\sin 120^\\circ = \\frac{\\sqrt{3}}{2}$, $\\sin 90^\\circ = 1$, $\\sin 150^\\circ = \\frac{1}{2}$. Substitute $r = ' + radius + '$.' },
+    ],
+    steps: [
+      { lead: 'Find the area of the sector.', tex: '\\text{Sector} = \\frac{' + deg + '}{360} \\times \\pi \\times ' + radius + '^{2} = ' + sector },
+      { lead: 'Find the area of triangle $AOB$.', tex: '\\text{Triangle} = \\frac{1}{2} \\times ' + radius + '^{2} \\times \\sin ' + deg + '^\\circ = ' + tri },
+      { lead: 'Subtract the triangle from the sector.', tex: '\\text{Segment} = ' + ans },
+    ],
+  };
+});
+
+/* Inequalities: harder multi-step types */
+addHard(inequalityTemplates, function (r) {
+  const m = r.int(2, 7), c = m * m, ans = '-' + (2 * m) + ' < k < ' + (2 * m);
+  return {
+    prompt: 'Find the complete set of values of $k$ for which $x^{2} + kx + ' + c + ' > 0$ for all real $x$.',
+    tex: 'x^{2} + kx + ' + c + ' > 0', correct: ans,
+    wrongs: ['k < -' + (2 * m) + ' \\text{ or } k > ' + (2 * m), '-' + m + ' < k < ' + m, '-' + (2 * m) + ' \\le k \\le ' + (2 * m), 'k > ' + (2 * m), '-' + (c) + ' < k < ' + c], difficulty: 4,
+    hints: [
+      { text: 'The graph $y = x^{2} + kx + ' + c + '$ is a parabola that opens upwards. It is above the $x$-axis for every $x$ only if it never touches or crosses the axis.' },
+      { text: 'So the equation $x^{2} + kx + ' + c + ' = 0$ must have no real roots: discriminant $< 0$.' },
+      { text: 'Solve $k^{2} - 4(' + c + ') < 0$. Note $' + c + ' = ' + m + '^{2}$, so $4(' + c + ') = (' + (2 * m) + ')^{2}$.' },
+    ],
+    steps: [
+      { lead: 'No real roots means the discriminant is negative.', tex: 'k^{2} - 4(' + c + ') < 0 \\Rightarrow k^{2} < ' + (4 * c) }, 
+      { lead: 'Take square roots.', tex: '-' + (2 * m) + ' < k < ' + (2 * m) },
+    ],
+  };
+});
+addHard(inequalityTemplates, function (r) {
+  const a = r.nz(-4, 4), m = r.int(2, 5), lo = a - 2 * m, hi = a + 2 * m, ans = lo + ' < k < ' + hi;
+  const kt = a > 0 ? 'k - ' + a : 'k + ' + (-a);
+  return {
+    prompt: 'The equation $x^{2} + (' + kt + ')x + ' + (m * m) + ' = 0$ has no real roots. Find the complete set of possible values of $k$.',
+    tex: 'x^{2} + (' + kt + ')x + ' + (m * m) + ' = 0', correct: ans,
+    wrongs: [lo + ' \\le k \\le ' + hi, 'k < ' + lo + ' \\text{ or } k > ' + hi, (lo - 1) + ' < k < ' + (hi + 1), 'k < ' + hi, 'k > ' + lo], difficulty: 4,
+    hints: [
+      { text: 'No real roots means the discriminant $b^{2} - 4ac$ is less than zero. Here $b = ' + kt + '$ and $c = ' + (m * m) + '$.' },
+      { text: 'You get $(k - ' + a + ')^{2} < ' + (4 * m * m) + '$, which is a square being less than a square.', tex: '|' + kt + '| < ' + (2 * m) },
+      { text: 'Rewrite $|' + kt + '| < ' + (2 * m) + '$ as a double inequality and add $' + a + '$ to all parts.' },
+    ],
+    steps: [
+      { lead: 'Write the discriminant and simplify.', tex: '(' + kt + ')^{2} - 4(' + (m * m) + ') < 0 \\Rightarrow (' + kt + ')^{2} < ' + (2 * m) + '^{2}' },
+      { lead: 'Take square roots, then make $k$ the subject.', tex: '-' + (2 * m) + ' < ' + kt + ' < ' + (2 * m) + ' \\Rightarrow ' + ans },
+    ],
+  };
+});
+addHard(inequalityTemplates, function (r) {
+  const a = r.int(-4, 3), b = a + r.int(2, 7), poly = quadTex(1, -(a + b), a * b), ans = b - a - 1;
+  return {
+    prompt: 'How many integers $x$ satisfy the inequality $' + poly + ' < 0$?',
+    tex: poly + ' < 0', correct: String(ans),
+    wrongs: numWrongs(ans, [b - a, b - a + 1, b + a, ans + 2, ans - 1]), difficulty: 3,
+    hints: [
+      { text: 'Factorise the quadratic to find its roots.' },
+      { text: 'The product is negative strictly between the two roots: $' + a + ' < x < ' + b + '$.' },
+      { text: 'Count the integers from $' + (a + 1) + '$ to $' + (b - 1) + '$ inclusive. Be careful to exclude the roots themselves.' },
+    ],
+    steps: [
+      { lead: 'Factorise.', tex: factorTex(a) + factorTex(b) + ' < 0 \\Rightarrow ' + a + ' < x < ' + b },
+      { lead: 'The integers are $' + (a + 1) + ', \\dots, ' + (b - 1) + '$. There are $(b - 1) - (a + 1) + 1$ of them.', tex: b + ' - ' + a + ' - 1 = ' + ans },
+    ],
+  };
+});
+addHard(inequalityTemplates, function (r) {
+  const a = r.pick([2, 3]); let b, c;
+  if (a === 2) { b = r.nz(-5, 5); c = r.int(1, 9); if (((c - b) % 2 + 2) % 2 !== 0) c++; }
+  else { b = r.pick([-3, 3]); c = r.pick([3, 6, 9]); }
+  const r1 = (-c - b) / a, r2 = (c - b) / a, ans = 'x < ' + r1 + ' \\text{ or } x > ' + r2;
+  const at = b > 0 ? '+ ' + b : '- ' + (-b);
+  return {
+    prompt: 'Solve the inequality $|' + (a === 1 ? '' : a) + 'x ' + at + '| > ' + c + '$.',
+    tex: '|' + a + 'x ' + at + '| > ' + c, correct: ans,
+    wrongs: [r1 + ' < x < ' + r2, r1 + ' \\le x \\le ' + r2, 'x < ' + r2 + ' \\text{ or } x > ' + r1, 'x > ' + r2, 'x < ' + r1], difficulty: 4,
+    hints: [
+      { text: '$|X| > ' + c + '$ means $X > ' + c + '$ or $X < -' + c + '$. Split the modulus into two inequalities.' },
+      { text: 'Solve $' + a + 'x ' + at + ' > ' + c + '$ and $' + a + 'x ' + at + ' < -' + c + '$ separately.' },
+      { text: 'Divide by $' + a + '$ (positive, so the inequality sign does not flip) and combine the two answers.' },
+    ],
+    steps: [
+      { lead: 'Split the modulus inequality.', tex: a + 'x ' + at + ' > ' + c + ' \\quad \\text{or} \\quad ' + a + 'x ' + at + ' < -' + c },
+      { lead: 'Solve each part.', tex: 'x > ' + r2 + ' \\quad \\text{or} \\quad x < ' + r1 },
+    ],
+  };
+});
+addHard(inequalityTemplates, function (r) {
+  const b = r.nz(-3, 4), d = r.int(1, 5), a = b + d, c = b - d, ans = c + ' < x < ' + b;
+  return {
+    prompt: 'Solve the inequality $\\frac{x - ' + a + '}{x - ' + b + '} > 2$.',
+    tex: '\\frac{x - ' + a + '}{x - ' + b + '} > 2', correct: ans,
+    wrongs: ['x < ' + c + ' \\text{ or } x > ' + b, c + ' \\le x \\le ' + b, b + ' < x < ' + a, 'x < ' + b, c + ' < x < ' + a], difficulty: 4,
+    hints: [
+      { text: 'Do not multiply by $x - ' + b + '$: its sign changes. Instead subtract 2 and write the whole thing as one fraction.' },
+      { text: 'Combine over the common denominator: $\\frac{x - ' + a + ' - 2(x - ' + b + ')}{x - ' + b + '} > 0$.', tex: '\\frac{' + (b - d) + ' - x}{x - ' + b + '} > 0' },
+      { text: 'The numerator is zero at $x = ' + c + '$ and the denominator at $x = ' + b + '$. Use a quick sign check in each interval, and note $x \\ne ' + b + '$.' },
+    ],
+    steps: [
+      { lead: 'Subtract 2 and combine into one fraction.', tex: '\\frac{x - ' + a + ' - 2x + ' + (2 * b) + '}{x - ' + b + '} > 0 \\Rightarrow \\frac{' + c + ' - x}{x - ' + b + '} > 0' },
+      { lead: 'Multiply both sides by $-(x - ' + b + ')^{2}$, which is negative for $x \\ne ' + b + '$, so the sign flips.', tex: '(x - ' + c + ')(x - ' + b + ') < 0' },
+      { lead: 'The product is negative between the roots. Exclude $x = ' + b + '$, which is already outside the open interval.', tex: ans },
+    ],
+  };
+});
+addHard(inequalityTemplates, function (r) {
+  const b = r.int(-4, 3), d = r.int(1, 6), a = b + d, ans = b + ' < x < ' + a;
+  return {
+    prompt: 'Solve the inequality $\\frac{1}{x - ' + a + '} < \\frac{1}{x - ' + b + '}$.',
+    tex: '\\frac{1}{x - ' + a + '} < \\frac{1}{x - ' + b + '}', correct: ans,
+    wrongs: ['x < ' + b + ' \\text{ or } x > ' + a, a + ' < x < ' + b, 'x > ' + b, 'x < ' + a, b + ' \\le x \\le ' + a], difficulty: 4,
+    hints: [
+      { text: 'Bring both fractions to one side and combine them into a single fraction.' },
+      { text: 'You get $\\frac{' + (a - b) + '}{(x - ' + a + ')(x - ' + b + ')} < 0$. The numerator is positive, so the denominator must be negative.', tex: '\\frac{1}{x - ' + a + '} - \\frac{1}{x - ' + b + '} = \\frac{' + (a - b) + '}{(x - ' + a + ')(x - ' + b + ')}' },
+      { text: 'So $(x - ' + a + ')(x - ' + b + ') < 0$. That holds between the roots, and $x = ' + a + '$ and $x = ' + b + '$ are not allowed.' },
+    ],
+    steps: [
+      { lead: 'Subtract the right-hand fraction from both sides and combine.', tex: '\\frac{1}{x - ' + a + '} - \\frac{1}{x - ' + b + '} = \\frac{' + (a - b) + '}{(x - ' + a + ')(x - ' + b + ')} < 0' },
+      { lead: 'The numerator is positive, so the denominator must be negative.', tex: '(x - ' + a + ')(x - ' + b + ') < 0 \\Rightarrow ' + b + ' < x < ' + a },
+    ],
+  };
+});
+
+/* Integration: harder multi-step types */
+addHard(integrationTemplates, function (r) {
+  const a = r.pick([1, 2]), b = a + r.int(1, 4), p = r.nz(-6, 9), q = p + r.nz(-5, 8), ans = q - p;
+  return {
+    prompt: 'It is given that $\\int_{0}^{' + a + '} f(x)\\,dx = ' + p + '$ and $\\int_{0}^{' + b + '} f(x)\\,dx = ' + q + '$, where $0 < ' + a + ' < ' + b + '$. Find $\\int_{' + a + '}^{' + b + '} f(x)\\,dx$.',
+    tex: '\\int_{0}^{' + a + '} f(x)\\,dx = ' + p + ', \\quad \\int_{0}^{' + b + '} f(x)\\,dx = ' + q, correct: String(ans),
+    wrongs: numWrongs(ans, [p - q, p + q, q, -q, q + p + 1]), difficulty: 3,
+    hints: [
+      { text: 'Use additivity of integrals: the integral from $0$ to $' + b + '$ is the integral from $0$ to $' + a + '$ plus the integral from $' + a + '$ to $' + b + '$.' },
+      { text: 'Write $\\int_{0}^{' + b + '} = \\int_{0}^{' + a + '} + \\int_{' + a + '}^{' + b + '}$, then rearrange.' },
+      { text: 'Substitute the two given values.' },
+    ],
+    steps: [
+      { lead: 'Split the integral at $x = ' + a + '$.', tex: '\\int_{0}^{' + b + '} f = \\int_{0}^{' + a + '} f + \\int_{' + a + '}^{' + b + '} f' },
+      { lead: 'Rearrange and substitute.', tex: '\\int_{' + a + '}^{' + b + '} f = ' + q + ' - (' + p + ') = ' + ans },
+    ],
+  };
+});
+addHard(integrationTemplates, function (r) {
+  const m = r.int(2, 5), a = m * m, ans = fracTex(a * a, 2);
+  return {
+    prompt: 'Find the total area of the two finite regions between the curve $y = x^{3} - ' + a + 'x$ and the $x$-axis.',
+    tex: 'y = x^{3} - ' + a + 'x', correct: ans,
+    wrongs: wrongList(ans, [fracTex(a * a, 4), fracTex(a * a, 3), fracTex(2 * a * a, 3), fracTex(a, 2), String(a * a * a), fracTex(a * a * a, 3)]), difficulty: 5,
+    hints: [
+      { text: 'Find where the curve crosses the $x$-axis: $x^{3} - ' + a + 'x = x(x^{2} - ' + a + ')$.' },
+      { text: 'The curve is symmetric about the origin, so the two regions have equal area. Find one and double it.' },
+      { text: 'For $0 \\le x \\le ' + m + '$, the curve is below the $x$-axis, so the area is $\\int_{0}^{' + m + '} (' + a + 'x - x^{3})\\,dx$.' },
+    ],
+    steps: [
+      { lead: 'The roots are $x = 0$ and $x = \\pm ' + m + '$. The two regions are mirror images, so find the right-hand one and double it.', tex: 'x^{3} - ' + a + 'x = x(x^{2} - ' + a + ') = 0 \\Rightarrow x = 0, \\pm ' + m },
+      { lead: 'On $0 \\le x \\le ' + m + '$, $x^{3} - ' + a + 'x \\le 0$, so the area is the integral of $' + a + 'x - x^{3}$.', tex: 'A_{1} = \\int_{0}^{' + m + '} (' + a + 'x - x^{3})\\,dx = \\left[\\frac{' + a + 'x^{2}}{2} - \\frac{x^{4}}{4}\\right]_{0}^{' + m + '}' },
+      { lead: 'Evaluate and double.', tex: 'A_{1} = \\frac{' + (a * m * m) + '}{2} - \\frac{' + (m * m * m * m) + '}{4} = \\frac{' + (a * a) + '}{4}, \\quad A = 2A_{1} = ' + ans },
+    ],
+  };
+});
+addHard(integrationTemplates, function (r) {
+  const a = r.int(2, 8), ans = fracTex(a * a * a, 6);
+  return {
+    prompt: 'Find the area of the finite region bounded by the curve $y = x^{2}$ and the line $y = ' + a + 'x$.',
+    tex: 'y = x^{2}, \\quad y = ' + a + 'x', correct: ans,
+    wrongs: wrongList(ans, [fracTex(a * a * a, 3), fracTex(a * a * a, 2), fracTex(a * a * a, 12), fracTex(a * a, 2), String(a * a * a), fracTex(2 * a * a * a, 3)]), difficulty: 4,
+    hints: [
+      { text: 'First find where the curve and the line meet: solve $x^{2} = ' + a + 'x$.' },
+      { text: 'Between the intersection points the line is above the curve, so the area is $\\int (\\text{line} - \\text{curve})\\,dx$.' },
+      { text: 'Integrate $' + a + 'x - x^{2}$ between the two $x$-values and substitute the limits.' },
+    ],
+    steps: [
+      { lead: 'Find the intersections.', tex: 'x^{2} = ' + a + 'x \\Rightarrow x(x - ' + a + ') = 0 \\Rightarrow x = 0, ' + a },
+      { lead: 'Set up and evaluate the integral.', tex: '\\int_{0}^{' + a + '} (' + a + 'x - x^{2})\\,dx = \\left[\\frac{' + a + 'x^{2}}{2} - \\frac{x^{3}}{3}\\right]_{0}^{' + a + '}' },
+      { lead: 'Substitute $x = ' + a + '$.', tex: '= \\frac{' + a * a * a + '}{2} - \\frac{' + a * a * a + '}{3} = ' + ans },
+    ],
+  };
+});
+addHard(integrationTemplates, function (r) {
+  const c = r.int(0, 5), est = 2 * c + 3, ex = fracTex(8 + 6 * c, 3);
+  const ans = String(est) + ', \\text{overestimate}';
+  return {
+    prompt: 'The trapezium rule with 2 equal strips is used to estimate $\\int_{0}^{2} (x^{2} + ' + c + ')\\,dx$. Give the estimate and say whether it is an overestimate or an underestimate of the true value.',
+    tex: '\\int_{0}^{2} (x^{2} + ' + c + ')\\,dx', correct: ans,
+    wrongs: wrongList(ans, [String(est) + ', \\text{underestimate}', ex + ', \\text{overestimate}', ex + ', \\text{underestimate}', String(2 * c + 2) + ', \\text{overestimate}', String(2 * c + 4) + ', \\text{overestimate}']), difficulty: 4,
+    hints: [
+      { text: 'With 2 strips from 0 to 2, the step is $h = 1$ and the values needed are $f(0)$, $f(1)$ and $f(2)$.' },
+      { text: 'Use the trapezium rule $\\frac{h}{2}\\left[f(0) + f(2) + 2f(1)\\right]$.' },
+      { text: 'The curve $y = x^{2} + ' + c + '$ is convex (it bends upwards), so each straight chord lies above the curve. Does that make the estimate too big or too small?' },
+    ],
+    steps: [
+      { lead: 'Evaluate the function at the three points.', tex: 'f(0) = ' + c + ', \\quad f(1) = ' + (c + 1) + ', \\quad f(2) = ' + (c + 4) },
+      { lead: 'Apply the trapezium rule with $h = 1$.', tex: '\\frac{1}{2}\\left[' + c + ' + ' + (c + 4) + ' + 2(' + (c + 1) + ')\\right] = ' + est },
+      { lead: 'Compare with the exact value.', tex: '\\int_{0}^{2} (x^{2} + ' + c + ') dx = \\frac{8}{3} + ' + (2 * c) + ' \\approx ' + (8 / 3 + 2 * c).toFixed(2) + ' < ' + est },
+      { lead: 'The estimate is larger than the true value. The curve is convex, so the chords lie above it: it is an overestimate.', tex: ans },
+    ],
+  };
+});
+addHard(integrationTemplates, function (r) {
+  const n = r.pick([4, 9]), k = r.int(1, 5), upper = n * n, num = 2 * n * n * n - 2 + 6 * k * (n - 1), ans = fracTex(num, 3);
+  return {
+    prompt: 'Evaluate $\\int_{1}^{' + upper + '} \\frac{x + ' + k + '}{\\sqrt{x}}\\,dx$.',
+    tex: '\\int_{1}^{' + upper + '} \\frac{x + ' + k + '}{\\sqrt{x}}\\,dx', correct: ans,
+    wrongs: wrongList(ans, [fracTex(2 * n * n * n - 2, 3), fracTex(2 * n * n * n + 6 * k * (n - 1), 3), fracTex(num, 2), fracTex(num + 3, 3), String(2 * n * n * n + 2 * k * n)]), difficulty: 4,
+    hints: [
+      { text: 'Split the fraction first: $\\frac{x + ' + k + '}{\\sqrt{x}} = x^{1/2} + ' + k + 'x^{-1/2}$.' },
+      { text: 'Integrate each power: $\\int x^{1/2}dx = \\frac{2}{3}x^{3/2}$ and $\\int ' + k + 'x^{-1/2}dx = ' + (2 * k) + 'x^{1/2}$.' },
+      { text: 'Substitute $x = ' + upper + '$ and $x = 1$. Note $\\sqrt{' + upper + '} = ' + n + '$, so $x^{3/2} = ' + n + '^{3}$ at the top limit.' },
+    ],
+    steps: [
+      { lead: 'Rewrite the integrand as a sum of powers.', tex: '\\int_{1}^{' + upper + '} \\left(x^{1/2} + ' + k + 'x^{-1/2}\\right) dx = \\left[\\frac{2}{3}x^{3/2} + ' + (2 * k) + 'x^{1/2}\\right]_{1}^{' + upper + '}' },
+      { lead: 'Substitute the top limit $x = ' + upper + '$ ($\\sqrt{x} = ' + n + '$).', tex: '\\frac{2}{3}(' + n + ')^{3} + ' + (2 * k) + '(' + n + ') = ' + fracTex(2 * n * n * n, 3) + (k ? ' + ' + (2 * k * n) : '') },
+      { lead: 'Subtract the bottom limit $x = 1$.', tex: '\\left(\\frac{' + (2 * n * n * n) + '}{3} + ' + (2 * k * n) + '\\right) - \\left(\\frac{2}{3} + ' + (2 * k) + '\\right) = ' + ans },
+    ],
+  };
+});
+addHard(integrationTemplates, function (r) {
+  const a = r.int(1, 3), b = r.int(1, 3), p = r.int(1, 3), c = r.nz(-5, 8), v = a * p * p * p - b * p * p + c;
+  return {
+    prompt: 'A curve satisfies $\\frac{dy}{dx} = ' + (3 * a) + 'x^{2} - ' + (2 * b) + 'x$ and passes through the point $(' + p + ', ' + v + ')$. Find the value of $y$ when $x = 0$.',
+    tex: '\\frac{dy}{dx} = ' + (3 * a) + 'x^{2} - ' + (2 * b) + 'x, \\quad y(' + p + ') = ' + v, correct: String(c),
+    wrongs: numWrongs(c, [v, c + a * p * p * p - b * p * p, a * p * p * p - b * p * p, -c, c + 2]), difficulty: 4,
+    hints: [
+      { text: 'Integrate $\\frac{dy}{dx}$ to get the general solution. Remember the constant of integration $C$.' },
+      { text: 'You get $y = ' + a + 'x^{3} - ' + b + 'x^{2} + C$. Use the given point to find $C$.' },
+      { text: 'Then put $x = 0$: only $C$ is left.' },
+    ],
+    steps: [
+      { lead: 'Integrate.', tex: 'y = ' + a + 'x^{3} - ' + b + 'x^{2} + C' },
+      { lead: 'Substitute the point $(' + p + ', ' + v + ')$.', tex: v + ' = ' + (a * p * p * p) + ' - ' + (b * p * p) + ' + C \\Rightarrow C = ' + c },
+      { lead: 'Put $x = 0$.', tex: 'y(0) = C = ' + c },
+    ],
+  };
+});
+
+/* Number: harder multi-step types */
+addHard(numberTemplates, function (r) {
+  const a = r.int(1, 3), b = r.int(1, 3), c = r.int(1, 3), ans = (a + 1) * (b + 1) * (c + 1);
+  return {
+    prompt: 'How many positive factors does $2^{' + a + '} \\times 3^{' + b + '} \\times 5^{' + c + '}$ have?',
+    tex: '2^{' + a + '} \\times 3^{' + b + '} \\times 5^{' + c + '}', correct: String(ans),
+    wrongs: numWrongs(ans, [a * b * c, (a + 1) * (b + 1), a + b + c, ans + 1, ans - 1]), difficulty: 3,
+    hints: [
+      { text: 'Every factor has the form $2^{i} \\times 3^{j} \\times 5^{k}$ with $0 \\le i \\le ' + a + '$, $0 \\le j \\le ' + b + '$ and $0 \\le k \\le ' + c + '$.' },
+      { text: 'There are $' + (a + 1) + '$ choices for $i$, $' + (b + 1) + '$ choices for $j$ and $' + (c + 1) + '$ choices for $k$.' },
+      { text: 'Multiply the numbers of choices.' },
+    ],
+    steps: [
+      { lead: 'Count the choices for each exponent.', tex: 'i: 0 \\dots ' + a + ' \\ (' + (a + 1) + '), \\quad j: 0 \\dots ' + b + ' \\ (' + (b + 1) + '), \\quad k: 0 \\dots ' + c + ' \\ (' + (c + 1) + ')' },
+      { lead: 'Multiply.', tex: (a + 1) + ' \\times ' + (b + 1) + ' \\times ' + (c + 1) + ' = ' + ans },
+    ],
+  };
+});
+addHard(numberTemplates, function (r) {
+  const n = r.pick([25, 30, 40, 50, 60, 75, 100, 125, 130, 200]);
+  let z = 0, p = 5; while (p <= n) { z += Math.floor(n / p); p *= 5; }
+  return {
+    prompt: 'How many trailing zeroes are there in the number $' + n + '!$?',
+    tex: n + '!', correct: String(z),
+    wrongs: numWrongs(z, [Math.floor(n / 5), Math.floor(n / 10), z + 1, z - 1, Math.floor(n / 25)]), difficulty: 4,
+    hints: [
+      { text: 'Each trailing zero needs a factor $10 = 2 \\times 5$. Factors of 2 are more common than factors of 5 in $' + n + '!$, so count the factors of 5.' },
+      { text: 'Multiples of 5 give one factor of 5 each, multiples of 25 give one extra, and multiples of 125 give one more.' },
+      { text: 'Add $\\left\\lfloor \\frac{' + n + '}{5} \\right\\rfloor + \\left\\lfloor \\frac{' + n + '}{25} \\right\\rfloor + \\left\\lfloor \\frac{' + n + '}{125} \\right\\rfloor + \\cdots$.' },
+    ],
+    steps: [
+      { lead: 'Count the factors of 5 in $' + n + '!$.', tex: '\\left\\lfloor \\frac{' + n + '}{5} \\right\\rfloor + \\left\\lfloor \\frac{' + n + '}{25} \\right\\rfloor + \\left\\lfloor \\frac{' + n + '}{125} \\right\\rfloor + \\cdots = ' + z },
+      { lead: 'Each factor of 5 pairs with a factor of 2 to make a trailing zero. There are plenty of factors of 2, so the number of trailing zeroes is this count.', tex: n + '! \\text{ has } ' + z + ' \\text{ trailing zeroes}' },
+    ],
+  };
+});
+addHard(numberTemplates, function (r) {
+  const m = r.pick([7, 11, 13]), a = r.int(2, m - 1), E = r.pick([20, 23, 30, 50, 100, 2023, 2026]);
+  const pows = []; let cur = 1, k = 0, period = 0;
+  while (k < 40) { cur = (cur * a) % m; k++; pows.push(cur); if (cur === 1) { period = k; break; } }
+  const s = E % period, q = Math.floor(E / period), rem = s === 0 ? 1 : pows[s - 1];
+  const seq = pows.map((v, i) => a + '^{' + (i + 1) + '} \\equiv ' + v).join(', \\; ');
+  return {
+    prompt: 'Find the remainder when $' + a + '^{' + E + '}$ is divided by $' + m + '$.',
+    tex: a + '^{' + E + '} \\div ' + m, correct: String(rem),
+    wrongs: wrongList(String(rem), [String(rem + 1), String(rem === 1 ? 2 : rem - 1), String(a), String(m - rem), String(E % m), String((rem + 2) % m)]), difficulty: 5,
+    hints: [
+      { text: 'Look at the remainders of $' + a + '^{1}, ' + a + '^{2}, ' + a + '^{3}, \\dots$ when divided by $' + m + '$. They repeat in a cycle.' },
+      { text: 'Find the cycle length, then divide the exponent $' + E + '$ by that length and look at the remainder.' },
+      { text: 'If $' + a + '^{k} \\equiv r \\pmod{' + m + '}$, then $' + a + '^{E} \\equiv ' + a + '^{E \\bmod k} \\pmod{' + m + '}$.', tex: a + '^{' + period + '} \\equiv 1 \\pmod{' + m + '}' },
+    ],
+    steps: [
+      { lead: 'Write out the powers of $' + a + '$ modulo $' + m + '$ until the pattern returns to 1.', tex: seq + ', \\; ' + a + '^{' + period + '} \\equiv 1' },
+      { lead: 'The cycle repeats every $' + period + '$ powers. Divide $' + E + '$ by $' + period + '$.', tex: E + ' = ' + period + ' \\times ' + q + ' + ' + s + ' \\Rightarrow ' + a + '^{' + E + '} \\equiv ' + (s === 0 ? '1' : a + '^{' + s + '}') + ' \\pmod{' + m + '}' },
+      { lead: 'Read the remainder from the cycle.', tex: a + '^{' + E + '} \\equiv ' + rem + ' \\pmod{' + m + '}' },
+    ],
+  };
+});
+addHard(numberTemplates, function (r) {
+  const m = r.pick([5, 7, 8, 9, 11, 12]), a = r.int(2, m - 1), rem = (a * a + a) % m;
+  return {
+    prompt: 'When an integer $n$ is divided by $' + m + '$, the remainder is $' + a + '$. Find the remainder when $n^{2} + n$ is divided by $' + m + '$.',
+    tex: 'n \\equiv ' + a + ' \\pmod{' + m + '}', correct: String(rem),
+    wrongs: wrongList(String(rem), [String((a * a) % m), String(a), String(m - rem), String((rem + 1) % m), String((a + 1) % m), String(rem + 2)]), difficulty: 4,
+    hints: [
+      { text: 'Write $n = ' + m + 'k + ' + a + '$ for some integer $k$.' },
+      { text: 'Substitute into $n^{2} + n$ and expand. Every term with a factor of $' + m + '$ has zero remainder.' },
+      { text: 'So the remainder is the remainder of $' + a + '^{2} + ' + a + ' = ' + (a * a + a) + '$ when divided by $' + m + '$.' },
+    ],
+    steps: [
+      { lead: 'Write $n = ' + m + 'k + ' + a + '$ and expand.', tex: 'n^{2} + n = (' + m + 'k + ' + a + ')^{2} + (' + m + 'k + ' + a + ') = ' + m + '(\\dots) + ' + (a * a + a) },
+      { lead: 'Reduce $' + (a * a + a) + '$ modulo $' + m + '$.', tex: a + '^{2} + ' + a + ' = ' + (a * a + a) + ' \\equiv ' + rem + ' \\pmod{' + m + '}' },
+    ],
+  };
+});
+addHard(numberTemplates, function (r) {
+  const items = [
+    { claim: 'For every prime $p$, the number $2^{p} - 1$ is prime', correct: '11', wrongs: ['2', '3', '5', '7', '13'], why: '$2^{11} - 1 = 2047 = 23 \\times 89$, so it is not prime. The other options give $3, 7, 31, 127, 8191$, which are all prime.' },
+    { claim: 'For every positive integer $n$, the number $n^{2} + n + 17$ is prime', correct: '16', wrongs: ['1', '2', '3', '4', '5'], why: 'At $n = 16$: $256 + 16 + 17 = 289 = 17^{2}$, not prime. $n = 1, 2, 3, 4, 5$ give $19, 23, 29, 37, 47$, all prime.' },
+    { claim: 'For every integer $n$, the number $n^{2} + 3n + 2$ is composite', correct: '0', wrongs: ['1', '2', '3', '4', '5'], why: 'At $n = 0$: $0 + 0 + 2 = 2$, which is prime. For $n = 1, \\dots, 5$ the values are $6, 12, 20, 30, 42$, all composite.' },
+    { claim: 'For every real number $x$, $|x + 1| = |x| + 1$', correct: '-2', wrongs: ['0', '1', '2', '3'], why: 'At $x = -2$: $|-1| = 1$, but $|-2| + 1 = 3$. For $x \\ge 0$, $|x + 1| = x + 1 = |x| + 1$ is true.' },
+    { claim: 'For every positive integer $n$, the number $n^{2} - n + 11$ is prime', correct: '11', wrongs: ['1', '2', '3', '4', '5'], why: 'At $n = 11$: $121 - 11 + 11 = 121 = 11^{2}$, not prime. For $n = 2, 3, 4, 5$ the values are $13, 17, 23, 31$, all prime.' },
+  ];
+  const it = r.pick(items);
+  return {
+    prompt: 'Which of the following numbers is a counterexample to the statement: "' + it.claim + '"?',
+    tex: it.claim, correct: it.correct, wrongs: it.wrongs.slice(), difficulty: 4,
+    hints: [
+      { text: 'A counterexample is one case where the statement fails. Test each option in the statement.' },
+      { text: 'Work out the value for each option carefully. A single factor or a square can show that a number is not prime.' },
+      { text: 'If the number is hard to factor, try small primes: check whether 3, 7, 11, 13, 17, 19 or 23 divide it.' },
+    ],
+    steps: [
+      { lead: 'Test the options in the statement and look for one that makes it fail.', tex: '\\text{Counterexample: } ' + it.correct },
+      { lead: it.why, tex: '\\text{Counterexample: } ' + it.correct },
+    ],
+  };
+});
+addHard(numberTemplates, function (r) {
+  const items = [
+    { expr: '2^{2n+1} + 3^{2n+1}', ans: '5', wrongs: ['3', '7', '11', '13', '17'], why: 'Modulo 5: $4 \\equiv -1$ and $9 \\equiv -1$, so $2 \\cdot 4^{n} + 3 \\cdot 9^{n} \\equiv (2 + 3)(-1)^{n} \\equiv 0 \\pmod{5}$.' },
+    { expr: '3^{n+2} - 3^{n}', ans: '8', wrongs: ['2', '4', '16', '24', '27'], why: 'Factor out $3^{n}$: $3^{n+2} - 3^{n} = 3^{n}(9 - 1) = 8 \\cdot 3^{n}$, which is divisible by 8. It is not always divisible by 16 because $3^{n}$ is odd.' },
+    { expr: '7^{n} - 1', ans: '6', wrongs: ['2', '3', '7', '12', '14'], why: 'Modulo 6: $7 \\equiv 1$, so $7^{n} \\equiv 1^{n} = 1$ and $7^{n} - 1 \\equiv 0 \\pmod{6}$. It is not always divisible by 12: $n = 1$ gives 6.' },
+    { expr: '4^{n} + 2', ans: '3', wrongs: ['2', '4', '5', '6', '8'], why: 'Modulo 3: $4 \\equiv 1$, so $4^{n} + 2 \\equiv 1 + 2 = 3 \\equiv 0 \\pmod{3}$.' },
+  ];
+  const it = r.pick(items);
+  return {
+    prompt: 'For every non-negative integer $n$, the number $' + it.expr + '$ is divisible by which number?',
+    tex: it.expr, correct: it.ans, wrongs: it.wrongs.slice(), difficulty: 5,
+    hints: [
+      { text: 'Simplify the expression first: factor it, or reduce the bases modulo a small number.' },
+      { text: 'Test $n = 1$ to eliminate some options, but remember that one value is not a proof.' },
+      { text: 'To prove it for all $n$, work modulo the answer. Replace each base by its remainder.' },
+    ],
+    steps: [
+      { lead: 'Simplify or reduce modulo each option, then test a small value of $n$.', tex: it.expr + ' \\equiv 0 \\pmod{' + it.ans + '}' },
+      { lead: it.why, tex: it.expr + ' \\equiv 0 \\pmod{' + it.ans + '}' },
+    ],
+  };
+});
+
+/* Optimisation and calculus applications: harder multi-step types */
+addHard(optTemplates, function (r) {
+  const m = r.int(2, 6), V = 2 * m * m * m;
+  return {
+    prompt: 'A closed cylinder has volume $' + V + '\\pi$ cm$^{3}$. Find the radius that gives the smallest total surface area.',
+    tex: 'V = ' + V + '\\pi', correct: String(m),
+    wrongs: numWrongs(m, [2 * m, m * m, m + 1, 3 * m, Math.round(m * 1.5 * 10) / 10]), difficulty: 5,
+    hints: [
+      { text: 'Let the radius be $r$ and the height be $h$. Use the volume to write $h$ in terms of $r$: $\\pi r^{2}h = ' + V + '\\pi$.' },
+      { text: 'Total surface area $= 2\\pi r^{2} + 2\\pi r h$. Substitute $h$ so that the area depends only on $r$.' },
+      { text: 'Differentiate the area with respect to $r$ and set it to zero. Solve for $r^{3}$.' },
+    ],
+    steps: [
+      { lead: 'Use the volume to eliminate $h$.', tex: '\\pi r^{2}h = ' + V + '\\pi \\Rightarrow h = \\frac{' + V + '}{r^{2}}' },
+      { lead: 'Write the total surface area in terms of $r$ only.', tex: 'A = 2\\pi r^{2} + 2\\pi r \\cdot \\frac{' + V + '}{r^{2}} = 2\\pi r^{2} + \\frac{' + (2 * V) + '\\pi}{r}' },
+      { lead: 'Differentiate and set $\\frac{dA}{dr} = 0$.', tex: '\\frac{dA}{dr} = 4\\pi r - \\frac{' + (2 * V) + '\\pi}{r^{2}} = 0 \\Rightarrow 4r^{3} = ' + (2 * V) + ' \\Rightarrow r^{3} = ' + (m * m * m) },
+      { lead: 'Take the cube root. The second derivative $4\\pi + \\frac{' + (4 * V) + '\\pi}{r^{3}}$ is positive, so this is a minimum.', tex: 'r = ' + m },
+    ],
+  };
+});
+addHard(optTemplates, function (r) {
+  const k = r.pick([2, 4, 6]), SA = 3 * k * k, ans = k * k * k / 2;
+  return {
+    prompt: 'An open box has a square base of side $x$ cm and four rectangular sides. Its total surface area is $' + SA + '$ cm$^{2}$. Find the largest possible volume of the box, in cm$^{3}$.',
+    tex: '\\text{surface area} = ' + SA + '\\text{ cm}^{2}', correct: String(ans),
+    wrongs: numWrongs(ans, [k * k * k, k * k * k / 4, k * k, 2 * k * k * k, ans + 2]), difficulty: 5,
+    hints: [
+      { text: 'Let the height be $h$. The surface area is the base plus four sides: $x^{2} + 4xh = ' + SA + '$.' },
+      { text: 'Make $h$ the subject, then write the volume $V = x^{2}h$ as a function of $x$ only.' },
+      { text: 'Differentiate $V$ and set it to zero. You should get $x = ' + k + '$. Then find the volume.' },
+    ],
+    steps: [
+      { lead: 'Use the surface area to find $h$.', tex: 'x^{2} + 4xh = ' + SA + ' \\Rightarrow h = \\frac{' + SA + ' - x^{2}}{4x}' },
+      { lead: 'Write the volume.', tex: 'V = x^{2}h = \\frac{' + SA + 'x - x^{3}}{4}' },
+      { lead: 'Differentiate and set to zero.', tex: '\\frac{dV}{dx} = \\frac{' + SA + ' - 3x^{2}}{4} = 0 \\Rightarrow x^{2} = ' + (k * k) + ' \\Rightarrow x = ' + k },
+      { lead: 'Substitute $x = ' + k + '$ to get the maximum volume (and $h = ' + (k / 2) + '$ cm).', tex: 'V = \\frac{' + SA + '(' + k + ') - ' + (k * k * k) + '}{4} = ' + ans },
+    ],
+  };
+});
+addHard(optTemplates, function (r) {
+  const radius = r.int(3, 9), k = r.int(2, 5), ans = 2 * radius * k + '\\pi';
+  return {
+    prompt: 'The radius of a circular ripple increases at a constant rate of $' + k + '$ cm per second. Find the rate of increase of the area of the ripple when the radius is $' + radius + '$ cm. Give your answer in terms of $\\pi$.',
+    tex: '\\frac{dr}{dt} = ' + k + ', \\quad r = ' + radius, correct: ans,
+    wrongs: [radius * k + '\\pi', radius * radius * k + '\\pi', 2 * radius + '\\pi', 2 * k + '\\pi', 4 * radius * k + '\\pi'], difficulty: 3,
+    hints: [
+      { text: 'Write the area of a circle in terms of the radius: $A = \\pi r^{2}$.' },
+      { text: 'Differentiate with respect to $t$ using the chain rule: $\\frac{dA}{dt} = \\frac{dA}{dr} \\times \\frac{dr}{dt}$.' },
+      { text: 'Substitute $r = ' + radius + '$ and $\\frac{dr}{dt} = ' + k + '$.' },
+    ],
+    steps: [
+      { lead: 'Differentiate $A = \\pi r^{2}$ with respect to $t$.', tex: '\\frac{dA}{dt} = 2\\pi r \\frac{dr}{dt}' },
+      { lead: 'Substitute the values.', tex: '\\frac{dA}{dt} = 2\\pi (' + radius + ')(' + k + ') = ' + ans },
+    ],
+  };
+});
+addHard(optTemplates, function (r) {
+  const r0 = r.int(2, 6), rate = r.int(1, 3), d = 4 * r0 * r0 * rate;
+  return {
+    prompt: 'The volume of a sphere increases at a constant rate of $' + d + '\\pi$ cm$^{3}$ per second. Find the rate of increase of the radius when the radius is $' + r0 + '$ cm. Give your answer in cm per second.',
+    tex: 'V = \\frac{4}{3}\\pi r^{3}, \\quad \\frac{dV}{dt} = ' + d + '\\pi', correct: String(rate),
+    wrongs: numWrongs(rate, [4 * rate, rate * r0, rate * r0 * r0, rate + 1, 2 * rate]), difficulty: 4,
+    hints: [
+      { text: 'Start from $V = \\frac{4}{3}\\pi r^{3}$ and differentiate with respect to $t$ using the chain rule.' },
+      { text: 'You get $\\frac{dV}{dt} = 4\\pi r^{2} \\frac{dr}{dt}$.' },
+      { text: 'Substitute $r = ' + r0 + '$ and $\\frac{dV}{dt} = ' + d + '\\pi$, then solve for $\\frac{dr}{dt}$.' },
+    ],
+    steps: [
+      { lead: 'Differentiate the volume formula.', tex: '\\frac{dV}{dt} = 4\\pi r^{2}\\frac{dr}{dt}' },
+      { lead: 'Substitute and solve.', tex: '' + d + '\\pi = 4\\pi (' + r0 + ')^{2}\\frac{dr}{dt} \\Rightarrow \\frac{dr}{dt} = \\frac{' + d + '}{4 \\times ' + r0 * r0 + '} = ' + rate },
+    ],
+  };
+});
+addHard(optTemplates, function (r) {
+  const c = r.int(2, 7), ans = fracTex(4 * c - 1, 4);
+  return {
+    prompt: 'The point $P$ lies on the curve $y = x^{2}$. Find the square of the smallest possible distance from $P$ to the point $Q(0, ' + c + ')$.',
+    tex: 'y = x^{2}, \\quad Q(0, ' + c + ')', correct: ans,
+    wrongs: wrongList(ans, [fracTex(4 * c + 1, 4), String(c), fracTex(4 * c - 1, 2), fracTex(4 * c - 3, 4), String(c * c), fracTex(2 * c - 1, 2)]), difficulty: 5,
+    hints: [
+      { text: 'Let $P = (x, x^{2})$. Write the square of $PQ$.', tex: 'PQ^{2} = x^{2} + (x^{2} - ' + c + ')^{2}' },
+      { text: 'Put $u = x^{2}$, where $u \\ge 0$. Then $PQ^{2}$ is a quadratic in $u$: $u^{2} - ' + (2 * c - 1) + 'u + ' + (c * c) + '$.' },
+      { text: 'Complete the square to find the minimum. Check that the best $u$ is positive, then read off the minimum value.' },
+    ],
+    steps: [
+      { lead: 'Write the squared distance and put $u = x^{2} \\ge 0$.', tex: 'PQ^{2} = u + (u - ' + c + ')^{2} = u^{2} - ' + (2 * c - 1) + 'u + ' + (c * c) },
+      { lead: 'Complete the square.', tex: 'PQ^{2} = \\left(u - ' + fracTex(2 * c - 1, 2) + '\\right)^{2} + ' + ans },
+      { lead: 'The minimum is at $u = ' + fracTex(2 * c - 1, 2) + ' > 0$, which is allowed since $u = x^{2}$. So the smallest squared distance is $' + ans + '$.', tex: '\\min PQ^{2} = ' + ans },
+    ],
+  };
+});
+
+/* Polynomials and binomial: harder multi-step types */
+addHard(polyTemplates, function (r) {
+  const a = r.nz(-4, 4), b = r.nz(-5, 5), c = r.nz(-5, 5), u = 1 + a + b + c, v = 8 + 4 * a + 2 * b + c;
+  return {
+    prompt: 'When $f(x) = x^{3} + ax^{2} + bx + ' + c + '$ is divided by $(x - 1)$, the remainder is $' + u + '$. When it is divided by $(x - 2)$, the remainder is $' + v + '$. Find the value of $a$.',
+    tex: 'f(x) = x^{3} + ax^{2} + bx + ' + c, correct: String(a),
+    wrongs: numWrongs(a, [a + 1, a - 1, -a, u - 1 - c, (v - 8 - c) / 2, b]), difficulty: 4,
+    hints: [
+      { text: 'Use the remainder theorem: the remainder on dividing by $(x - 1)$ is $f(1)$, and on dividing by $(x - 2)$ it is $f(2)$.' },
+      { text: 'Write both equations: $1 + a + b + ' + c + ' = ' + u + '$ and $8 + 4a + 2b + ' + c + ' = ' + v + '$.' },
+      { text: 'The first equation gives $a + b$. Double it, then subtract it from the second equation to eliminate $b$.' },
+    ],
+    steps: [
+      { lead: 'Apply the remainder theorem at $x = 1$.', tex: '1 + a + b + ' + c + ' = ' + u + ' \\Rightarrow a + b = ' + (u - 1 - c) },
+      { lead: 'Apply it at $x = 2$.', tex: '8 + 4a + 2b + ' + c + ' = ' + v + ' \\Rightarrow 4a + 2b = ' + (v - 8 - c) },
+      { lead: 'Subtract twice the first equation from the second.', tex: '2a = ' + (v - 8 - c) + ' - ' + (2 * (u - 1 - c)) + ' = ' + (2 * a) + ' \\Rightarrow a = ' + a },
+    ],
+  };
+});
+addHard(polyTemplates, function (r) {
+  const p = r.nz(-3, 3), a = -3 * p * p, b = 2 * p * p * p, ans = a + b;
+  return {
+    prompt: 'The equation $x^{3} + ax + b = 0$ has a repeated root at $x = ' + p + '$. Find $a + b$.',
+    tex: 'x^{3} + ax + b = 0, \\quad \\text{repeated root } x = ' + p, correct: String(ans),
+    wrongs: numWrongs(ans, [a, b, -ans, p * p * p, ans + 1]), difficulty: 4,
+    hints: [
+      { text: 'If $x = ' + p + '$ is a repeated root, then it is a root of both $f(x) = x^{3} + ax + b$ and its derivative $f\'(x)$.' },
+      { text: 'Differentiate and set $f\'(' + p + ') = 0$ to find $a$.' },
+      { text: 'Then use $f(' + p + ') = 0$ to find $b$, and add.' },
+    ],
+    steps: [
+      { lead: 'Set the derivative to zero at $x = ' + p + '$.', tex: 'f\'(x) = 3x^{2} + a \\Rightarrow 3(' + p + ')^{2} + a = 0 \\Rightarrow a = ' + a },
+      { lead: 'The root itself satisfies the equation.', tex: '(' + p + ')^{3} + (' + a + ')(' + p + ') + b = 0 \\Rightarrow b = ' + b },
+      { lead: 'Add.', tex: 'a + b = ' + a + ' + ' + b + ' = ' + ans },
+    ],
+  };
+});
+addHard(polyTemplates, function (r) {
+  const n = r.pick([4, 6]), a = r.int(1, 3), b = r.int(1, 3), j = n / 2, coeff = U.nCr(n, j) * Math.pow(a * b, j);
+  return {
+    prompt: 'Find the term independent of $x$ in the expansion of $\\left(' + a + 'x + \\frac{' + b + '}{x}\\right)^{' + n + '}$.',
+    tex: '\\left(' + a + 'x + \\frac{' + b + '}{x}\\right)^{' + n + '}', correct: String(coeff),
+    wrongs: numWrongs(coeff, [U.nCr(n, j) * Math.pow(a, n), U.nCr(n, j) * Math.pow(b, n), U.nCr(n, j) * a * b, 2 * coeff, coeff + 1]), difficulty: 4,
+    hints: [
+      { text: 'Write the general term. Choosing the $\\frac{' + b + '}{x}$ part $r$ times gives $\\binom{' + n + '}{r}(' + a + 'x)^{' + n + ' - r}\\left(\\frac{' + b + '}{x}\\right)^{r}$.' },
+      { text: 'Simplify the power of $x$: it is $x^{' + n + ' - 2r}$. The term is independent of $x$ when this power is zero.' },
+      { text: 'So $r = ' + j + '$. Put $r = ' + j + '$ into the general term and calculate.' },
+    ],
+    steps: [
+      { lead: 'Write the general term and collect the powers of $x$.', tex: '\\binom{' + n + '}{r}(' + a + 'x)^{' + n + ' - r}\\left(\\frac{' + b + '}{x}\\right)^{r} = \\binom{' + n + '}{r}' + a + '^{' + n + ' - r}' + b + '^{r} x^{' + n + ' - 2r}' },
+      { lead: 'Set the power of $x$ to zero.', tex: n + ' - 2r = 0 \\Rightarrow r = ' + j },
+      { lead: 'Substitute $r = ' + j + '$.', tex: '\\binom{' + n + '}{' + j + '} ' + a + '^{' + j + '} ' + b + '^{' + j + '} = ' + U.nCr(n, j) + ' \\times ' + Math.pow(a * b, j) + ' = ' + coeff },
+    ],
+  };
+});
+addHard(polyTemplates, function (r) {
+  const j = r.int(2, 5), n = 2 * j + 1;
+  return {
+    prompt: 'In the expansion of $(1 + x)^{n}$, the coefficients of $x^{' + j + '}$ and $x^{' + (j + 1) + '}$ are equal. Find $n$.',
+    tex: '\\binom{n}{' + j + '} = \\binom{n}{' + (j + 1) + '}', correct: String(n),
+    wrongs: numWrongs(n, [2 * j, 2 * j + 2, j + 1, n + 2, j * (j + 1)]), difficulty: 4,
+    hints: [
+      { text: 'The coefficient of $x^{r}$ in $(1 + x)^{n}$ is $\\binom{n}{r}$.' },
+      { text: 'Write the factorial form and cancel $n!$.', tex: '\\frac{n!}{' + j + '!(n - ' + j + ')!} = \\frac{n!}{' + (j + 1) + '!(n - ' + (j + 1) + ')!}' },
+      { text: 'Cross-multiply and cancel the common factorials to get a linear equation in $n$.' },
+    ],
+    steps: [
+      { lead: 'Write both coefficients as binomial coefficients.', tex: '\\binom{n}{' + j + '} = \\binom{n}{' + (j + 1) + '}' },
+      { lead: 'Use $\\binom{n}{r} = \\frac{n!}{r!(n-r)!}$ and cancel $n!$.', tex: '\\frac{1}{' + j + '!(n - ' + j + ')!} = \\frac{1}{' + (j + 1) + '!(n - ' + (j + 1) + ')!} \\Rightarrow n - ' + j + ' = ' + (j + 1) },
+      { lead: 'Solve.', tex: 'n = ' + n },
+    ],
+  };
+});
+addHard(polyTemplates, function (r) {
+  const pr = r.pick([[2, 3], [1, 4], [3, 5], [2, 5], [1, 6], [3, 4]]), p = pr[0], q = pr[1];
+  const s = p + q, prod = p * q, sum2 = s * s - 2 * prod, prod2 = prod * prod;
+  const ans = 'x^{2}' + term(-sum2, 1) + term(prod2, 0) + ' = 0';
+  return {
+    prompt: 'The roots of the equation $x^{2} - ' + s + 'x + ' + prod + ' = 0$ are $\\alpha$ and $\\beta$. Find the equation whose roots are $\\alpha^{2}$ and $\\beta^{2}$, in the form $x^{2} + Bx + C = 0$.',
+    tex: 'x^{2} - ' + s + 'x + ' + prod + ' = 0', correct: ans,
+    wrongs: ['x^{2}' + term(-(s * s), 1) + term(prod2, 0) + ' = 0', 'x^{2}' + term(-sum2, 1) + term(prod, 0) + ' = 0', 'x^{2}' + term(sum2, 1) + term(prod2, 0) + ' = 0', 'x^{2}' + term(-sum2, 1) + term(-prod2, 0) + ' = 0'], difficulty: 4,
+    hints: [
+      { text: 'Read off the sum and product of $\\alpha$ and $\\beta$: $\\alpha + \\beta = ' + s + '$, $\\alpha\\beta = ' + prod + '$.' },
+      { text: 'The new sum is $\\alpha^{2} + \\beta^{2} = (\\alpha + \\beta)^{2} - 2\\alpha\\beta$. The new product is $\\alpha^{2}\\beta^{2} = (\\alpha\\beta)^{2}$.' },
+      { text: 'A quadratic with roots of sum $S$ and product $P$ is $x^{2} - Sx + P = 0$.' },
+    ],
+    steps: [
+      { lead: 'Find the sum of the new roots.', tex: '\\alpha^{2} + \\beta^{2} = (' + s + ')^{2} - 2(' + prod + ') = ' + sum2 },
+      { lead: 'Find the product of the new roots.', tex: '\\alpha^{2}\\beta^{2} = (' + prod + ')^{2} = ' + prod2 },
+      { lead: 'Write the quadratic.', tex: 'x^{2} - (' + sum2 + ')x + ' + prod2 + ' = 0 \\Rightarrow ' + ans },
+    ],
+  };
+});
+addHard(polyTemplates, function (r) {
+  const m = r.pick([2, 3, 4]), t = r.int(2, 4), c = m * t * t, k = (m + 1) * t;
+  return {
+    prompt: 'One root of the equation $x^{2} + kx + ' + c + ' = 0$ is $' + m + '$ times the other root, where $k > 0$. Find $k$.',
+    tex: 'x^{2} + kx + ' + c + ' = 0', correct: String(k),
+    wrongs: numWrongs(k, [m * t, t, (m + 1) * t + 2, c, 2 * m * t, k - 1]), difficulty: 4,
+    hints: [
+      { text: 'Let the roots be $u$ and $' + m + 'u$. Use the product of the roots: $' + m + 'u^{2} = ' + c + '$.' },
+      { text: 'So $u^{2} = ' + (t * t) + '$, which gives $u = ' + t + '$ or $u = -' + t + '$. The sum of the roots is $-k$, and $k > 0$.' },
+      { text: 'The sum is $(' + m + ' + 1)u = -k$. Decide the sign of $u$, then find $k$.' },
+    ],
+    steps: [
+      { lead: 'Let the roots be $u$ and $' + m + 'u$. Product of roots:', tex: m + 'u^{2} = ' + c + ' \\Rightarrow u^{2} = ' + (t * t) + ' \\Rightarrow u = \\pm ' + t },
+      { lead: 'Sum of roots $= -k$. Since $k > 0$ and $' + m + ' + 1 > 0$, we need $u < 0$, so $u = -' + t + '$.', tex: '(' + m + ' + 1)(-' + t + ') = -k' },
+      { lead: 'Solve for $k$.', tex: 'k = ' + k },
+    ],
+  };
+});
+
+/* Probability, combinatorics and statistics: harder multi-step types */
+addHard(probTemplates, function (r) {
+  const N = 30, b = r.int(6, 10), s = b + r.int(3, 6), f = b + r.int(2, 6), ans = fracTex(b, s);
+  return {
+    prompt: 'In a class of $' + N + '$ students, $' + f + '$ study French, $' + s + '$ study Spanish and $' + b + '$ study both. A student is chosen at random from the students who study Spanish. Find the probability that this student also studies French.',
+    tex: '|F| = ' + f + ', \\quad |S| = ' + s + ', \\quad |F \\cap S| = ' + b, correct: ans,
+    wrongs: wrongList(ans, [fracTex(b, N), fracTex(b, f), fracTex(f, s), fracTex(f + s - b, N), fracTex(b, f + s - b)]), difficulty: 3,
+    hints: [
+      { text: 'The condition "chosen from the students who study Spanish" restricts you to those $' + s + '$ students. They are the whole sample space now.' },
+      { text: 'How many of those $' + s + '$ students study French too? That is the number who study both.' },
+      { text: 'So the probability is $\\frac{|F \\cap S|}{|S|} = \\frac{' + b + '}{' + s + '}$. Simplify if you can.' },
+    ],
+    steps: [
+      { lead: 'Restrict to the students who study Spanish: the denominator is $' + s + '$.', tex: 'P(F \\mid S) = \\frac{P(F \\cap S)}{P(S)} = \\frac{|F \\cap S|}{|S|}' },
+      { lead: 'Substitute and simplify.', tex: 'P(F \\mid S) = \\frac{' + b + '}{' + s + '} = ' + ans },
+    ],
+  };
+});
+addHard(probTemplates, function (r) {
+  const s = r.int(4, 10), count = s <= 7 ? (s - 1 - (s % 2 === 0 ? 1 : 0)) : (13 - s - (s % 2 === 0 ? 1 : 0));
+  const ans = fracTex(count, 30);
+  return {
+    prompt: 'Two fair dice are rolled. Given that the two numbers shown are different, find the probability that their sum is $' + s + '$.',
+    tex: '\\text{sum} = ' + s + ', \\quad \\text{numbers different}', correct: ans,
+    wrongs: wrongList(ans, [fracTex(count, 36), fracTex(s - 1, 36), fracTex(s - 1, 30), fracTex(count + 1, 30), fracTex(count, 15), fracTex(1, 6)]), difficulty: 4,
+    hints: [
+      { text: 'There are $36$ equally likely pairs. Remove the $6$ doubles, since the numbers are different. The new sample space has $30$ pairs.' },
+      { text: 'Count ordered pairs $(a, b)$ with $a + b = ' + s + '$, $a \\ne b$ and both between 1 and 6. For example, $(1, ' + (s - 1) + ')$ only works if both numbers are at most 6.' },
+      { text: 'Divide your count by $30$, not by $36$, and simplify.' },
+    ],
+    steps: [
+      { lead: 'Count the possible pairs with different numbers.', tex: '6 \\times 6 - 6 = 30' },
+      { lead: 'List the ordered pairs with sum $' + s + '$ and different numbers.', tex: '\\text{Number of pairs} = ' + count },
+      { lead: 'Divide.', tex: 'P = \\frac{' + count + '}{30} = ' + ans },
+    ],
+  };
+});
+addHard(probTemplates, function (r) {
+  const items = [
+    { w: 'LEVEL', n: 5, ans: 30, wrongs: ['120', '60', '20', '15', '48'], why: 'L appears 2 times and E appears 2 times, so divide $5!$ by $2! \\times 2!$.' },
+    { w: 'BANANA', n: 6, ans: 60, wrongs: ['720', '360', '120', '240', '30'], why: 'A appears 3 times and N appears 2 times, so divide $6!$ by $3! \\times 2!$.' },
+    { w: 'PEPPER', n: 6, ans: 60, wrongs: ['720', '180', '360', '120', '90'], why: 'P appears 3 times and E appears 2 times, so divide $6!$ by $3! \\times 2!$.' },
+    { w: 'MISS', n: 4, ans: 12, wrongs: ['24', '6', '4', '8', '48'], why: 'S appears 2 times, so divide $4!$ by $2!$.' },
+    { w: 'BOOK', n: 4, ans: 12, wrongs: ['24', '6', '4', '8', '48'], why: 'O appears 2 times, so divide $4!$ by $2!$.' },
+    { w: 'TOMATO', n: 6, ans: 180, wrongs: ['720', '360', '120', '90', '60'], why: 'T appears 2 times and O appears 2 times, so divide $6!$ by $2! \\times 2!$.' },
+    { w: 'SUCCESS', n: 7, ans: 420, wrongs: ['5040', '2520', '840', '630', '210'], why: 'S appears 3 times and C appears 2 times, so divide $7!$ by $3! \\times 2!$.' },
+  ];
+  const it = r.pick(items);
+  return {
+    prompt: 'How many different arrangements are there of the letters of the word $\\text{' + it.w + '}$?',
+    tex: '\\text{' + it.w + '}', correct: String(it.ans), wrongs: it.wrongs.slice(), difficulty: 4,
+    hints: [
+      { text: 'First count the letters, then count how many times each repeated letter appears.' },
+      { text: 'If all $' + it.n + '$ letters were different, there would be $' + it.n + '!$ arrangements. Identical letters can be swapped without making a new arrangement, so divide by the factorial of each repeat count.' },
+      { text: it.why },
+    ],
+    steps: [
+      { lead: 'Count the letters and repeats.', tex: '\\text{' + it.w + '}: ' + it.n + ' \\text{ letters}' },
+      { lead: 'Use the multinomial formula.', tex: '\\frac{' + it.n + '!}{\\text{(repeats)}} = ' + it.why.replace(/^.*?so divide /, '') + ' = ' + it.ans },
+    ],
+  };
+});
+addHard(probTemplates, function (r) {
+  const m = r.int(4, 7), w = r.int(4, 7), a = r.int(1, 2), b = r.int(1, 2), ans = U.nCr(m, a) * U.nCr(w, b);
+  return {
+    prompt: 'A team of ' + (a + b) + ' people is chosen from $' + m + '$ men and $' + w + '$ women. How many teams contain exactly $' + a + '$ men and $' + b + '$ women?',
+    tex: '\\binom{' + m + '}{' + a + '} \\times \\binom{' + w + '}{' + b + '}', correct: String(ans),
+    wrongs: numWrongs(ans, [U.nCr(m + w, a + b), U.nCr(m, a) + U.nCr(w, b), U.nCr(m, a + 1) * U.nCr(w, b), U.nCr(m, a) * U.nCr(w, b + 1), 2 * ans]), difficulty: 4,
+    hints: [
+      { text: 'Treat the choices of men and women as separate steps.' },
+      { text: 'Choose $' + a + '$ men from $' + m + '$ in $\\binom{' + m + '}{' + a + '} = ' + U.nCr(m, a) + '$ ways. Choose $' + b + '$ women from $' + w + '$ in $\\binom{' + w + '}{' + b + '} = ' + U.nCr(w, b) + '$ ways.' },
+      { text: 'Multiply the two counts (multiplication principle).' },
+    ],
+    steps: [
+      { lead: 'Choose the men.', tex: '\\binom{' + m + '}{' + a + '} = ' + U.nCr(m, a) },
+      { lead: 'Choose the women.', tex: '\\binom{' + w + '}{' + b + '} = ' + U.nCr(w, b) },
+      { lead: 'Multiply.', tex: U.nCr(m, a) + ' \\times ' + U.nCr(w, b) + ' = ' + ans },
+    ],
+  };
+});
+addHard(probTemplates, function (r) {
+  const n = r.int(4, 8), M = r.int(5, 12), k = r.int(1, 3), M2 = M + k, x = n * k + M2;
+  return {
+    prompt: 'The mean of $' + n + '$ numbers is $' + M + '$. When one more number is added, the mean of the $' + (n + 1) + '$ numbers becomes $' + M2 + '$. Find the number that was added.',
+    tex: 'n = ' + n + ', \\quad \\text{mean} = ' + M + ' \\to ' + M2, correct: String(x),
+    wrongs: numWrongs(x, [M2, M2 - M, M, n * k, x + 2]), difficulty: 3,
+    hints: [
+      { text: 'Use $\\text{total} = \\text{mean} \\times \\text{count}$.' },
+      { text: 'The original total is $' + n + ' \\times ' + M + ' = ' + (n * M) + '$. The new total is $' + (n + 1) + ' \\times ' + M2 + ' = ' + ((n + 1) * M2) + '$.' },
+      { text: 'The added number is the difference between the new total and the old total.' },
+    ],
+    steps: [
+      { lead: 'Find the original total.', tex: 'S_{' + n + '} = ' + n + ' \\times ' + M + ' = ' + (n * M) },
+      { lead: 'Find the new total.', tex: 'S_{' + (n + 1) + '} = ' + (n + 1) + ' \\times ' + M2 + ' = ' + ((n + 1) * M2) },
+      { lead: 'Subtract.', tex: 'x = ' + ((n + 1) * M2) + ' - ' + (n * M) + ' = ' + x },
+    ],
+  };
+});
+addHard(probTemplates, function (r) {
+  const red = r.int(2, 6), blue = r.int(2, 6), tot = red + blue, ans = fracTex(red * (red - 1), tot * (tot - 1));
+  return {
+    prompt: 'A bag contains $' + red + '$ red counters and $' + blue + '$ blue counters. Two counters are taken at random without replacement. Find the probability that both counters are red.',
+    tex: red + ' \\text{ red}, \\quad ' + blue + ' \\text{ blue}', correct: ans,
+    wrongs: wrongList(ans, [fracTex(red * red, tot * tot), fracTex(blue * (blue - 1), tot * (tot - 1)), fracTex(red * (red - 1), tot * tot), fracTex(red, tot), fracTex(2 * red * (red - 1), tot * (tot - 1)), fracTex(red - 1, tot - 1)]), difficulty: 3,
+    hints: [
+      { text: 'Use the multiplication rule for two draws without replacement: $P(\\text{red then red}) = P(\\text{first red}) \\times P(\\text{second red} \\mid \\text{first red})$.' },
+      { text: 'The first probability is $\\frac{' + red + '}{' + tot + '}$. After a red counter is removed there are $' + (red - 1) + '$ red counters left out of $' + (tot - 1) + '$.' },
+      { text: 'Multiply the two fractions and simplify.' },
+    ],
+    steps: [
+      { lead: 'First draw is red.', tex: 'P(\\text{1st red}) = \\frac{' + red + '}{' + tot + '}' },
+      { lead: 'Given that, the second draw is red.', tex: 'P(\\text{2nd red} \\mid \\text{1st red}) = \\frac{' + (red - 1) + '}{' + (tot - 1) + '}' },
+      { lead: 'Multiply.', tex: 'P(\\text{both red}) = \\frac{' + red + '}{' + tot + '} \\times \\frac{' + (red - 1) + '}{' + (tot - 1) + '} = ' + ans },
+    ],
+  };
+});
+
+/* Sequences and series: harder multi-step types */
+addHard(sequenceTemplates, function (r) {
+  const n1 = r.pick([6, 8, 10]), n2 = r.pick([12, 16, 20]), a = r.int(-5, 8), d = r.nz(-4, 4);
+  const S1 = (n1 / 2) * (2 * a + (n1 - 1) * d), S2 = (n2 / 2) * (2 * a + (n2 - 1) * d);
+  return {
+    prompt: 'In an arithmetic sequence, the sum of the first $' + n1 + '$ terms is $' + S1 + '$, and the sum of the first $' + n2 + '$ terms is $' + S2 + '$. Find the common difference.',
+    tex: 'S_{' + n1 + '} = ' + S1 + ', \\quad S_{' + n2 + '} = ' + S2, correct: String(d),
+    wrongs: numWrongs(d, [S2 - S1, -d, d + 1, Math.round((S2 - S1) / n1), 2 * d]), difficulty: 4,
+    hints: [
+      { text: 'Write the sum formula for both cases: $S_n = \\frac{n}{2}\\left(2a + (n - 1)d\\right)$.' },
+      { text: 'This gives two simultaneous equations in $a$ and $d$: $' + n1 + 'a + ' + (n1 * (n1 - 1) / 2) + 'd = ' + S1 + '$ and $' + n2 + 'a + ' + (n2 * (n2 - 1) / 2) + 'd = ' + S2 + '$.' },
+      { text: 'Eliminate $a$ (make the coefficients of $a$ the same) and solve for $d$.' },
+    ],
+    steps: [
+      { lead: 'Use $S_n = \\frac{n}{2}\\left(2a + (n - 1)d\\right)$ twice.', tex: n1 + 'a + ' + (n1 * (n1 - 1) / 2) + 'd = ' + S1 + ', \\quad ' + n2 + 'a + ' + (n2 * (n2 - 1) / 2) + 'd = ' + S2 },
+      { lead: 'Eliminate $a$ and solve for $d$.', tex: d + ' = ' + d },
+    ],
+  };
+});
+addHard(sequenceTemplates, function (r) {
+  const n1 = r.int(4, 6), n2 = n1 + r.int(5, 8), a = r.int(-4, 8), d = r.nz(-4, 4), N = r.pick([15, 16, 18, 20, 24]);
+  const u1 = a + (n1 - 1) * d, u2 = a + (n2 - 1) * d, S = (N / 2) * (2 * a + (N - 1) * d);
+  return {
+    prompt: 'In an arithmetic sequence, the $' + n1 + '$th term is $' + u1 + '$ and the $' + n2 + '$th term is $' + u2 + '$. Find the sum of the first $' + N + '$ terms.',
+    tex: 'u_{' + n1 + '} = ' + u1 + ', \\quad u_{' + n2 + '} = ' + u2, correct: String(S),
+    wrongs: numWrongs(S, [Math.round(N * (u1 + u2) / 2), S - a, N * (u1 + u2), S + N, S - 2 * d]), difficulty: 4,
+    hints: [
+      { text: 'Use $u_n = a + (n - 1)d$ to write two equations in $a$ and $d$.' },
+      { text: 'Subtract the equations: $u_{' + n2 + '} - u_{' + n1 + '} = (' + n2 + ' - ' + n1 + ')d$, so $d = ' + d + '$. Then find $a$.' },
+      { text: 'Now use $S_N = \\frac{N}{2}\\left(2a + (N - 1)d\\right)$ with $N = ' + N + '$.', tex: 'S_{' + N + '} = \\frac{' + N + '}{2}\\left(2a + ' + (N - 1) + 'd\\right)' },
+    ],
+    steps: [
+      { lead: 'Subtract the two term equations to find $d$.', tex: '(' + n2 + ' - ' + n1 + ')d = ' + u2 + ' - (' + u1 + ') \\Rightarrow d = ' + d },
+      { lead: 'Use $u_{' + n1 + '} = a + ' + (n1 - 1) + 'd$ to find $a$.', tex: 'a = ' + u1 + ' - ' + (n1 - 1) + '(' + d + ') = ' + a },
+      { lead: 'Substitute into the sum formula.', tex: 'S_{' + N + '} = \\frac{' + N + '}{2}\\left(2(' + a + ') + ' + (N - 1) + '(' + d + ')\\right) = ' + S },
+    ],
+  };
+});
+addHard(sequenceTemplates, function (r) {
+  const base = r.pick([[1, 2, 2, 4, 3], [1, 3, 6, 9, 8], [2, 3, 3, 9, 5], [1, 4, 12, 16, 15], [3, 4, 4, 16, 7]]);
+  const m = base[0], dd = base[1], t = r.int(1, 3), S = base[3] * t, S2 = base[4] * t;
+  const ans = '\\pm\\frac{' + m + '}{' + dd + '}';
+  return {
+    prompt: 'A convergent geometric series has sum to infinity $' + S + '$ and the sum of its first two terms is $' + S2 + '$. Find the possible values of the common ratio.',
+    tex: 'S_{\\infty} = ' + S + ', \\quad u_1 + u_2 = ' + S2, correct: ans,
+    wrongs: ['\\frac{' + m + '}{' + dd + '}', '-\\frac{' + m + '}{' + dd + '}', '\\pm\\frac{' + m + '}{' + (dd + 1) + '}', '\\pm\\frac{' + (m + 1) + '}{' + dd + '}', '\\pm\\frac{' + (m * m) + '}{' + (dd * dd) + '}'], difficulty: 5,
+    hints: [
+      { text: 'Write both facts in terms of the first term $a$ and the common ratio $r$: $\\frac{a}{1 - r} = ' + S + '$ and $a(1 + r) = ' + S2 + '$.' },
+      { text: 'Divide the second equation by the first. The $a$ cancels.', tex: '\\frac{a(1 + r)}{a/(1 - r)} = 1 - r^{2} = \\frac{' + S2 + '}{' + S + '}' },
+      { text: 'Solve for $r^{2}$, then take square roots. Both signs are possible, and both give $|r| < 1$.' },
+    ],
+    steps: [
+      { lead: 'Write the two conditions.', tex: '\\frac{a}{1 - r} = ' + S + ', \\quad a(1 + r) = ' + S2 },
+      { lead: 'Divide to eliminate $a$.', tex: '1 - r^{2} = \\frac{' + S2 + '}{' + S + '} = ' + fracTex(base[4], base[3]) + ' \\Rightarrow r^{2} = ' + fracTex(m * m, dd * dd) },
+      { lead: 'Take square roots. Both signs work, with different values of $a$.', tex: 'r = ' + ans },
+    ],
+  };
+});
+addHard(sequenceTemplates, function (r) {
+  const ratio = r.pick([2, 3]), a = r.int(1, 5), u2 = a * ratio, u5 = a * Math.pow(ratio, 4), N = r.pick([6, 7, 8]);
+  const S = a * (Math.pow(ratio, N) - 1) / (ratio - 1);
+  return {
+    prompt: 'The 2nd term of a geometric sequence is $' + u2 + '$ and the 5th term is $' + u5 + '$. Find the sum of the first $' + N + '$ terms.',
+    tex: 'u_2 = ' + u2 + ', \\quad u_5 = ' + u5, correct: String(S),
+    wrongs: numWrongs(S, [a * Math.pow(ratio, N), S - a, u2 * N, Math.round(S / ratio), S + 2]), difficulty: 4,
+    hints: [
+      { text: 'Write $u_2 = ar$ and $u_5 = ar^{4}$. Divide $u_5$ by $u_2$: the $a$ cancels and you get $r^{3}$.' },
+      { text: 'Take the cube root to find $r$. Then use $u_2 = ar$ to find $a$.' },
+      { text: 'Use $S_N = \\frac{a(r^{N} - 1)}{r - 1}$ with $N = ' + N + '$.', tex: 'S_{' + N + '} = \\frac{' + a + '(' + ratio + '^{' + N + '} - 1)}{' + ratio + ' - 1}' },
+    ],
+    steps: [
+      { lead: 'Divide the two terms.', tex: '\\frac{u_5}{u_2} = r^{3} = \\frac{' + u5 + '}{' + u2 + '} = ' + Math.pow(ratio, 3) + ' \\Rightarrow r = ' + ratio },
+      { lead: 'Find the first term.', tex: 'a = \\frac{u_2}{r} = \\frac{' + u2 + '}{' + ratio + '} = ' + a },
+      { lead: 'Use the sum formula.', tex: 'S_{' + N + '} = \\frac{' + a + '(' + ratio + '^{' + N + '} - 1)}{' + ratio + ' - 1} = ' + S },
+    ],
+  };
+});
+addHard(sequenceTemplates, function (r) {
+  const n = r.pick([8, 9, 10, 11, 12]), u = [1, 1];
+  for (let i = 2; i <= n + 1; i++) u.push(u[i - 1] + u[i - 2]);
+  const sum = u.slice(0, n).reduce((s, v) => s + v, 0);
+  return {
+    prompt: 'A sequence is defined by $u_1 = 1$, $u_2 = 1$ and $u_{n+2} = u_{n+1} + u_n$. Find the sum of the first $' + n + '$ terms.',
+    tex: 'u_1 = 1, \\quad u_2 = 1, \\quad u_{n+2} = u_{n+1} + u_n', correct: String(sum),
+    wrongs: numWrongs(sum, [u[n + 1], u[n], sum - 1, sum + 1, u[n + 1] - 1]), difficulty: 3,
+    hints: [
+      { text: 'Write out the first ' + n + ' terms using the recurrence, then add them carefully.' },
+      { text: 'The first terms are $1, 1, 2, 3, 5, 8, 13, \\dots$.' },
+      { text: 'Shortcut: the sum of the first $n$ terms equals $u_{n+2} - 1$. Check this on the first few terms, then use it.' },
+    ],
+    steps: [
+      { lead: 'List the terms.', tex: u.slice(0, n).join(', ') },
+      { lead: 'Add them, or use the shortcut $S_n = u_{n+2} - 1$.', tex: 'S_{' + n + '} = u_{' + (n + 2) + '} - 1 = ' + u[n + 1] + ' - 1 = ' + sum },
+    ],
+  };
+});
+addHard(sequenceTemplates, function (r) {
+  const ratio = r.pick([2, 3]), c = r.int(1, 4), k = r.int(4, 6), a = c * (ratio - 1), ans = a * Math.pow(ratio, k - 1);
+  return {
+    prompt: 'The sum of the first $n$ terms of a geometric sequence is $S_n = ' + c + '(' + ratio + '^{n} - 1)$. Find the $' + k + 'th term.',
+    tex: 'S_n = ' + c + '(' + ratio + '^{n} - 1)', correct: String(ans),
+    wrongs: numWrongs(ans, [a * Math.pow(ratio, k), c * Math.pow(ratio, k), Math.round(ans / ratio), ans + ratio, a * k]), difficulty: 4,
+    hints: [
+      { text: 'The first term is $S_1$. The second term is $S_2 - S_1$. Use these to find the common ratio.' },
+      { text: '$S_1 = ' + a + '$, and $S_2 - S_1 = ' + (a * ratio) + '$, so $r = ' + ratio + '$.' },
+      { text: 'The $n$th term is $ar^{n-1}$. Substitute $a = ' + a + '$, $r = ' + ratio + '$ and $n = ' + k + '$.' },
+    ],
+    steps: [
+      { lead: 'Find the first term and the second term.', tex: 'u_1 = S_1 = ' + c + '(' + ratio + ' - 1) = ' + a + ', \\quad u_2 = S_2 - S_1 = ' + c + '(' + ratio + '^{2} - 1) - ' + a + ' = ' + (a * ratio) },
+      { lead: 'Find the ratio.', tex: 'r = \\frac{u_2}{u_1} = ' + ratio },
+      { lead: 'Use $u_n = ar^{n-1}$.', tex: 'u_{' + k + '} = ' + a + ' \\times ' + ratio + '^{' + (k - 1) + '} = ' + ans },
+    ],
+  };
+});
+
+/* Trigonometry: harder multi-step types */
+addHard(trigTemplates, function (r) {
+  const t = r.pick([[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [20, 21, 29]]), A = t[0], B = t[1], C = t[2], ans = fracTex(-A, B);
+  return {
+    prompt: '$\\theta$ is an obtuse angle with $\\sin\\theta = ' + fracTex(A, C) + '$. Find the exact value of $\\tan\\theta$.',
+    tex: '\\sin\\theta = ' + fracTex(A, C) + ', \\quad 90^\\circ < \\theta < 180^\\circ', correct: ans,
+    wrongs: wrongList(ans, [fracTex(A, B), fracTex(-B, A), fracTex(A, C), fracTex(B, A), fracTex(-A, C)]), difficulty: 4,
+    hints: [
+      { text: 'Use $\\sin^{2}\\theta + \\cos^{2}\\theta = 1$ to find $\\cos^{2}\\theta$.' },
+      { text: 'The square root gives $\\cos\\theta = \\pm ' + fracTex(B, C) + '$. Because $\\theta$ is obtuse, $\\cos\\theta$ is negative.' },
+      { text: 'Then use $\\tan\\theta = \\frac{\\sin\\theta}{\\cos\\theta}$.' },
+    ],
+    steps: [
+      { lead: 'Find $\\cos^{2}\\theta$.', tex: '\\cos^{2}\\theta = 1 - \\left(' + fracTex(A, C) + '\\right)^{2} = \\frac{' + (C * C - A * A) + '}{' + (C * C) + '} = \\left(' + fracTex(B, C) + '\\right)^{2}' },
+      { lead: 'Obtuse angle means $\\cos\\theta < 0$.', tex: '\\cos\\theta = -' + fracTex(B, C) },
+      { lead: 'Divide sin by cos.', tex: '\\tan\\theta = \\frac{' + fracTex(A, C) + '}{-' + fracTex(B, C) + '} = ' + ans },
+    ],
+  };
+});
+addHard(trigTemplates, function (r) {
+  const t = r.pick([[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25]]), p = t[0], q = t[1], h = t[2], ans = fracTex(2 * p * q, h * h);
+  return {
+    prompt: 'Given that $\\tan\\theta = ' + fracTex(p, q) + '$ and $0 < \\theta < 90^\\circ$, find the exact value of $\\sin 2\\theta$.',
+    tex: '\\tan\\theta = ' + fracTex(p, q), correct: ans,
+    wrongs: wrongList(ans, [fracTex(p * q, h * h), fracTex(q * q - p * p, h * h), fracTex(2 * p, q), fracTex(2 * p * q, p * p - q * q), fracTex(q * q, h * h)]), difficulty: 4,
+    hints: [
+      { text: 'Draw a right-angled triangle with opposite side $' + p + '$ and adjacent side $' + q + '$. The hypotenuse is $' + h + '$.' },
+      { text: 'So $\\sin\\theta = \\frac{' + p + '}{' + h + '}$ and $\\cos\\theta = \\frac{' + q + '}{' + h + '}$.' },
+      { text: 'Use the double-angle identity $\\sin 2\\theta = 2\\sin\\theta\\cos\\theta$.' },
+    ],
+    steps: [
+      { lead: 'From the triangle, read off sin and cos.', tex: '\\sin\\theta = ' + fracTex(p, h) + ', \\quad \\cos\\theta = ' + fracTex(q, h) },
+      { lead: 'Use $\\sin 2\\theta = 2\\sin\\theta\\cos\\theta$.', tex: '\\sin 2\\theta = 2 \\times ' + fracTex(p, h) + ' \\times ' + fracTex(q, h) + ' = ' + ans },
+    ],
+  };
+});
+addHard(trigTemplates, function (r) {
+  const t = r.pick([[3, 5, 7], [7, 8, 13], [5, 16, 19], [6, 10, 14], [7, 33, 37]]), a = t[0], b = t[1], ans = t[2];
+  return {
+    prompt: 'In triangle $ABC$, $AB = ' + a + '$ cm, $BC = ' + b + '$ cm and angle $ABC = 120^\\circ$. Find the exact length $AC$ in cm.',
+    tex: 'AB = ' + a + ', \\quad BC = ' + b + ', \\quad \\angle ABC = 120^\\circ', correct: String(ans),
+    wrongs: ['\\sqrt{' + (a * a + b * b) + '}', String(a + b), '\\sqrt{' + (a * a + b * b - a * b) + '}', '\\sqrt{' + (a * a + b * b + 2 * a * b) + '}', String(ans + 1)], difficulty: 4,
+    hints: [
+      { text: 'Two sides and the angle between them: use the cosine rule.' },
+      { text: 'The cosine rule gives $AC^{2} = ' + a + '^{2} + ' + b + '^{2} - 2(' + a + ')(' + b + ')\\cos 120^\\circ$.' },
+      { text: 'Use $\\cos 120^\\circ = -\\frac{1}{2}$. The last term becomes $+' + (a * b) + '$, so $AC^{2} = ' + (a * a + b * b + a * b) + '$. Spot the perfect square.' },
+    ],
+    steps: [
+      { lead: 'Apply the cosine rule.', tex: 'AC^{2} = ' + a + '^{2} + ' + b + '^{2} - 2(' + a + ')(' + b + ')\\cos 120^\\circ' },
+      { lead: 'Substitute $\\cos 120^\\circ = -\\frac{1}{2}$.', tex: 'AC^{2} = ' + (a * a) + ' + ' + (b * b) + ' + ' + (a * b) + ' = ' + (a * a + b * b + a * b) + ' = ' + ans + '^{2}' },
+      { lead: 'Take the positive square root.', tex: 'AC = ' + ans },
+    ],
+  };
+});
+addHard(trigTemplates, function (r) {
+  const c = r.int(5, 12), a = r.int(2, 2 * c - 2), ans = fracTex(a, 2 * c);
+  return {
+    prompt: 'In triangle $ABC$, $AB = ' + c + '$ cm, $BC = ' + a + '$ cm and angle $ACB = 30^\\circ$. Find the exact value of $\\sin\\angle BAC$.',
+    tex: 'AB = ' + c + ', \\quad BC = ' + a + ', \\quad \\angle ACB = 30^\\circ', correct: ans,
+    wrongs: wrongList(ans, [fracTex(a, c), fracTex(2 * a, c), fracTex(c, 2 * a), fracTex(c, a), fracTex(a, c * c)]), difficulty: 3,
+    hints: [
+      { text: 'Use the sine rule with the side $BC$ opposite angle $A$ and the side $AB$ opposite angle $C$.' },
+      { text: '$\\frac{BC}{\\sin A} = \\frac{AB}{\\sin C}$, so $\\sin A = \\frac{BC \\sin C}{AB}$.' },
+      { text: 'Substitute $BC = ' + a + '$, $AB = ' + c + '$ and $\\sin 30^\\circ = \\frac{1}{2}$.' },
+    ],
+    steps: [
+      { lead: 'Write the sine rule.', tex: '\\frac{BC}{\\sin A} = \\frac{AB}{\\sin C} \\Rightarrow \\sin A = \\frac{BC \\sin C}{AB}' },
+      { lead: 'Substitute the values.', tex: '\\sin A = \\frac{' + a + ' \\times \\frac{1}{2}}{' + c + '} = ' + ans },
+    ],
+  };
+});
+addHard(trigTemplates, function (r) {
+  const items = [
+    { eq: '2\\sin^{2}x + \\sin x - 1 = 0', ans: 3, steps: [
+      { lead: 'Treat the equation as a quadratic in $\\sin x$.', tex: '2\\sin^{2}x + \\sin x - 1 = 0 \\Rightarrow (2\\sin x - 1)(\\sin x + 1) = 0' },
+      { lead: 'Solve each factor for $0^\\circ \\le x < 360^\\circ$.', tex: '\\sin x = \\tfrac{1}{2} \\Rightarrow x = 30^\\circ, 150^\\circ; \\quad \\sin x = -1 \\Rightarrow x = 270^\\circ' },
+      { lead: 'Count the solutions.', tex: '3 \\text{ solutions}' },
+    ] },
+    { eq: '2\\cos^{2}x - 3\\cos x + 1 = 0', ans: 3, steps: [
+      { lead: 'Treat the equation as a quadratic in $\\cos x$.', tex: '2\\cos^{2}x - 3\\cos x + 1 = 0 \\Rightarrow (2\\cos x - 1)(\\cos x - 1) = 0' },
+      { lead: 'Solve each factor for $0^\\circ \\le x < 360^\\circ$.', tex: '\\cos x = \\tfrac{1}{2} \\Rightarrow x = 60^\\circ, 300^\\circ; \\quad \\cos x = 1 \\Rightarrow x = 0^\\circ' },
+      { lead: 'Count the solutions.', tex: '3 \\text{ solutions}' },
+    ] },
+    { eq: '\\sin^{2}x = \\frac{1}{4}', ans: 4, steps: [
+      { lead: 'Take square roots.', tex: '\\sin x = \\tfrac{1}{2} \\quad \\text{or} \\quad \\sin x = -\\tfrac{1}{2}' },
+      { lead: 'Find all values in $0^\\circ \\le x < 360^\\circ$.', tex: 'x = 30^\\circ, 150^\\circ, 210^\\circ, 330^\\circ' },
+      { lead: 'Count the solutions.', tex: '4 \\text{ solutions}' },
+    ] },
+    { eq: '2\\cos^{2}x + \\sin x - 2 = 0', ans: 4, steps: [
+      { lead: 'Use $\\cos^{2}x = 1 - \\sin^{2}x$, so the equation has only $\\sin x$.', tex: '2(1 - \\sin^{2}x) + \\sin x - 2 = 0 \\Rightarrow \\sin x(1 - 2\\sin x) = 0' },
+      { lead: 'Solve each factor for $0^\\circ \\le x < 360^\\circ$.', tex: '\\sin x = 0 \\Rightarrow x = 0^\\circ, 180^\\circ; \\quad \\sin x = \\tfrac{1}{2} \\Rightarrow x = 30^\\circ, 150^\\circ' },
+      { lead: 'Count the solutions.', tex: '4 \\text{ solutions}' },
+    ] },
+  ];
+  const it = r.pick(items);
+  return {
+    prompt: 'Find the number of solutions of $' + it.eq + '$ for $0^\\circ \\le x < 360^\\circ$.',
+    tex: it.eq, correct: String(it.ans), wrongs: wrongList(String(it.ans), ['2', '3', '4', '5', '6', '1', String(it.ans + 1)]), difficulty: 4,
+    hints: [
+      { text: 'Rewrite the equation in terms of one trig function only, using $\\sin^{2}x + \\cos^{2}x = 1$.' },
+      { text: 'Factorise the resulting quadratic, or take square roots. Then solve each simple trig equation in $0^\\circ \\le x < 360^\\circ$.' },
+      { text: 'Check each solution in the original equation, and count them all. Do not forget solutions in the second, third and fourth quadrants.' },
+    ],
+    steps: it.steps,
+  };
+});
+addHard(trigTemplates, function (r) {
+  const items = [
+    { eq: '\\sin 2x = \\frac{1}{2}', base: [30, 150], sols: [15, 75, 195, 255], sum: 540 },
+    { eq: '\\cos 2x = \\frac{1}{2}', base: [60, 300], sols: [30, 150, 210, 330], sum: 720 },
+    { eq: '\\sin 2x = \\frac{\\sqrt{3}}{2}', base: [60, 120], sols: [30, 60, 210, 240], sum: 540 },
+    { eq: '\\cos 2x = \\frac{\\sqrt{3}}{2}', base: [30, 330], sols: [15, 165, 195, 345], sum: 720 },
+  ];
+  const it = r.pick(items);
+  const b2 = it.base.concat(it.base.map(v => v + 360));
+  return {
+    prompt: 'Solve $' + it.eq + '$ for $0^\\circ \\le x < 360^\\circ$. Find the sum of all the solutions, in degrees.',
+    tex: it.eq, correct: String(it.sum), wrongs: numWrongs(it.sum, [it.sum - 360, it.sum + 180, 360, 180, Math.round(it.sum / 2)]), difficulty: 5,
+    hints: [
+      { text: 'Let $\\theta = 2x$. Since $0^\\circ \\le x < 360^\\circ$, we have $0^\\circ \\le \\theta < 720^\\circ$. Find all values of $\\theta$ first.' },
+      { text: 'The first two values of $\\theta$ are $' + it.base[0] + '^\\circ$ and $' + it.base[1] + '^\\circ$. Because of the period $360^\\circ$, add $360^\\circ$ to each to get all values below $720^\\circ$.' },
+      { text: 'Divide every value of $\\theta$ by 2 to get $x$, then add the four $x$-values.' },
+    ],
+    steps: [
+      { lead: 'Solve for $\\theta = 2x$ in $0^\\circ \\le \\theta < 720^\\circ$.', tex: '\\theta = ' + b2.join('^\\circ, ') + '^\\circ' },
+      { lead: 'Divide by 2 to get $x$.', tex: 'x = ' + it.sols.join('^\\circ, ') + '^\\circ' },
+      { lead: 'Add the solutions.', tex: it.sols.join(' + ') + ' = ' + it.sum },
+    ],
+  };
+});
+
+/* Logic and proof: reasoning formats from Paper 2 */
+addHard(logicTemplates, function (r) {
+  const items = [
+    { st: ['If $x^{2} > 1$ then $x > 1$.', 'If $x > 1$ then $x^{2} > 1$.', '$x^{2} > 1$ if and only if $|x| > 1$.'], t: [false, true, true], why: 'I is false: $x = -2$ gives $4 > 1$ but $-2 \\ngtr 1$. II is true: $x > 1$ means $x$ is positive, so squaring keeps the inequality. III is true: $x^{2} > 1 \\iff |x| > 1$.' },
+    { st: ['If $n$ is a multiple of 6 then $n$ is even.', 'If $n$ is even then $n$ is a multiple of 6.', 'If $n$ is odd then $n$ is not a multiple of 6.'], t: [true, false, true], why: 'I is true because $6 = 2 \\times 3$. II is false: $n = 2$ is even but not a multiple of 6. III is the contrapositive of I, so it is true.' },
+    { st: ['The curve $y = x^{3} - 3x$ has a maximum point when $x = -1$.', 'The curve $y = x^{3} - 3x$ passes through the origin.', 'The minimum value of $y = x^{3} - 3x$ is $-2$.'], t: [true, true, true], why: 'None yet: the curve has a maximum at $x = -1$, passes through $(0, 0)$, and its minimum at $x = 1$ is $1 - 3 = -2$. All three are true.' },
+    { st: ['The equation $\\sin x = \\cos x$ has exactly two solutions for $0 \\le x \\le 2\\pi$.', 'Every solution of $\\sin x = \\cos x$ also satisfies $\\sin 2x = 1$.', 'The equation $\\sin x = \\cos x$ has a solution in the second quadrant.'], t: [true, true, false], why: 'I: $\\tan x = 1$ gives $x = \\frac{\\pi}{4}, \\frac{5\\pi}{4}$, so two solutions, true. II: if $\\sin x = \\cos x$ then $\\sin 2x = 2\\sin x\\cos x = 2\\sin^{2}x = 1$, true. III: in the second quadrant $\\sin x > 0$ and $\\cos x < 0$, so they cannot be equal. False.' },
+    { st: ['$|x| = x$ for all real $x$.', '$|x - 1| = |1 - x|$ for all real $x$.', '$|x^{2}| = |x|^{2}$ for all real $x$.'], t: [false, true, true], why: 'I is false for negative $x$, for example $|-3| = 3 \\ne -3$. II is true: $x - 1$ and $1 - x$ are negatives of each other, so they have the same modulus. III is true: $x^{2} \\ge 0$, so $|x^{2}| = x^{2} = |x|^{2}$.' },
+    { st: ['$f(x) = x^{2}$ is a one-to-one function on the real numbers.', '$f(x) = x^{2}$ satisfies $f(-x) = f(x)$ for all real $x$.', 'The range of $f(x) = x^{2}$ is all real numbers.'], t: [false, true, false], why: 'I is false: $f(2) = f(-2) = 4$. II is true: the square of a negative equals the square of its positive. III is false: $x^{2} \\ge 0$, so negative values are never outputs.' },
+    { st: ['If $n^{2}$ is even then $n$ is even.', 'If $n^{3}$ is odd then $n$ is odd.', '$n^{2} + n$ is always even.'], t: [true, true, true], why: 'All three are true. I: the contrapositive is "if $n$ is odd then $n^{2}$ is odd". II: the contrapositive is "if $n$ is even then $n^{3}$ is even". III: $n^{2} + n = n(n + 1)$, a product of consecutive integers, so one of them is even.' },
+    { st: ['$x^{2} + y^{2} = 0$ only when $x = y = 0$.', '$x^{2} + y^{2} = (x + y)^{2}$ for all real $x$ and $y$.', 'If $x^{2} = y^{2}$ then $x = y$.'], t: [true, false, false], why: 'I is true: both squares are at least zero, so their sum is zero only when both are zero. II is false: $(x + y)^{2} = x^{2} + 2xy + y^{2}$, which differs when $xy \\ne 0$. III is false: $x = -y$ also works, for example $x = 2, y = -2$.' },
+  ];
+  const it = r.pick(items), roman = ['I', 'II', 'III'];
+  const label = set => set.length === 0 ? '\\text{None of them}' : set.length === 3 ? '\\text{I, II and III}' : '\\text{' + set.map(i => roman[i]).join(' and ') + ' only}';
+  const trueSet = [0, 1, 2].filter(i => it.t[i]), correct = label(trueSet);
+  const all = [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2], []].map(label);
+  const wrongs = r.shuffle(all.filter(o => o !== correct)).slice(0, 4);
+  return {
+    prompt: 'Three statements are made. Which of them are always true?\n\nI. ' + it.st[0] + '\n\nII. ' + it.st[1] + '\n\nIII. ' + it.st[2],
+    tex: '', correct: correct, wrongs: wrongs, difficulty: 4,
+    hints: [
+      { text: 'Test each statement separately. To show a statement is false, look for one counterexample. To show it is true, give a reason that works for every case.' },
+      { text: 'Be careful with statements about "all" $x$: one negative number, or one fraction, often breaks a claim that looks obvious.' },
+      { text: 'For an "if and only if" statement, both directions must be true.' },
+    ],
+    steps: [
+      { lead: 'Check each statement in turn.', tex: it.why },
+      { lead: 'So the true statements are: ' + correct + '.', tex: correct },
+    ],
+  };
+});
+addHard(logicTemplates, function (r) {
+  const NS = '\\text{necessary}', SF = '\\text{sufficient}';
+  const items = [
+    { p: '$x > 2$', q: '$x^{2} > 4$', ans: 'sufficient', why: '$x > 2 \\Rightarrow x^{2} > 4$ is true (both sides positive). But $x^{2} > 4 \\not\\Rightarrow x > 2$, because $x = -3$ works. So P is sufficient but not necessary for Q.' },
+    { p: '$x$ is even', q: '$x$ is a multiple of 4', ans: 'necessary', why: 'A multiple of 4 is even, so Q $\\Rightarrow$ P. But $x = 2$ is even and not a multiple of 4, so P $\\not\\Rightarrow$ Q. P is necessary but not sufficient for Q.' },
+    { p: '$x^{2} = 4$', q: '$x = 2$', ans: 'necessary', why: '$x = 2 \\Rightarrow x^{2} = 4$. But $x = -2$ satisfies P and not Q. So P is necessary but not sufficient for Q.' },
+    { p: '$n$ is a multiple of 6', q: '$n$ is a multiple of 3', ans: 'sufficient', why: 'A multiple of 6 is a multiple of 3 (since $6 = 2 \\times 3$), so P $\\Rightarrow$ Q. But $n = 9$ is a multiple of 3 and not of 6, so Q $\\not\\Rightarrow$ P. P is sufficient but not necessary for Q.' },
+    { p: '$n$ is divisible by 3 and by 4', q: '$n$ is divisible by 12', ans: 'both', why: '3 and 4 are coprime, so any number divisible by both is divisible by 12, and any multiple of 12 is divisible by both. Each implies the other: necessary and sufficient.' },
+    { p: '$x > 0$', q: '$x^{2} > 0$', ans: 'sufficient', why: '$x > 0 \\Rightarrow x^{2} > 0$. But $x = -1$ has $x^{2} > 0$ and is not positive. P is sufficient but not necessary for Q.' },
+    { p: '$x = 1$', q: '$x^{2} - 3x + 2 = 0$', ans: 'sufficient', why: 'At $x = 1$: $1 - 3 + 2 = 0$, so P $\\Rightarrow$ Q. But $x = 2$ also solves Q, so Q $\\not\\Rightarrow$ P. P is sufficient but not necessary for Q.' },
+    { p: '$x > 3$', q: '$x > 5$', ans: 'necessary', why: 'If $x > 5$ then certainly $x > 3$, so Q $\\Rightarrow$ P. But $x = 4$ satisfies P and not Q. P is necessary but not sufficient for Q.' },
+    { p: '$x$ is a multiple of 2', q: '$x$ is odd', ans: 'neither', why: '$x = 4$ is even and not odd, so P $\\not\\Rightarrow$ Q. $x = 3$ is odd and not even, so Q $\\not\\Rightarrow$ P. P is neither necessary nor sufficient for Q.' },
+  ];
+  const it = r.pick(items);
+  const opts = {
+    necessary: '\\text{P is necessary but not sufficient for Q}',
+    sufficient: '\\text{P is sufficient but not necessary for Q}',
+    both: '\\text{P is necessary and sufficient for Q}',
+    neither: '\\text{P is neither necessary nor sufficient for Q}',
+  };
+  const correct = opts[it.ans];
+  const wrongs = r.shuffle([opts.necessary, opts.sufficient, opts.both, opts.neither, '\\text{It cannot be determined}'].filter(o => o !== correct)).slice(0, 4);
+  return {
+    prompt: 'Let P be the statement "' + it.p + '" and let Q be the statement "' + it.q + '". Which of the following describes the relationship between P and Q?',
+    tex: 'P: ' + it.p + ' \\qquad Q: ' + it.q, correct: correct, wrongs: wrongs, difficulty: 4,
+    hints: [
+      { text: 'P is sufficient for Q when P $\\Rightarrow$ Q (P always forces Q). P is necessary for Q when Q $\\Rightarrow$ P (without P, Q cannot hold).' },
+      { text: 'Test both directions separately. To show a direction fails, look for one example where the first statement is true and the second is false.' },
+      { text: 'Try a negative value and a non-integer if the statements involve squares or multiples.' },
+    ],
+    steps: [
+      { lead: 'Test both directions: P $\\Rightarrow$ Q and Q $\\Rightarrow$ P.', tex: it.why },
+      { lead: 'Match the result with the options.', tex: correct },
+    ],
+  };
+});
+addHard(logicTemplates, function (r) {
+  const items = [
+    { claim: 'If $x^{2} = y^{2}$ then $x = y$', st: ['Start with $x^{2} = y^{2}$.', 'Rearrange: $x^{2} - y^{2} = 0$.', 'Factorise: $(x - y)(x + y) = 0$, so $x - y = 0$.', 'Therefore $x = y$.'], err: 3, why: 'Step 3 is the first error. From $(x - y)(x + y) = 0$ you can only conclude that $x - y = 0$ OR $x + y = 0$. For example $x = 1, y = -1$ gives $x^{2} = y^{2}$ but $x \\ne y$.' },
+    { claim: 'If $x > y$ then $x^{2} > y^{2}$', st: ['Start with $x > y$.', 'Multiply both sides by $x$: $x^{2} > xy$.', 'Multiply both sides by $y$: $xy > y^{2}$.', 'So $x^{2} > y^{2}$.'], err: 2, why: 'Step 2 is the first error. You may only multiply an inequality by a positive number. If $x < 0$, multiplying by $x$ flips the sign. For example $x = -1, y = -2$ gives $x > y$ but $x^{2} = 1 < 4 = y^{2}$.' },
+    { claim: '$x^{2} = 2x$ has only the solution $x = 2$', st: ['Start with $x^{2} = 2x$.', 'Divide both sides by $x$: $x = 2$.', 'Check $x = 2$: $4 = 4$, correct.', 'So $x = 2$ is the only solution.'], err: 2, why: 'Step 2 is the first error. Dividing by $x$ is only allowed when $x \\ne 0$. Here $x = 0$ is also a solution, because $0^{2} = 2(0)$.' },
+    { claim: 'If $n^{2}$ is a multiple of 4 then $n$ is a multiple of 4', st: ['Suppose $n^{2} = 4k$ for an integer $k$.', 'Then $n = 2\\sqrt{k}$, so $n$ is even.', 'Since $n$ is even, $n$ is a multiple of 4.', 'So $n$ is a multiple of 4.'], err: 3, why: 'Step 3 is the first error. Even is not the same as a multiple of 4. For example $n = 2$: $n^{2} = 4$ is a multiple of 4, but 2 is not.' },
+    { claim: 'The sum of two irrational numbers is always irrational', st: ['Take the two numbers $\\sqrt{2}$ and $\\sqrt{2}$.', 'Both are irrational.', '$\\sqrt{2} + \\sqrt{2} = 2\\sqrt{2}$, which is irrational.', 'So the sum of two irrational numbers is always irrational.'], err: 4, why: 'Step 4 is the first error. One example can never prove a statement about ALL pairs. In fact $\\sqrt{2} + (2 - \\sqrt{2}) = 2$, which is rational.' },
+    { claim: 'If $x > 2$ then $x^{2} > 4$', st: ['Start with $x > 2$.', 'Both sides are positive, so square both sides: $x^{2} > 4$.', 'For example, $x = 3$ gives $9 > 4$.', 'So the statement is true.'], err: 0, why: 'There is no error. Since $x > 2 > 0$, squaring preserves the inequality. Steps 2 and 3 are valid, and the conclusion follows.' },
+    { claim: 'For all real $x$, $x^{2} \\ge x$', st: ['If $x \\ge 1$, then $x^{2} \\ge x$.', 'If $0 \\le x < 1$, then $x^{2} \\ge 0$.', 'So $x^{2} \\ge x$ for all real $x$.', 'Done.'], err: 3, why: 'Step 3 is the first error. Statement 2 (that $x^{2} \\ge 0$) does not imply $x^{2} \\ge x$: for $x = \\frac{1}{2}$, $x^{2} = \\frac{1}{4} < \\frac{1}{2}$. The argument also ignores negative $x$, which is fine there, but the case $0 < x < 1$ is not handled.' },
+  ];
+  const it = r.pick(items), rn = ['I', 'II', 'III', 'IV'];
+  const correct = it.err === 0 ? '\\text{No error}' : '\\text{Step ' + it.err + '}';
+  const wrongs = r.shuffle(['\\text{Step 1}', '\\text{Step 2}', '\\text{Step 3}', '\\text{Step 4}', '\\text{No error}'].filter(o => o !== correct)).slice(0, 4);
+  return {
+    prompt: 'A student tries to prove: "' + it.claim + '". Their argument has four steps:\n\nI. ' + it.st[0] + '\n\nII. ' + it.st[1] + '\n\nIII. ' + it.st[2] + '\n\nIV. ' + it.st[3] + '\n\nWhich step is the first error, if any?',
+    tex: '', correct: correct, wrongs: wrongs, difficulty: 5,
+    hints: [
+      { text: 'Read each step and ask: does this step follow logically from the step before, for every value allowed?' },
+      { text: 'Watch for dividing by a quantity that could be zero, multiplying an inequality by a negative number, and jumping from one example to "all".' },
+      { text: 'If every step is valid, the correct option is "No error".' },
+    ],
+    steps: [
+      { lead: 'Read the steps in order and check that each one follows from the step before for every allowed value.', tex: it.why },
+      { lead: 'The first error, or the fact that there is none:', tex: correct },
+    ],
+  };
+});
+addHard(logicTemplates, function (r) {
+  const items = [
+    { claim: 'For all real $x$, $x^{2} \\ge x$', correct: 'x = \\frac{1}{2}', wrongs: ['x = 2', 'x = -1', 'x = 3', 'x = -2'], why: 'At $x = \\frac{1}{2}$: $x^{2} = \\frac{1}{4} < \\frac{1}{2}$. The other options all satisfy $x^{2} \\ge x$.' },
+    { claim: 'If $x^{2} > y^{2}$ then $x > y$', correct: '(x, y) = (-2, 1)', wrongs: ['(x, y) = (2, 1)', '(x, y) = (3, 2)', '(x, y) = (-3, -2)', '(x, y) = (0, -1)'], why: 'For $(-2, 1)$: $(-2)^{2} = 4 > 1 = 1^{2}$, but $-2 < 1$. The pairs $(2, 1)$, $(3, 2)$ and $(-3, -2)$ all have $x > y$. The pair $(0, -1)$ does not satisfy the premise $x^{2} > y^{2}$.' },
+    { claim: 'Every multiple of 3 is odd', correct: '6', wrongs: ['3', '9', '15', '21'], why: '$6 = 3 \\times 2$ is a multiple of 3 and it is even. The other options are odd multiples of 3.' },
+    { claim: 'For all real $x$, $|x + 1| = |x| + 1$', correct: 'x = -2', wrongs: ['x = 0', 'x = 1', 'x = 2', 'x = 3'], why: 'At $x = -2$: $|-2 + 1| = 1$, but $|-2| + 1 = 3$. For $x \\ge 0$ the two sides are equal, so the positive options are not counterexamples.' },
+    { claim: 'For all real $x$, $\\sin 2x = 2\\sin x$', correct: 'x = \\frac{\pi}{2}', wrongs: ['x = 0', 'x = \\pi', 'x = 2\\pi', 'x = 3\\pi'], why: 'At $x = \\frac{\pi}{2}$: $\\sin \\pi = 0$, but $2\\sin \\frac{\\pi}{2} = 2$. For $x = 0, \\pi, 2\\pi, 3\\pi$, both sides are 0.' },
+    { claim: 'Every prime number can be written as $4k + 1$ or $4k + 3$ for some integer $k$', correct: '2', wrongs: ['3', '5', '7', '11'], why: '2 is prime, and 2 leaves remainder 2 when divided by 4, so it is not of the form $4k + 1$ or $4k + 3$. The other options are 3, 5, 7 and 11, all of those forms.' },
+  ];
+  const it = r.pick(items);
+  return {
+    prompt: 'Which of the following is a counterexample to the statement: "' + it.claim + '"?',
+    tex: '', correct: it.correct, wrongs: it.wrongs.slice(), difficulty: 4,
+    hints: [
+      { text: 'A counterexample must make the premise true and the conclusion false. Test each option in the statement.' },
+      { text: 'Options that satisfy the statement are not counterexamples, even if they look unusual.' },
+      { text: 'Check the tricky cases: zero, negative numbers, and fractions between 0 and 1.' },
+    ],
+    steps: [
+      { lead: 'Test the options in the statement and look for one that makes it fail.', tex: '\\text{Counterexample: } ' + it.correct },
+      { lead: it.why, tex: '\\text{Counterexample: } ' + it.correct },
+    ],
+  };
+});
+addHard(logicTemplates, function (r) {
+  const names = r.shuffle(['Ana', 'Ben', 'Cy', 'Dee']), D = names[0], C = names[1], A = names[2], B = names[3];
+  return {
+    prompt: 'Four runners finish a race with no ties. ' + A + ' finished before ' + B + ' but after ' + C + '. ' + D + ' finished before ' + C + '. Who finished last?',
+    tex: '', correct: B, wrongs: r.shuffle([A, C, D, 'Cannot be determined']), difficulty: 4,
+    hints: [
+      { text: 'Write the clues as an order: ' + A + ' is before ' + B + ', and ' + C + ' is before ' + A + '. So ' + C + ', ' + A + ', ' + B + ' are in that order.' },
+      { text: 'The last clue puts ' + D + ' before ' + C + '. Combine the two pieces into one ordering of all four runners.' },
+      { text: 'The runner at the end of that ordering is the answer.' },
+    ],
+    steps: [
+      { lead: 'From the first two clues: ' + C + ' before ' + A + ' before ' + B + '. From the last clue: ' + D + ' before ' + C + '.', tex: D + ' \\to ' + C + ' \\to ' + A + ' \\to ' + B },
+      { lead: 'So ' + B + ' finished last.', tex: '\\text{Last: } ' + B },
+    ],
+  };
+});
+addHard(logicTemplates, function (r) {
+  const items = [
+    { clues: '$n$ is a two-digit number; $n$ is a multiple of 7; $n$ is odd; $n > 50$; the digits of $n$ add to 9', correct: '63', wrongs: ['49', '77', '91', '99'], why: 'Multiples of 7 between 50 and 99 are 56, 63, 70, 77, 84, 91, 98. Odd ones: 63, 77, 91. Digit sums: $6 + 3 = 9$; $7 + 7 = 14$; $9 + 1 = 10$. Only 63 works.' },
+    { clues: '$n$ is a two-digit number; $n$ is a multiple of 9; $n$ is even; $n < 70$; the digits of $n$ differ by 3', correct: '36', wrongs: ['18', '54', '63', '72'], why: 'Even multiples of 9 below 70: 18, 36, 54. Digit differences: $|1 - 8| = 7$; $|3 - 6| = 3$; $|5 - 4| = 1$. Only 36 works.' },
+    { clues: '$n$ is a two-digit number; $n$ is a multiple of 12; the digits of $n$ add to 9; $n < 60$', correct: '36', wrongs: ['24', '48', '54', '60'], why: 'Multiples of 12 below 60: 12, 24, 36, 48. Digit sums: 3, 6, 9, 12. Only 36 works.' },
+  ];
+  const it = r.pick(items);
+  return {
+    prompt: 'A two-digit number $n$ satisfies all of these clues: ' + it.clues + '. What is $n$?',
+    tex: '', correct: it.correct, wrongs: it.wrongs.slice(), difficulty: 4,
+    hints: [
+      { text: 'Start with the clue that gives the shortest list, usually the multiple or the range.' },
+      { text: 'Write down the candidate numbers, then cross out any that fail the other clues one by one.' },
+      { text: 'Keep going until only one number is left, then check it against every clue.' },
+    ],
+    steps: [
+      { lead: 'List the candidates from the strongest clue and remove those that fail the other clues.' },
+      { lead: it.why, tex: 'n = ' + it.correct },
+    ],
+  };
+});
+
+/* @@HARD_END@@ */
+
 /* ---------- topics, subtopics and question types ---------- */
 
 const TOPICS = [
   { id: 'coord', name: 'Coordinate Geometry', count: 18, subtopics: [
-    { id: 'coord-dist', name: 'Distance & midpoint', templates: [coordTemplates[0], coordTemplates[2]] },
-    { id: 'coord-lines', name: 'Straight lines', templates: [coordTemplates[1], coordTemplates[4]] },
-    { id: 'coord-circles', name: 'Circles', templates: [coordTemplates[3], coordTemplates[5]] },
+    { id: 'coord-dist', name: 'Distance, midpoint & area', templates: [coordTemplates[0], coordTemplates[2], coordTemplates[6], coordTemplates[7]] },
+    { id: 'coord-lines', name: 'Straight lines', templates: [coordTemplates[1], coordTemplates[4], coordTemplates[8], coordTemplates[9]] },
+    { id: 'coord-circles', name: 'Circles', templates: [coordTemplates[3], coordTemplates[5], coordTemplates[10], coordTemplates[11]] },
   ] },
   { id: 'diff', name: 'Differentiation', count: 28, subtopics: [
-    { id: 'diff-poly', name: 'Gradients & polynomial calculus', templates: [diffTemplates[0], diffTemplates[3]] },
-    { id: 'diff-rules', name: 'Product, quotient & chain rules', templates: [diffTemplates[1], diffTemplates[4], diffTemplates[5]] },
-    { id: 'diff-stat', name: 'Stationary points, tangents & normals', templates: [diffTemplates[2], diffTemplates[6]] },
+    { id: 'diff-poly', name: 'Gradients & polynomial calculus', templates: [diffTemplates[0], diffTemplates[3], diffTemplates[7], diffTemplates[8]] },
+    { id: 'diff-rules', name: 'Product, quotient & chain rules', templates: [diffTemplates[1], diffTemplates[4], diffTemplates[5], diffTemplates[9], diffTemplates[10]] },
+    { id: 'diff-stat', name: 'Stationary points, tangents & normals', templates: [diffTemplates[2], diffTemplates[6], diffTemplates[11], diffTemplates[12]] },
   ] },
   { id: 'explog', name: 'Exponentials & Logarithms', count: 22, subtopics: [
-    { id: 'exp-models', name: 'Exponential equations & models', templates: [expLogTemplates[0], expLogTemplates[3]] },
-    { id: 'exp-laws', name: 'Laws of logarithms', templates: [expLogTemplates[2], expLogTemplates[5]] },
-    { id: 'exp-solve', name: 'Solving log & ln equations', templates: [expLogTemplates[1], expLogTemplates[4], expLogTemplates[6]] },
+    { id: 'exp-models', name: 'Exponential equations & models', templates: [expLogTemplates[0], expLogTemplates[3], expLogTemplates[7], expLogTemplates[8]] },
+    { id: 'exp-laws', name: 'Laws of logarithms', templates: [expLogTemplates[2], expLogTemplates[5], expLogTemplates[9], expLogTemplates[10]] },
+    { id: 'exp-solve', name: 'Solving log & ln equations', templates: [expLogTemplates[1], expLogTemplates[4], expLogTemplates[6], expLogTemplates[11], expLogTemplates[12]] },
   ] },
   { id: 'functions', name: 'Functions & Graphs', count: 20, subtopics: [
-    { id: 'func-comp', name: 'Functions, composites & inverses', templates: [functionTemplates[0], functionTemplates[4]] },
-    { id: 'func-quad', name: 'Quadratics & the discriminant', templates: [functionTemplates[1], functionTemplates[2]] },
-    { id: 'func-graphs', name: 'Graph transformations', templates: [functionTemplates[3], functionTemplates[5]] },
+    { id: 'func-comp', name: 'Functions, composites & inverses', templates: [functionTemplates[0], functionTemplates[4], functionTemplates[6], functionTemplates[7]] },
+    { id: 'func-quad', name: 'Quadratics & the discriminant', templates: [functionTemplates[1], functionTemplates[2], functionTemplates[8], functionTemplates[9]] },
+    { id: 'func-graphs', name: 'Graph transformations & equations', templates: [functionTemplates[3], functionTemplates[5], functionTemplates[10], functionTemplates[11]] },
   ] },
   { id: 'geometry', name: 'Geometry', count: 18, subtopics: [
-    { id: 'geo-area', name: 'Area & perimeter', templates: [geometryTemplates[0], geometryTemplates[1]] },
-    { id: 'geo-angles', name: 'Angles & similarity', templates: [geometryTemplates[2], geometryTemplates[3]] },
-    { id: 'geo-sectors', name: 'Circles & sectors', templates: [geometryTemplates[4], geometryTemplates[5]] },
+    { id: 'geo-area', name: 'Area & perimeter', templates: [geometryTemplates[0], geometryTemplates[1], geometryTemplates[6], geometryTemplates[7]] },
+    { id: 'geo-angles', name: 'Angles & similarity', templates: [geometryTemplates[2], geometryTemplates[3], geometryTemplates[8], geometryTemplates[9]] },
+    { id: 'geo-sectors', name: 'Circles & sectors', templates: [geometryTemplates[4], geometryTemplates[5], geometryTemplates[10], geometryTemplates[11]] },
   ] },
   { id: 'inequalities', name: 'Inequalities', count: 22, subtopics: [
-    { id: 'ineq-quad', name: 'Quadratic inequalities', templates: [inequalityTemplates[0], inequalityTemplates[2], inequalityTemplates[5]] },
-    { id: 'ineq-mod', name: 'Modulus & absolute value', templates: [inequalityTemplates[1], inequalityTemplates[3]] },
-    { id: 'ineq-rat', name: 'Rational inequalities', templates: [inequalityTemplates[4]] },
+    { id: 'ineq-quad', name: 'Quadratic inequalities', templates: [inequalityTemplates[0], inequalityTemplates[2], inequalityTemplates[5], inequalityTemplates[6], inequalityTemplates[7], inequalityTemplates[8]] },
+    { id: 'ineq-mod', name: 'Modulus & absolute value', templates: [inequalityTemplates[1], inequalityTemplates[3], inequalityTemplates[9]] },
+    { id: 'ineq-rat', name: 'Rational inequalities', templates: [inequalityTemplates[4], inequalityTemplates[10], inequalityTemplates[11]] },
   ] },
   { id: 'integration', name: 'Integration', count: 36, subtopics: [
-    { id: 'int-def', name: 'Definite integrals', templates: [integrationTemplates[0], integrationTemplates[1]] },
-    { id: 'int-area', name: 'Area & estimation', templates: [integrationTemplates[2], integrationTemplates[3]] },
-    { id: 'int-tech', name: 'Integration techniques', templates: [integrationTemplates[4], integrationTemplates[5]] },
+    { id: 'int-def', name: 'Definite integrals', templates: [integrationTemplates[0], integrationTemplates[1], integrationTemplates[6], integrationTemplates[7]] },
+    { id: 'int-area', name: 'Area & estimation', templates: [integrationTemplates[2], integrationTemplates[3], integrationTemplates[8], integrationTemplates[9]] },
+    { id: 'int-tech', name: 'Integration techniques & equations', templates: [integrationTemplates[4], integrationTemplates[5], integrationTemplates[10], integrationTemplates[11]] },
   ] },
-  { id: 'logic', name: 'Logic & Proof', count: 8, subtopics: [
+  { id: 'logic', name: 'Logic & Proof', count: 18, subtopics: [
     { id: 'logic-neg', name: 'Negation', templates: [logicTemplates[0], logicTemplates[3], logicTemplates[5]] },
     { id: 'logic-conv', name: 'Converse & contrapositive', templates: [logicTemplates[1], logicTemplates[2]] },
-    { id: 'logic-ns', name: 'Necessary & sufficient conditions', templates: [logicTemplates[4]] },
-    { id: 'logic-ded', name: 'Logical deduction', templates: [logicTemplates[6], logicTemplates[7]] },
+    { id: 'logic-ns', name: 'Necessary & sufficient conditions', templates: [logicTemplates[4], logicTemplates[9]] },
+    { id: 'logic-ded', name: 'Logical deduction', templates: [logicTemplates[6], logicTemplates[7], logicTemplates[12], logicTemplates[13]] },
+    { id: 'logic-ms', name: 'Multi-statement reasoning', templates: [logicTemplates[8]] },
+    { id: 'logic-err', name: 'Proof errors & counterexamples', templates: [logicTemplates[10], logicTemplates[11]] },
   ] },
   { id: 'number', name: 'Number Theory & Proof', count: 20, subtopics: [
-    { id: 'num-primes', name: 'Primes, factors & multiples', templates: [numberTemplates[1], numberTemplates[2], numberTemplates[3]] },
-    { id: 'num-rem', name: 'Remainders & divisibility', templates: [numberTemplates[0], numberTemplates[4]] },
-    { id: 'num-proof', name: 'Proof & counterexamples', templates: [numberTemplates[5], numberTemplates[6]] },
+    { id: 'num-primes', name: 'Primes, factors & multiples', templates: [numberTemplates[1], numberTemplates[2], numberTemplates[3], numberTemplates[7], numberTemplates[8]] },
+    { id: 'num-rem', name: 'Remainders & divisibility', templates: [numberTemplates[0], numberTemplates[4], numberTemplates[9], numberTemplates[10]] },
+    { id: 'num-proof', name: 'Proof & counterexamples', templates: [numberTemplates[5], numberTemplates[6], numberTemplates[11], numberTemplates[12]] },
   ] },
   { id: 'opt', name: 'Optimisation & Calculus Applications', count: 12, subtopics: [
-    { id: 'opt-optim', name: 'Optimisation', templates: [optTemplates[0], optTemplates[1], optTemplates[4], optTemplates[5]] },
-    { id: 'opt-rates', name: 'Rates of change', templates: [optTemplates[2], optTemplates[6]] },
+    { id: 'opt-optim', name: 'Optimisation', templates: [optTemplates[0], optTemplates[1], optTemplates[4], optTemplates[5], optTemplates[7], optTemplates[8], optTemplates[11]] },
+    { id: 'opt-rates', name: 'Rates of change', templates: [optTemplates[2], optTemplates[6], optTemplates[9], optTemplates[10]] },
     { id: 'opt-curve', name: 'Curves from gradients', templates: [optTemplates[3]] },
   ] },
   { id: 'poly', name: 'Polynomials & Binomial', count: 30, subtopics: [
-    { id: 'poly-rem', name: 'Remainder & factor theorem', templates: [polyTemplates[0], polyTemplates[1]] },
-    { id: 'poly-binom', name: 'Binomial expansion', templates: [polyTemplates[2], polyTemplates[5]] },
-    { id: 'poly-roots', name: 'Roots & quadratic properties', templates: [polyTemplates[3], polyTemplates[4]] },
+    { id: 'poly-rem', name: 'Remainder & factor theorem', templates: [polyTemplates[0], polyTemplates[1], polyTemplates[6], polyTemplates[7]] },
+    { id: 'poly-binom', name: 'Binomial expansion', templates: [polyTemplates[2], polyTemplates[5], polyTemplates[8], polyTemplates[9]] },
+    { id: 'poly-roots', name: 'Roots & quadratic properties', templates: [polyTemplates[3], polyTemplates[4], polyTemplates[10], polyTemplates[11]] },
   ] },
   { id: 'prob', name: 'Probability, Combinatorics & Statistics', count: 18, subtopics: [
-    { id: 'prob-prob', name: 'Probability', templates: [probTemplates[0], probTemplates[4], probTemplates[6]] },
-    { id: 'prob-count', name: 'Counting & arrangements', templates: [probTemplates[1], probTemplates[2]] },
-    { id: 'prob-stats', name: 'Averages & spread', templates: [probTemplates[3], probTemplates[5]] },
+    { id: 'prob-prob', name: 'Probability', templates: [probTemplates[0], probTemplates[4], probTemplates[6], probTemplates[7], probTemplates[8], probTemplates[12]] },
+    { id: 'prob-count', name: 'Counting & arrangements', templates: [probTemplates[1], probTemplates[2], probTemplates[9], probTemplates[10]] },
+    { id: 'prob-stats', name: 'Averages & spread', templates: [probTemplates[3], probTemplates[5], probTemplates[11]] },
   ] },
   { id: 'sequences', name: 'Sequences & Series', count: 40, subtopics: [
-    { id: 'seq-ap', name: 'Arithmetic sequences', templates: [sequenceTemplates[0], sequenceTemplates[1], sequenceTemplates[4]] },
-    { id: 'seq-gp', name: 'Geometric sequences', templates: [sequenceTemplates[2], sequenceTemplates[5], sequenceTemplates[6]] },
-    { id: 'seq-rec', name: 'Recurrence relations', templates: [sequenceTemplates[3], sequenceTemplates[7]] },
+    { id: 'seq-ap', name: 'Arithmetic sequences', templates: [sequenceTemplates[0], sequenceTemplates[1], sequenceTemplates[4], sequenceTemplates[8], sequenceTemplates[9]] },
+    { id: 'seq-gp', name: 'Geometric sequences', templates: [sequenceTemplates[2], sequenceTemplates[5], sequenceTemplates[6], sequenceTemplates[10], sequenceTemplates[11], sequenceTemplates[13]] },
+    { id: 'seq-rec', name: 'Recurrence relations', templates: [sequenceTemplates[3], sequenceTemplates[7], sequenceTemplates[12]] },
   ] },
   { id: 'trig', name: 'Trigonometry', count: 28, subtopics: [
-    { id: 'trig-exact', name: 'Exact values & identities', templates: [trigTemplates[0], trigTemplates[3]] },
-    { id: 'trig-tri', name: 'Triangles & sectors', templates: [trigTemplates[1], trigTemplates[2]] },
-    { id: 'trig-eq', name: 'Trig equations & forms', templates: [trigTemplates[4], trigTemplates[5]] },
+    { id: 'trig-exact', name: 'Exact values & identities', templates: [trigTemplates[0], trigTemplates[3], trigTemplates[6], trigTemplates[7]] },
+    { id: 'trig-tri', name: 'Triangles & sectors', templates: [trigTemplates[1], trigTemplates[2], trigTemplates[8], trigTemplates[9]] },
+    { id: 'trig-eq', name: 'Trig equations & forms', templates: [trigTemplates[4], trigTemplates[5], trigTemplates[10], trigTemplates[11]] },
   ] },
 ];
 const TOTAL = TOPICS.reduce((s, t) => s + t.count, 0);
@@ -1442,7 +3285,7 @@ function hashStr(str) {
 }
 function typesFor(topic) {
   const out = [];
-  topic.subtopics.forEach(sub => sub.templates.forEach(tpl => out.push({ sub, tpl })));
+  topic.subtopics.forEach(sub => sub.templates.forEach(tpl => out.push({ sub, tpl, w: tpl.weight || 1 })));
   return out;
 }
 
@@ -1452,14 +3295,25 @@ function buildBank() {
   bank = [];
   TOPICS.forEach(t => {
     const types = typesFor(t);
-    const used = types.map(() => 0), fails = types.map(() => 0);
+    const used = types.map(() => 0), fails = types.map(() => 0), weights = types.map(x => x.w || 1);
     const seen = new Set();
     const base = hashStr(t.id);
     let made = 0, attempt = 0;
+    REAL_QUESTIONS.forEach((entry, i) => {
+      if (entry.topicId !== t.id) return;
+      const q = buildReal(entry, i);
+      q.id = t.id + '-real-' + (i + 1);
+      q.source = 'real';
+      seen.add(q.prompt + '|' + q.options[q.answer]);
+      bank.push(q); made++;
+    });
     const cap = t.count * 600 + 500;
     while (made < t.count && attempt < cap) {
       let ti = 0;
-      for (let i = 1; i < types.length; i++) if (used[i] < used[ti]) ti = i;
+      for (let i = 1; i < types.length; i++) {
+        const li = used[i] / weights[i], lt = used[ti] / weights[ti];
+        if (li < lt - 1e-9 || (Math.abs(li - lt) <= 1e-9 && weights[i] > weights[ti])) ti = i;
+      }
       if (used[ti] > 1e8) break;
       const type = types[ti];
       const seed = ((base + Math.imul(attempt + 1, 2654435761) + Math.imul(ti + 1, 40503)) >>> 0) || (attempt + 1);
@@ -1475,7 +3329,6 @@ function buildBank() {
       const q = build(t.id, type.sub, def, r);
       q.id = t.id + '-bank-' + (made + 1);
       q.source = 'bank';
-      q.difficulty = (made % 3) + 1;
       bank.push(q);
       used[ti]++; made++;
     }
@@ -1505,7 +3358,7 @@ function makeFresh() {
     const q = build(type.topic.id, type.sub, def, r);
     q.id = 'fresh-' + randomSeed();
     q.source = 'fresh';
-    q.difficulty = 2;
+    q.difficulty = def.difficulty || 2;
     return q;
   }
   return null;
@@ -1598,7 +3451,7 @@ function heroHtml() {
   return '<header class="tmua-hero">' +
     '<div class="tmua-hero-copy"><span class="tmua-eyebrow">Admissions test</span>' +
     '<h2>TMUA preparation</h2>' +
-    '<p>Practice the style of the Test of Mathematics for University Admission. Each question is multiple choice and calculator-free, with two hints and a worked solution.</p></div>' +
+    '<p>Practice the Test of Mathematics for University Admission. The bank has ' + REAL_QUESTIONS.length + ' real practice questions from the uploaded sheet and harder original multi-step questions. Each one is multiple choice and calculator-free, with hints and a worked solution.</p></div>' +
     '<div class="tmua-hero-stats">' +
       '<div class="tmua-stat"><b>' + progress.answered + '</b><span>Answered</span></div>' +
       '<div class="tmua-stat"><b>' + acc + '%</b><span>First try</span></div>' +
@@ -1607,9 +3460,9 @@ function heroHtml() {
 }
 function noteHtml() {
   return '<div class="tmua-note-card"><span class="tmua-note-tag">About the questions</span><p>' +
-    '<b>All questions here are original.</b> They are written in the style of TMUA Paper 1 (Applications of Mathematical Knowledge) and Paper 2 (Mathematical Reasoning), using the topic list of the 2016–2023 past papers and the specimen paper. ' +
-    'The question bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>. ' +
-    'The past-paper PDF provides topic tags and an answer key only, with no question text, so no real past-paper question is copied here. Real TMUA questions use 5 to 8 options; each question here uses 5, with one correct option.' +
+    '<b>Real questions:</b> <b>' + REAL_QUESTIONS.length + ' questions</b> come from the uploaded TMUA Practice Questions sheet. That sheet does not give the year or paper for them, so none is shown. We wrote our own hints and worked solutions for each one. ' +
+    '<b>Original questions:</b> the other <b>' + (TOTAL - REAL_QUESTIONS.length) + ' questions</b> are written in the style of TMUA Paper 1 (Applications of Mathematical Knowledge) and Paper 2 (Mathematical Reasoning), using the 2026–27 content specification and the topic list of the 2016–2023 past papers. ' +
+    'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>. Many need two or more steps. Each question here uses 5 options, with one correct option; real TMUA questions can have 5 to 8.' +
     '</p></div>';
 }
 function topicCardHtml(id, name, count, meta, fixes) {
@@ -1745,14 +3598,18 @@ function cardHtml() {
   h += '<div class="tmua-card-top"><div class="tmua-tags">' +
     '<span class="pill pill-topic">' + esc(t ? t.name : 'TMUA') + '</span>' +
     (q.subtopic ? '<span class="pill tmua-sub-pill">' + esc(q.subtopic) + '</span>' : '') +
-    '<span class="pill tmua-source-pill" title="Original question, written in the style of ' + (q.paper === 'Paper 2' ? 'TMUA Paper 2 (Mathematical Reasoning)' : 'TMUA Paper 1 (Applications of Mathematical Knowledge)') + ' from the 2016–2023 past papers and the specimen paper.">Original · ' + esc(q.paper) + ' style</span>' +
+    (q.source === 'real'
+      ? '<span class="pill tmua-source-pill tmua-real-pill" title="Real question from the uploaded TMUA Practice Questions sheet. The sheet does not state the year or paper.">Real TMUA question</span>'
+      : '<span class="pill tmua-source-pill" title="Original question, written in the style of ' + (q.paper === 'Paper 2' ? 'TMUA Paper 2 (Mathematical Reasoning)' : 'TMUA Paper 1 (Applications of Mathematical Knowledge)') + ' from the 2016–2023 past papers and the content specification.">Original · ' + esc(q.paper) + ' style</span>') +
     '<span class="qstat-chip nocalc-chip">No calculator</span>' +
+    '<span class="qstat-chip tmua-diff-chip" title="Difficulty (decision load): 1 = routine, 5 = needs a new idea or a long chain of steps.">Level ' + (q.difficulty || 2) + '/5</span>' +
     (state.review ? '<span class="qstat-chip time-chip">Review</span>' : '') +
     '</div>' +
-    '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Bank question' : 'New question') + '</span></div>';
+    '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Bank question' : q.source === 'real' ? 'Real question' : 'New question') + '</span></div>';
   h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
   if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
-  h += '<div class="mc-options" role="group" aria-label="Answer options">';
+  const graphic = (q.options || []).some(o => /^<svg/.test(o));
+  h += '<div class="mc-options' + (graphic ? ' is-graphic' : '') + '" role="group" aria-label="Answer options">';
   q.options.forEach((opt, i) => {
     const pickedWrong = state.wrongPicks.indexOf(i) !== -1;
     let cls = 'mc-option';
@@ -1764,7 +3621,7 @@ function cardHtml() {
     }
     const disabled = state.solved || pickedWrong;
     h += '<button type="button" class="' + cls + '" data-tmua-opt="' + i + '"' + (disabled ? ' disabled' : '') + ' aria-pressed="' + (pickedWrong || (state.solved && i === q.answer)) + '">' +
-      '<span class="mc-letter" aria-hidden="true">' + LETTERS[i] + '</span><span class="mc-opt-tex">' + K(opt, false) + '</span></button>';
+      '<span class="mc-letter" aria-hidden="true">' + LETTERS[i] + '</span><span class="mc-opt-tex">' + (/^<svg/.test(opt) ? opt : K(opt, false)) + '</span></button>';
   });
   h += '</div>';
   h += hintsHtml(q);

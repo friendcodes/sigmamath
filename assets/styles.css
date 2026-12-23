@@ -1513,3 +1513,12 @@ body.report-open { overflow: hidden; }
   .tmua-solution { padding: 14px 13px; border-radius: 17px; }
   .tmua-keyidea { flex-direction: column; gap: 6px; }
 }
+
+/* TMUA: difficulty chip, real-question pill and graph options */
+.tmua-diff-chip { background: var(--pure-soft); color: var(--pure-ink); border-color: var(--pure-mid); }
+.tmua-real-pill { background: var(--good-soft); color: var(--ink); border-color: var(--good); }
+.mc-options.is-graphic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mc-options.is-graphic .mc-option { align-items: flex-start; }
+.mc-options.is-graphic .mc-opt-tex { flex: 1 1 auto; min-width: 0; }
+.tmua-graph-opt { display: block; width: 100%; max-width: 150px; height: auto; margin: 2px auto 0; color: var(--ink); }
+.mc-options.is-graphic .mc-option { padding: 10px 10px; gap: 8px; }
