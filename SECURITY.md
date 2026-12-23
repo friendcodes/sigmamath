@@ -18,12 +18,11 @@ Please do **not** report security vulnerabilities through public GitHub issues,
 discussions, pull requests or the in-site question report form. The in-site form is for problems with questions and website content, not security issues.
 
 The preferred way to report a vulnerability is through
-[GitHub's private vulnerability reporting](https://github.com/friendcodes/sigmamath/security/advisories/new),
-if that option is enabled for this repository. This allows you to send the
-details privately to the maintainer.
+[GitHub's private vulnerability reporting](https://github.com/friendcodes/sigmamath/security/advisories/new). This allows you to send the
+details privately to me.
 
 If private vulnerability reporting is unavailable, use the contact details
-published on the repository owner's
+published on the my
 [GitHub profile](https://github.com/friendcodes).
 
 When reporting a vulnerability, please include:
