@@ -21,7 +21,7 @@ function legacyGen(pool, generator, mode, promptText, levelPools) {
     if (!item) throw lastErr || new Error('legacy generation failed');
     return {
       legacy: true, source: mode === 'implicit' ? 'implicit' : mode === 'inverse' ? 'inverse' : 'diff', mode,
-      item, sol, prompt: promptText, tex: mode === 'implicit' ? item.tex : 'y = ' + item.tex,
+      item, sol, hint: item.hint || '', hintStrong: item.hintStrong || '', prompt: promptText, tex: mode === 'implicit' ? item.tex : 'y = ' + item.tex,
       answerTex: '', steps: [], difficulty: lvl,
     };
   };
@@ -431,7 +431,8 @@ MC.baseGenerate = function (topicId, seed, level) {
   if (lvl) out.difficulty = lvl;
   out.difficulty = Math.max(1, Math.min(3, Number(out.difficulty) || 2));
   out.diffLevel = out.difficulty;
-  out.hint = out.hint || t.hint || TOPIC_HINTS[topicId] || '';
+  const partHint = Array.isArray(out.parts) && out.parts.length ? (out.parts.map(p => p && p.hint).find(Boolean) || '') : '';
+  out.hint = out.hint || partHint || t.hint || TOPIC_HINTS[topicId] || '';
   out.misconception = out.misconception || t.misconception || TOPIC_MISCONCEPTIONS[topicId] || '';
   out.formula = out.formula || t.formula || TOPIC_FORMULAS[topicId] || [];
   out.needsCalc = needsCalculator(out);

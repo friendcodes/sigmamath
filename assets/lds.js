@@ -94,6 +94,7 @@ B.units = function (r) {
   return mk({
     prompt: 'The Edexcel large data set records several weather variables. State the units used for the variable ' + it[0] + '.',
     tex: '', answerTex: it[1], difficulty: 1, calc: false,
+    hint: 'Recall the units column of the large data set spreadsheet for ' + it[0] + '. Temperature uses °C, rainfall uses mm, visibility uses decametres and pressure uses hPa.',
     steps: [step('Model answer', txt('The units are ' + it[2] + '.'))],
   });
 };
@@ -103,6 +104,7 @@ B.cleanTr = function (r) {
     return mk({
       prompt: 'In the large data set, some values of Daily Total Rainfall are recorded as tr. (a) State what tr means. (b) State what value should be used in its place before calculating a mean.',
       tex: '', answerTex: '\\text{tr = trace; replace it with }0.05\\text{ mm (or }0\\text{)}', difficulty: 1, calc: false,
+      hint: '“tr” is the code for a trace of rain, more than 0 and at most 0.05 mm. To use it in a calculation, replace it with a small number such as 0.05 or 0.',
       parts: [
         { hint: 'What does the abbreviation tr stand for in the large data set?', answerTex: '\\text{tr means trace (a very small amount of rain)}' },
         { hint: 'A mean needs numbers. Replace tr with a small numerical value that fits the recording rule (0 mm is also accepted).', answerTex: '0.05\\text{ mm}' },
@@ -116,6 +118,7 @@ B.cleanTr = function (r) {
   return mk({
     prompt: 'Dian uses the large data set to study Daily Total Rainfall. Write down how a daily rainfall value r with 0 < r ≤ 0.05 mm is recorded in the large data set.',
     tex: '', answerTex: '\\text{tr (trace)}', difficulty: 1, calc: false,
+    hint: 'Look at the rainfall recording rule in the large data set: amounts above 0 and up to 0.05 mm are not written as a number. They get a two-letter code.',
     steps: [step('Model answer', txt('A value greater than 0 and at most 0.05 mm is recorded as tr (trace).'))],
   });
 };
@@ -125,13 +128,13 @@ B.cleanData = function (r) {
     return mk({
       prompt: 'Some cells in the large data set contain the entry n/a. State what n/a means and how this value should be treated when calculating statistics.',
       answerTex: txt('not available (not recorded); exclude the value from the calculations'), difficulty: 1, calc: false,
-      steps: [step('Model answer', txt('n/a means not available: the value was not recorded. Do not use it as 0; leave it out of the calculations.'))],
+      hint: 'n/a stands for “not available”. Missing data must not be treated as zero; leave those entries out of any sum or count.',      steps: [step('Model answer', txt('n/a means not available: the value was not recorded. Do not use it as 0; leave it out of the calculations.'))],
     });
   }
   return mk({
     prompt: 'The entry for Daily Mean Wind Direction at Hurn on 27 September 1987 is 999. State, giving a reason, what should be done with this value.',
     answerTex: txt('ignore or remove it, because a wind direction must be between 0° and 360°'), difficulty: 1, calc: false,
-    steps: [
+    hint: 'Check whether 999 is a possible bearing in degrees. If it is not, it is a recording error, so remove it before calculating.',    steps: [
       step('Check the possible values', txt('Wind direction is measured in degrees from 0° to 360°, so 999 cannot be a valid direction.')),
       step('Decide what to do', txt('It is an error, so ignore or remove this value.')),
     ],
@@ -143,7 +146,7 @@ B.visibility = function (r) {
     return mk({
       prompt: 'Daily Mean Visibility is recorded in decametres to the nearest 100. The recorded value for a day is 0. State the range of distances in metres that this represents.',
       answerTex: '0\\text{ m to }500\\text{ m}', difficulty: 1, calc: false,
-      steps: [
+      hint: 'First convert 100 decametres to metres (1 dam = 10 m). Then find the distances that round to 0 when rounded to the nearest 100 dam, which is the nearest 1000 m.',      steps: [
         step('Convert the rounding unit', txt('100 decametres = 1000 m, so values are rounded to the nearest 1000 m.')),
         step('Find the range that rounds to 0', txt('Distances from 0 m up to but not including 500 m round to 0. So the range is 0 to 500 m.')),
       ],
@@ -152,7 +155,7 @@ B.visibility = function (r) {
   return mk({
     prompt: 'The Daily Mean Visibility for 1 October 2015 at Camborne is recorded as 1100. Give an interpretation of this value, including its units.',
     answerTex: '1100\\text{ dam} = 11\\,000\\text{ m} \\approx 11\\text{ km}', difficulty: 1, calc: false,
-    steps: [
+    hint: 'Daily Mean Visibility is in decametres, and 1 dam = 10 m. Multiply 1100 by 10 to convert to metres, then state what the value means in km.',    steps: [
       step('State the units', txt('Daily Mean Visibility is in decametres (dam) and 1 dam = 10 m.')),
       step('Convert to metres', '1100 \\times 10 = 11\\,000\\text{ m}'),
       step('Interpret', txt('On that day the mean visibility was about 11 km, recorded to the nearest 100 dam.')),
@@ -165,22 +168,22 @@ B.facts = function (r) {
   if (k === 'months') return mk({
     prompt: 'State the months of the year that are covered by the large data set.',
     answerTex: txt('May, June, July, August, September and October (6 months)'), difficulty: 1, calc: false,
-    steps: [step('Model answer', txt('The large data set covers May to October: 6 months in each of 1987 and 2015.'))],
+    hint: 'The large data set covers the summer half of the year only, for 1987 and 2015. List the six consecutive months from May to October.',    steps: [step('Model answer', txt('The large data set covers May to October: 6 months in each of 1987 and 2015.'))],
   });
   if (k === 'locations') return mk({
     prompt: 'How many locations are in the large data set in each year? Name them.',
     answerTex: txt('8 locations: Camborne, Heathrow, Hurn, Leeming, Leuchars, Beijing, Jacksonville and Perth'), difficulty: 1, calc: false,
-    steps: [step('Model answer', txt('There are 5 UK locations and 3 overseas locations, so 8 locations in total.'))],
+    hint: 'Count the five UK weather stations and the three overseas cities (one each in China, the USA and Australia). That gives the total of eight.',    steps: [step('Model answer', txt('There are 5 UK locations and 3 overseas locations, so 8 locations in total.'))],
   });
   if (k === 'uk') return mk({
     prompt: 'Name the locations in the large data set that are in the UK.',
     answerTex: txt('Camborne, Heathrow, Hurn, Leeming and Leuchars'), difficulty: 1, calc: false,
-    steps: [step('Model answer', txt('The UK locations are Camborne, Heathrow, Hurn, Leeming and Leuchars.'))],
+    hint: 'List the five UK weather stations. Do not include Beijing, Jacksonville or Perth, which are overseas.',    steps: [step('Model answer', txt('The UK locations are Camborne, Heathrow, Hurn, Leeming and Leuchars.'))],
   });
   return mk({
     prompt: 'Name the three locations in the large data set that are not in the UK. State one variable that is not recorded for these locations.',
     answerTex: txt('Beijing, Jacksonville and Perth; for example Daily Mean Visibility (also sunshine, gust, humidity, cloud and wind direction)'), difficulty: 1, calc: false,
-    steps: [
+    hint: 'Name the two overseas cities and the Australian city. The overseas data only include temperature, rainfall and pressure, so pick any other variable such as visibility or sunshine.',    steps: [
       step('Name the overseas locations', txt('Beijing (China), Jacksonville (USA) and Perth (Australia).')),
       step('State a missing variable', txt('Daily Mean Visibility (and the other detailed weather variables) is not recorded for these locations.')),
     ],
@@ -191,12 +194,12 @@ B.sampling = function (r) {
   if (r() < 0.5) return mk({
     prompt: 'A student selects the first value using a random number from 1 to 4 and then selects every third value after that. State the sampling technique used.',
     answerTex: txt('Systematic sampling'), difficulty: 1, calc: false,
-    steps: [step('Model answer', txt('A random start followed by a fixed interval (every 3rd value) is systematic sampling.'))],
+    hint: 'There is a random starting point followed by a fixed interval of every third value. Name the method that uses a regular interval after a random start.',    steps: [step('Model answer', txt('A random start followed by a fixed interval (every 3rd value) is systematic sampling.'))],
   });
   return mk({
     prompt: 'A student plans to select values from the large data set until there are 25 values from each of the three windspeed categories light, moderate and fresh. State the sampling technique the student plans to use.',
     answerTex: txt('Quota sampling'), difficulty: 1, calc: false,
-    steps: [step('Model answer', txt('The student keeps sampling until each group has a fixed quota, so this is quota sampling.'))],
+    hint: 'The student keeps sampling until each category reaches a fixed target of 25. The members inside each group are not chosen at random.',    steps: [step('Model answer', txt('The student keeps sampling until each group has a fixed quota, so this is quota sampling.'))],
   });
 };
 
@@ -204,7 +207,7 @@ B.beaufort = function (r) {
   return mk({
     prompt: 'The large data set records Daily Mean Windspeed in knots and also Daily Mean Windspeed (Beaufort conversion). State the four categories used for the Beaufort conversion.',
     answerTex: txt('Light, Moderate, Fresh and Strong'), difficulty: 1, calc: false,
-    steps: [step('Model answer', txt('The Beaufort conversion records the words Light, Moderate, Fresh and Strong.'))],
+    hint: 'Recall the Beaufort conversion column in the large data set. It groups windspeed into four words: Light, Moderate, Fresh and Strong.',    steps: [step('Model answer', txt('The Beaufort conversion records the words Light, Moderate, Fresh and Strong.'))],
   });
 };
 
@@ -229,6 +232,7 @@ B.sdSummary = function (r) {
   ];
   return mk({
     prompt: 'The large data set gives these summary statistics for the ' + c.varName + ' at ' + c.loc + ' in ' + c.year + '. Calculate the mean and the standard deviation. Give your answers to 3 significant figures.',
+    hint: 'Find the mean from $\\bar{' + c.sym + '} = \\frac{\\sum ' + c.sym + '}{n}$. Then ' + (c.Sxx ? 'use $\\sigma^{2} = \\frac{S_{' + c.sym + c.sym + '}}{n}$' : 'use $\\sigma^{2} = \\frac{\\sum ' + c.sym + '^{2}}{n} - \\bar{' + c.sym + '}^{2}$') + ' and take the square root. Remember to round only at the end.',
     tex: dataTex,
     answerTex: '\\bar ' + c.sym + ' = ' + sig(mean, 3) + c.unit + ',\\quad \\sigma = ' + sig(sd, 3) + c.unit,
     difficulty: 2, calc: true, steps,
@@ -247,6 +251,7 @@ B.outlierIQR = function (r) {
   const unit = ldsPlainUnit(o.vk);
   return mk({
     prompt: 'The large data set gives summary statistics for the ' + ldsVarName(o.vk) + ' at ' + o.loc + ' in ' + o.yr + '. An outlier is a value more than 1.5 × the interquartile range above Q3 or more than 1.5 × the interquartile range below Q1. (a) Calculate the upper boundary for outliers. (b) Determine whether the maximum value is an outlier. Show your working.',
+    hint: 'The upper boundary is $Q_3 + 1.5 \\times \\text{IQR}$. Substitute the given values, then check whether the maximum is greater than this boundary.',
     tex: 'Q_1 = ' + s.q1 + ', \\quad Q_3 = ' + s.q3 + ', \\quad \\text{IQR} = ' + s.iqr + ', \\quad \\text{maximum} = ' + fmt(s.max, 3),
     answerTex: '\\text{Upper boundary} = ' + fmt(upper, 3) + '\\text{ ' + unit + '};\\quad ' + fmt(s.max, 3) + (isOut ? ' > ' : ' < ') + fmt(upper, 3) + '\\text{, so the maximum is ' + (isOut ? 'an outlier' : 'not an outlier') + '}',
     parts: [
@@ -292,6 +297,7 @@ B.outlierMean3sd = function (r) {
     tex: '\\text{mean} = 14.8^{\\circ}\\text{C}, \\quad \\sigma = 2.37^{\\circ}\\text{C}, \\quad \\text{range } 8.8^{\\circ}\\text{C} \\text{ to } 18.5^{\\circ}\\text{C}',
     answerTex: '\\text{limits } 7.69^{\\circ}\\text{C} \\text{ to } 21.9^{\\circ}\\text{C};\\quad 8.8 \\text{ and } 18.5 \\text{ lie inside}',
     difficulty: 2, calc: true,
+    hint: 'Calculate $14.8 - 3 \\times 2.37$ and $14.8 + 3 \\times 2.37$ to get the two limits. Then check that both 8.8 and 18.5 lie between them.',
     steps: [
       step('Find the lower limit', '14.8 - 3 \\times 2.37 = ' + fmt(lower, 3)),
       step('Find the upper limit', '14.8 + 3 \\times 2.37 = ' + fmt(upper, 3)),
@@ -370,6 +376,7 @@ B.groupStats = function (r) {
   const rows = c.classes.map(cl => [cl[0] + ' \\le ' + c.sym + ' < ' + cl[1], cl[2]]);
   return mk({
     prompt: 'The table shows the ' + c.varName + ' at ' + c.loc + ' ' + c.when + ' from the large data set. Use the class midpoints to estimate the mean and the standard deviation. Give your answers to 3 significant figures.',
+    hint: 'Write down the midpoint of each class, then build columns for $f' + c.sym + '$ and $f' + c.sym + '^{2}$. Use $\\bar{' + c.sym + '} = \\frac{\\sum f' + c.sym + '}{n}$ and $\\sigma = \\sqrt{\\frac{\\sum f' + c.sym + '^{2}}{n} - \\bar{' + c.sym + '}^{2}}$.',
     tex: tableTex(['\\text{Class}', '\\text{Frequency}'], rows),
     answerTex: '\\bar ' + c.sym + ' = ' + sig(g.mean, 3) + c.unit + ',\\quad \\sigma = ' + sig(g.sd, 3) + c.unit,
     difficulty: 2, calc: true,
@@ -394,6 +401,7 @@ B.interpTable = function (r) {
   const posCoef = c.p === 0.25 ? 'n' : '3n';
   return mk({
     prompt: 'The table summarises the ' + c.varName + ' for ' + c.loc + ' in ' + c.when + ' from the large data set. Use linear interpolation to estimate the ' + c.qName + '.',
+    hint: 'Find the position of the ' + c.qName + ' at $\\frac{' + posCoef + '}{4}$ of the total frequency, use cumulative frequencies to find its class, then interpolate: $\\text{value} = \\text{lower boundary} + \\frac{\\text{position} - \\text{cumulative frequency before}}{\\text{class frequency}} \\times \\text{class width}$.',
     tex: tableTex(['\\text{' + c.varName + '}', '\\text{Frequency}'], rows),
     answerTex: c.Q + ' \\approx ' + fmt(q.value, 2) + c.unit,
     difficulty: 2, calc: true,
@@ -419,6 +427,7 @@ B.compareLocs = function (r) {
   ];
   return mk({
     prompt: 'The table gives the mean and standard deviation of the daily mean temperature for ' + a + ' and ' + b + ' in ' + year + ' from the large data set. Compare the two locations in terms of average temperature and consistency.',
+    hint: 'Compare the two means to decide which location is warmer on average. Compare the two standard deviations to decide which is more consistent: the smaller standard deviation means less variation.',
     tex: tableTex(['', a, b], rows),
     answerTex: txt(warmer + ' is warmer on average; ' + steadier + ' is more consistent (smaller standard deviation).'),
     difficulty: 2, calc: false,
@@ -436,6 +445,7 @@ B.interpret = function (r) {
     return mk({
       prompt: 'A scatter diagram of daily total rainfall against daily maximum relative humidity for 10 days shows a positive correlation. Interpret this correlation in context.',
       answerTex: txt('As humidity increases, daily rainfall tends to increase.'), difficulty: 2, calc: false,
+      hint: 'Positive correlation means that as one variable increases, the other tends to increase too. Name both variables in a sentence about this data set.',
       questionGraph: { type: 'plot', xmin: 58, xmax: 98, ymin: 0, ymax: 12.5, aria: 'Scatter diagram of daily total rainfall against daily maximum relative humidity', xlabel: 'Daily maximum relative humidity (%)', ylabel: 'Daily total rainfall (mm)', points: pts.map(p => ({ x: p[0], y: p[1], cls: 2 })) },
       steps: [step('Model answer', txt('A positive correlation means that as humidity increases, daily rainfall tends to increase.'))],
     });
@@ -445,6 +455,7 @@ B.interpret = function (r) {
     return mk({
       prompt: 'A scatter diagram of daily mean visibility against daily maximum relative humidity shows a negative correlation. Interpret this correlation in context.',
       answerTex: txt('As humidity increases, daily mean visibility tends to decrease.'), difficulty: 2, calc: false,
+      hint: 'Negative correlation means that as one variable increases, the other tends to decrease. Name both variables in a sentence about this data set.',
       questionGraph: { type: 'plot', xmin: 58, xmax: 98, ymin: 500, ymax: 3800, aria: 'Scatter diagram of daily mean visibility against daily maximum relative humidity', xlabel: 'Daily maximum relative humidity (%)', ylabel: 'Daily mean visibility (dam)', points: pts.map(p => ({ x: p[0], y: p[1], cls: 2 })) },
       steps: [step('Model answer', txt('A negative correlation means that as humidity increases, daily mean visibility tends to decrease.'))],
     });
@@ -452,11 +463,13 @@ B.interpret = function (r) {
   if (k === 'gradRain') return mk({
     prompt: 'The equation of the regression line of daily total rainfall r mm on daily maximum relative humidity h % is r = −12.8 + 0.15h. Give an interpretation of the gradient 0.15.',
     tex: 'r = -12.8 + 0.15h', answerTex: txt('For each 1% increase in humidity, daily rainfall increases by 0.15 mm on average.'), difficulty: 2, calc: false,
+    hint: 'The gradient is the change in the y-variable (rainfall, r) for each 1 unit increase in the x-variable (humidity, h). State the direction, the size 0.15 and the units of both variables.',
     steps: [step('Model answer', txt('The gradient is the change in r for a 1 unit increase in h. Each 1% increase in humidity gives an increase of 0.15 mm in daily rainfall on average.'))],
   });
   return mk({
     prompt: 'The equation of the regression line of daily total rainfall w mm on daily mean pressure p hPa is w = 1023 − 0.223p. Give an interpretation of the gradient −0.223.',
     tex: 'w = 1023 - 0.223p', answerTex: txt('For each 1 hPa increase in pressure, daily rainfall decreases by 0.223 mm on average.'), difficulty: 2, calc: false,
+    hint: 'The gradient −0.223 is negative, so it shows a decrease in rainfall w for each 1 hPa increase in pressure p. Include the units and say “on average”.',
     steps: [step('Model answer', txt('The gradient is negative, so each 1 hPa increase in pressure gives a decrease of 0.223 mm in daily rainfall on average.'))],
   });
 };
@@ -465,6 +478,7 @@ B.qualitative = function (r) {
   return mk({
     prompt: 'Explain why it is not meaningful to look for a linear relationship between Daily Mean Windspeed (Beaufort conversion) and Daily Mean Air Temperature in the large data set.',
     answerTex: txt('The Beaufort windspeed is qualitative (categories Light, Moderate, Fresh, Strong), so it has no numerical value to correlate.'), difficulty: 2, calc: false,
+    hint: 'Look at how the Beaufort windspeed is recorded: it uses words (Light, Moderate, Fresh, Strong), not numbers. Correlation needs numerical data.',
     steps: [
       step('Identify the type of variable', txt('The Beaufort conversion records windspeed as words: Light, Moderate, Fresh or Strong.')),
       step('Explain the problem', txt('Correlation and regression need numerical values. The Beaufort categories have no numerical value, so a linear relationship cannot be tested.')),
@@ -479,6 +493,7 @@ B.outlierBoundary = function (r) {
     tex: 'Q_1 = 1000, \\quad Q_3 = x, \\quad \\text{upper boundary} = x + 1.5(x - 1000)',
     answerTex: '1920 \\le x < 1960',
     difficulty: 3, calc: false,
+    hint: 'Write the upper boundary as $x + 1.5(x - 1000) = 2.5x - 1500$. Five outliers at the top means 3300 is not an outlier but 3400 is, so $3300 \\le 2.5x - 1500 < 3400$. Solve this double inequality for $x$.',
     steps: [
       step('Write the upper boundary in terms of x', 'x + 1.5(x - 1000) = 2.5x - 1500'),
       step('Decide where the boundary must lie', txt('There are exactly 5 outliers at the upper end, so 3300 is not an outlier and 3400 is an outlier. The boundary lies between them.')),
@@ -527,6 +542,7 @@ B.hypCorr = function (r) {
   const concl = reject ? 'there is evidence of a ' + (pos ? 'positive' : 'negative') + ' correlation' : 'there is not enough evidence of a ' + (pos ? 'positive' : 'negative') + ' correlation';
   return mk({
     prompt: 'A random sample of ' + c.n + ' days is taken from the large data set. The product moment correlation coefficient between ' + c.v1 + ' and ' + c.v2 + ' is r = ' + c.rr + '. The critical value for a one-tailed test at the ' + c.level + ' significance level, for testing whether the population correlation coefficient is ' + c.h1 + ', is ' + c.crit + '. State your hypotheses and carry out the test. Give your conclusion in context.',
+    hint: 'State $H_0: \\rho = 0$ and $H_1: \\rho ' + sign + ' 0$. Compare $r = ' + c.rr + '$ with the critical value ' + c.crit + ' in the correct direction: reject $H_0$ only if $r$ is further into the tail than the critical value. Then write the conclusion in context.',
     tex: 'n = ' + c.n + ', \\quad r = ' + c.rr + ', \\quad \\text{critical value} = ' + c.crit,
     answerTex: '\\text{H}_0: \\rho = 0,\\quad \\text{H}_1: \\rho ' + sign + ' 0;\\quad ' + c.rr + ' ' + cmp + ' ' + c.crit + '\\ \\Rightarrow\\ ' + decision + '\\text{: }' + txt(concl),
     difficulty: 3, calc: false,
@@ -564,6 +580,7 @@ B.normalSun = function (r) {
   const days = n * prob;
   return mk({
     prompt: 'At Heathrow in July, the daily total sunshine X hours is modelled by a normal distribution with mean 6.6 hours and standard deviation 3.7 hours. There are 31 days in July. Estimate the number of days in July when the daily total sunshine is more than 1 standard deviation above the mean.',
+    hint: 'One standard deviation above the mean is $6.6 + 3.7$ hours, which corresponds to $z = 1$. Find $P(Z > 1) = 1 - \\Phi(1)$, then multiply by 31 days.',
     tex: 'X \\sim N(6.6, 3.7^{2}), \\quad n = 31',
     answerTex: '\\approx ' + Math.round(days) + '\\text{ days}',
     difficulty: 3, calc: true,
@@ -580,6 +597,7 @@ B.boxReason = function (r) {
     prompt: 'A diagram labelled "Large data set: Daily Total Rainfall - Hurn 1987" shows a box plot for the data, but a student thinks the diagram has been rotated through 180°. Using your knowledge of the large data set, explain why the student is correct.',
     answerTex: txt('Daily total rainfall has many zeros and low values with a few high outliers, so the box must sit at the low (left) end and the outliers must be at the high (right) end.'),
     difficulty: 3, calc: false,
+    hint: 'Think about the shape of Daily Total Rainfall in the large data set: lots of zeros and small amounts, with a few large values. So the box should be low on the scale and the outliers should be high. Compare this with the diagram.',
     questionGraph: { type: 'box', min: 22, q1: 24, med: 28, q3: 29.5, max: 30, outliers: [1.5, 2.5, 4], xlabel: 'Daily total rainfall (mm)', aria: 'Box plot labelled Large data set: Daily Total Rainfall - Hurn 1987' },
     steps: [
       step('Describe the rainfall data', txt('Many days have zero or very little rain. Rain is right-skewed, with a few large values.')),
@@ -592,6 +610,7 @@ B.boxReason = function (r) {
 B.windMonth = function (r) {
   return mk({
     prompt: 'The daily mean windspeed at Camborne in 1987 has monthly means of 7.58, 8.26, 8.57, 8.57 and 11.57 kn for five of the months from May to October (not in month order). Using your knowledge of the large data set, suggest which month had a mean of 11.57 kn. Give a reason.',
+    hint: 'October is the latest month in the large data set window (May to October). Think about how wind changes as autumn begins in the UK, and match that to the highest value 11.57 kn.',
     tex: '7.58, \\; 8.26, \\; 8.57, \\; 8.57, \\; 11.57',
     answerTex: txt('October; the autumn and winter months are windier at Camborne.'),
     difficulty: 3, calc: false,
@@ -604,6 +623,7 @@ B.twoVarsNormal = function (r) {
     prompt: 'A student wants to model variables from the large data set using a normal distribution. State two variables from the large data set that are not suitable and give a reason for each.',
     answerTex: txt('Daily total rainfall: skewed with many zeros, so not symmetric. Daily mean windspeed (Beaufort conversion): qualitative, so it cannot be modelled by a normal distribution.'),
     difficulty: 3, calc: false,
+    hint: 'A normal distribution needs numerical data with a roughly symmetric shape. Pick one strongly skewed variable (such as Daily Total Rainfall, which has many zeros) and one categorical variable (such as the Beaufort conversion).',
     steps: [
       step('Choose a skewed variable', txt('Daily total rainfall has many zeros and is strongly right-skewed, so it is not normal.')),
       step('Choose a variable that is not numerical', txt('Daily mean windspeed (Beaufort conversion) is qualitative (Light, Moderate, Fresh, Strong), so a normal model does not apply.')),
@@ -616,6 +636,7 @@ B.sampleGap = function (r) {
     prompt: 'Sara selects the first value from the June and July 1987 data for Camborne using a random number from 1 to 4, then selects every third value after that. Explain why this process may not generate a sample of size 20.',
     answerTex: txt('Some days in the large data set have missing values (n/a), so there may not be 20 available values at every third position.'),
     difficulty: 2, calc: false,
+    hint: 'Think about gaps in the large data set: some cells are recorded as n/a. If a selected every-third position falls on a missing value, it cannot be used, so the sample may end up with fewer than 20 values.',
     steps: [step('Model answer', txt('The large data set has gaps where values were not recorded. Selecting every third value can land on missing entries, so the sample may contain fewer than 20 values.'))],
   });
 };

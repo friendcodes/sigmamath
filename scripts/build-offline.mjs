@@ -40,23 +40,31 @@ const fontCss = fontFiles.map((font) => {
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 // Keep the standalone build in sync with the actual app entry point.
-if (!/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/.test(html)) throw new Error('Missing Google Fonts link in index.html');
 html = html
   .replace(/<link rel="preconnect"[^>]*>\s*/g, '')
-  .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>\s*/, () => '<style data-inline-source="scripts/fonts" id="sigmamath-offline-fonts">\n' + fontCss + '\n</style>\n')
+  .replace(/<link rel="preload"[^>]*>\s*/g, '')
   .replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/cap-widget@[^"]*"[^>]*><\/script>\s*/g, '')
-  .replace(/<script>\s*window\.SIGMAMATH_CONFIG\s*=\s*\{[\s\S]*?\};\s*<\/script>\s*/g, '<script>window.SIGMAMATH_CONFIG = { capEndpoint: "", reportEndpoint: "" };</script>\n');
+  .replace(/<script>\s*window\.SIGMAMATH_CONFIG\s*=\s*\{[\s\S]*?\};\s*<\/script>\s*/g, '<script>window.SIGMAMATH_CONFIG = { capEndpoint: "", reportEndpoint: "" };</script>\n')
+  .replace('</head>', '<style data-inline-source="scripts/fonts" id="sigmamath-offline-fonts">\n' + fontCss + '\n</style>\n</head>');
 
 // Inline every first-party stylesheet and script. Fail closed if index.html changes.
 for (const file of cssFiles) {
   const name = path.basename(file);
-  const content = fs.readFileSync(path.join(root, file), 'utf8');
+  let content = fs.readFileSync(path.join(root, file), 'utf8');
+  if (file === 'assets/styles.css') {
+    // Use the embedded base64 fonts above instead of the live site's relative font URLs.
+    content = content.replace(/\/\* sigmamath-fonts:start \*\/[\s\S]*?\/\* sigmamath-fonts:end \*\//, '/* fonts embedded in sigmamath-offline-fonts */');
+  }
   const tag = '<link rel="stylesheet" href="' + file + '">';
   if (!html.includes(tag)) throw new Error('Missing stylesheet reference in index.html: ' + file);
   html = html.replace(tag, () => '<style data-inline-source="' + file + '">\n' + content + '\n</style>');
 }
 for (const file of jsFiles) {
-  const content = fs.readFileSync(path.join(root, file), 'utf8');
+  let content = fs.readFileSync(path.join(root, file), 'utf8');
+  if (file === 'assets/app.js') {
+    // The offline edition has no report form, so never load the third-party widget.
+    content = content.replace(/let capLoading = null;\nfunction ensureCapLoaded\(\) \{[\s\S]*?\n\}\n/, 'function ensureCapLoaded() {}\n');
+  }
   const tag = '<script src="' + file + '"></script>';
   if (!html.includes(tag)) throw new Error('Missing script reference in index.html: ' + file);
   html = html.replace(tag, () => '<script data-inline-source="' + file + '">\n' + content + '\n</script>');

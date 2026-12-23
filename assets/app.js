@@ -89,88 +89,9 @@ function estimateMarks(q) {
 }
 function estimateTime(m) { return m + (m === 1 ? ' minute' : ' minutes'); }
 
-// local answer checking, used by the check answer box
-const NOT_AUTO = /prove|explain|describe|sketch|translation|stretch|reflection|contradiction|counterexample|Q\.E\.D|is even|is odd|multiple|positive|negative|cannot|both|parallel|perp|independent|accept|reject|evidence|hypothesis|reject|True|False|only|none|increase|decrease|reasonable|assumption|state|write down|give a reason|comment|interpret|simulation|random|systematic|stratified|cluster|opportunity|quota|valid|invalid|claim|significan|for all|all real|what does|why|which/i;
-function answerRaw(q) {
-  if (q.legacy) {
-    const r = (q.sol || [])[0] || {};
-    return r.finTex || '';
-  }
-  return q.answerTex || '';
-}
+// local answer checking wrapper, used by the check answer box
 function checkable(q) {
   return !!(MC.AnswerCheck && MC.AnswerCheck.checkable(q));
-}
-function fracToDiv(s) {
-  let out = s, guard = 0;
-  while (/\\[dt]?frac\s*\{/.test(out) && guard++ < 20) {
-    const next = out.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '((($1)/($2)))');
-    if (next === out) break;
-    out = next;
-  }
-  return out;
-}
-function normalize(s) {
-  let t = String(s === undefined || s === null ? '' : s);
-  t = t.replace(/\$/g, '');
-  t = t.replace(/\\left|\\right/g, '');
-  t = t.replace(/\\[,;:! ]/g, '');
-  t = t.replace(/\\qquad|\\quad/g, ' ');
-  t = t.replace(/\\(?:text|mathrm|operatorname)\s*\{[^{}]*\}/g, ' ');
-  t = fracToDiv(t);
-  t = t.replace(/\\sqrt\s*\{([^{}]*)\}/g, 'sqrt($1)');
-  t = t.replace(/\\sqrt\s*([a-zA-Z0-9])/g, 'sqrt($1)');
-  t = t.replace(/\\pi/g, 'pi').replace(/\\times|\\cdot/g, '*').replace(/\\div/g, '/');
-  t = t.replace(/\\approx|\\simeq/g, '=').replace(/\\le|\\leq/g, '<=').replace(/\\ge|\\geq/g, '>=').replace(/\\ne|\\neq/g, '!=');
-  t = t.replace(/\\[a-zA-Z]+/g, ' ');
-  t = t.replace(/\^\s*\{([^{}]*)\}/g, '^($1)');
-  t = t.replace(/[{}]/g, '');
-  t = t.replace(/\^\(([0-9a-z])\)/g, '^$1');
-  t = t.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/').replace(/π/g, 'pi').replace(/√/g, 'sqrt');
-  t = t.replace(/²/g, '^2').replace(/³/g, '^3').replace(/⁻¹/g, '^(-1)');
-  t = t.toLowerCase().replace(/\s+/g, '');
-  return t;
-}
-function stripAssignment(t) { return t.replace(/^[a-z0-9_()\/\\^\-]+=/, ''); }
-function normVariants(s) {
-  const full = normalize(s), out = new Set();
-  if (full) { out.add(full); const stripped = stripAssignment(full); if (stripped) out.add(stripped); }
-  return Array.from(out).filter(Boolean);
-}
-function evalNum(s) {
-  if (!s || s.length > 80) return null;
-  if (!/^[0-9+\-*/().^pisqrt]+$/.test(s)) return null;
-  let e = s.replace(/pi/g, 'Math.PI').replace(/sqrt/g, 'Math.sqrt').replace(/\^/g, '**');
-  try {
-    const v = Function('"use strict";return (' + e + ');')();
-    return (typeof v === 'number' && isFinite(v)) ? v : null;
-  } catch (err) { return null; }
-}
-function sameValue(a, b) {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  const na = evalNum(a), nb = evalNum(b);
-  if (na === null || nb === null) return false;
-  const diff = Math.abs(na - nb);
-  if (diff <= 1e-6) return true;
-  return diff / Math.max(1, Math.abs(na), Math.abs(nb)) <= 2e-3;
-}
-function gradeAnswer(q, typed) {
-  const typedT = String(typed || '').trim();
-  if (!typedT) return null;
-  const raw = answerRaw(q);
-  const expected = new Set();
-  normVariants(raw).forEach(v => expected.add(v));
-  raw.split(/\\qquad|\\quad|,|;|\(|\)|\bor\b/).forEach(p => normVariants(p).forEach(v => expected.add(v)));
-  const typedVars = [];
-  normVariants(typedT).forEach(v => typedVars.push(v));
-  typedT.split(/,|;|\(|\)|\band\b|\bor\b/).forEach(p => normVariants(p).forEach(v => typedVars.push(v)));
-  for (const tv of typedVars) {
-    for (const ev of expected) {
-      if (tv === ev || sameValue(tv, ev)) return 'right';
-    }
-  }
-  return 'wrong';
 }
 
 // saved state
@@ -226,20 +147,40 @@ function save() {
   } catch (e) { /* storage can be blocked by the browser */ }
 }
 
-// pre sample each topic at every level so we know what works and the avg difficulty
+// topic metadata is worked out the first time it is used, not when the page loads
 TOPICS.forEach(t => {
-  let sum = 0, n = 0; const levels = {};
-  for (let lvl = 1; lvl <= 3; lvl++) {
-    for (let i = 1; i <= 4; i++) {
-      try {
-        const q = MC.generate(t.id, ((i * 2654435761) + lvl * 7919) >>> 0, lvl);
-        const d = Math.max(1, Math.min(3, Number(q.difficulty) || lvl));
-        sum += d; n++; levels[lvl] = true;
-      } catch (err) { /* bad seed, just skip it */ }
-    }
-  }
-  t.avgDifficulty = n ? sum / n : 2;
-  t.diffLevels = levels;
+  let levels = null, avg = null;
+  Object.defineProperty(t, 'diffLevels', {
+    configurable: true, enumerable: true,
+    get() {
+      if (levels) return levels;
+      levels = {};
+      for (let lvl = 1; lvl <= 3; lvl++) {
+        for (let i = 1; i <= 4 && !levels[lvl]; i++) {
+          try { MC.generate(t.id, ((i * 2654435761) + lvl * 7919) >>> 0, lvl); levels[lvl] = true; }
+          catch (err) { /* bad seed, try the next one */ }
+        }
+      }
+      return levels;
+    },
+  });
+  Object.defineProperty(t, 'avgDifficulty', {
+    configurable: true, enumerable: true,
+    get() {
+      if (avg !== null) return avg;
+      let sum = 0, n = 0;
+      for (let lvl = 1; lvl <= 3; lvl++) {
+        for (let i = 1; i <= 4; i++) {
+          try {
+            const q = MC.generate(t.id, ((i * 2654435761) + lvl * 7919) >>> 0, lvl);
+            sum += Math.max(1, Math.min(3, Number(q.difficulty) || lvl)); n++;
+          } catch (err) { /* bad seed, skip it */ }
+        }
+      }
+      avg = n ? sum / n : 2;
+      return avg;
+    },
+  });
 });
 
 // topic pools and question generation
@@ -369,18 +310,6 @@ function generateFromPool(pool, avoidSig) {
   if (!fallback && lastErr) console.error('Question generation failed', lastErr);
   return fallback;
 }
-const LOAD_TIPS = [
-  'Why was the equal sign so humble? It knew it was not greater or less than anyone else.',
-  'Why do plants hate maths? Because it gives them square roots.',
-  'What do you call a number that cannot sit still? A roamin numeral.',
-  'Why did the two fours skip lunch? They already ate one eight.',
-  'Why was the fraction worried about meeting the decimal? It was not sure it would be exact.',
-  'Parallel lines have so much in common. It is a shame they never meet.',
-  'Zero said to eight: nice belt.',
-  'What is a maths teacher favourite dessert? Pi.',
-  'Why did the negative number feel left out? It was told it was not real.',
-  'A statistician is someone who is good with numbers but lacks the personality to be an accountant.',
-];
 // adaptive progression: start from past accuracy, then step up or down with each answer
 function poolAccuracy(view) {
   let r = 0, w = 0;
@@ -406,25 +335,15 @@ function saveAdaptiveForView() {
   if (!view || view === 'test' || view === 'revisit' || view === 'progress' || view === 'home' || view === 'problem') return;
   state.adaptiveMap[view] = { level: state.adaptiveLevel, streak: state.sessionStreak };
 }
-function loadingHtml(label) {
-  const tip = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
-  return '<div class="loading-card" role="status" aria-live="polite"><div class="loading-sigma" aria-hidden="true">∑</div><div class="loading-copy"><strong>' + esc(label || 'Making your next question...') + '</strong><span class="loading-tip">Maths tip while you wait: ' + esc(tip) + '</span></div><div class="loading-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>';
-}
 let loadToken = 0;
 function nextQuestion(scroll) {
   if (state.view === 'test') return;
-  const token = ++loadToken;
+  loadToken++;
   const prev = state.current && state.current.q && !state.current.fromRevisit ? signature(state.current.q) : null;
-  state.current = null;
-  const host = $('#questionHost');
-  if (host) host.innerHTML = loadingHtml();
-  setTimeout(() => {
-    if (token !== loadToken) return;
-    const q = generateFromPool(poolFor(state.view), prev);
-    state.current = q ? newCurrentState(q) : null;
-    renderQuestion();
-    if (scroll) scrollToCard();
-  }, 320);
+  const q = generateFromPool(poolFor(state.view), prev);
+  state.current = q ? newCurrentState(q) : null;
+  renderQuestion(true);
+  if (scroll) scrollToCard();
 }
 function scrollToCard() {
   const el = state.view === 'test' ? $('#testQuestionHost') : (state.view === 'revisit' && state.current && state.current.fromRevisit ? $('#revisitCardHost') : ($('#qcard') || $('#view')));
@@ -498,7 +417,8 @@ function sortTopics(ts) {
 function topicBtn(t) {
   const rag = ragFor(t.id), active = state.view === t.id;
   return '<button class="side-link side-topic rag-' + rag + (active ? ' active' : '') + '" data-view="' + t.id + '"' + (active ? ' aria-current="page"' : '') +
-    ' title="' + esc(t.name) + ' (' + MC.YEAR_LABEL[t.year] + ', ' + ragLabel(rag) + ')">' +
+    ' title="' + esc(t.name) + ' (' + MC.YEAR_LABEL[t.year] + ', ' + ragLabel(rag) + ')"' +
+    ' aria-label="' + esc(t.name + ', ' + MC.YEAR_LABEL[t.year] + ', ' + ragLabel(rag)) + '">' +
     '<span class="topic-dot area-' + t.area + '"></span><span class="side-name topic-name">' + esc(t.name) + '</span>' +
     '<span class="side-year y' + t.year + '">' + (t.year === 1 ? 'Y1' : 'Y2') + '</span></button>';
 }
@@ -718,6 +638,8 @@ function selectView(view) {
   if (view === 'problem') state.problem = null;
   save(); closeOverlay();
   renderView(); scrollTop();
+  const titleEl = $('#pageTitle');
+  if (titleEl && titleEl.focus) titleEl.focus({ preventScroll: true });
 }
 function closeOverlay() {
   document.body.classList.remove('nav-open');
@@ -1381,7 +1303,7 @@ function focusFirst(sel, allowScroll) {
   const el = $(sel);
   if (el && el.focus) el.focus(allowScroll ? {} : { preventScroll: true });
 }
-function renderQuestion() {
+function renderQuestion(animate) {
   const c = state.current;
   const host = c && c.fromRevisit ? $('#revisitCardHost') : $('#questionHost');
   if (!host) return;
@@ -1393,6 +1315,7 @@ function renderQuestion() {
     return;
   }
   host.innerHTML = questionCardHtml(c);
+  if (animate) { const card = host.querySelector('.qcard'); if (card) card.classList.add('enter'); }
 }
 
 // hints, worked examples and step controls
@@ -1937,28 +1860,23 @@ function buildTest() {
   // A test paper uses the one chosen level; Step up only applies to practice.
   const levels = [baseDifficulty()];
   const infinite = state.testCount === 'inf';
-  const host = $('#testHost');
-  if (host) host.innerHTML = '<div class="test-builder">' + loadingHtml(infinite ? 'Starting infinite practice...' : 'Building your test paper...') + '</div>';
-  setTimeout(() => {
-    if (state.view !== 'test') return;
-    const items = [], sigs = new Set();
-    const count = infinite ? 1 : state.testCount;
-    for (let i = 0; i < count; i++) {
-      const frac = infinite ? 0 : i / Math.max(1, count - 1);
-      const lvl = infinite ? levels[0] : levels[Math.min(levels.length - 1, Math.floor(frac * levels.length))];
-      const got = genForTestLevel(pool, lvl, sigs);
-      if (!got) continue;
-      sigs.add(got.sig);
-      const q = got.q;
-      items.push(newCurrentState(q, { fromTest: true, auto: false }));
-    }
-    if (!items.length) { state.builderMsg = 'Could not build questions from that choice. Pick more topics and try again.'; renderTest(); return; }
-    if (!infinite) items.sort((a, b) => (a.q.difficulty - b.q.difficulty));
-    state.test = { items, index: 0, finished: false, infinite, pool, levels, sigs };
-    state.current = items[0];
-    state.builderMsg = '';
-    renderView(); scrollTop();
-  }, 320);
+  const items = [], sigs = new Set();
+  const count = infinite ? 1 : state.testCount;
+  for (let i = 0; i < count; i++) {
+    const frac = infinite ? 0 : i / Math.max(1, count - 1);
+    const lvl = infinite ? levels[0] : levels[Math.min(levels.length - 1, Math.floor(frac * levels.length))];
+    const got = genForTestLevel(pool, lvl, sigs);
+    if (!got) continue;
+    sigs.add(got.sig);
+    const q = got.q;
+    items.push(newCurrentState(q, { fromTest: true, auto: false }));
+  }
+  if (!items.length) { state.builderMsg = 'Could not build questions from that choice. Pick more topics and try again.'; renderTest(); return; }
+  if (!infinite) items.sort((a, b) => (a.q.difficulty - b.q.difficulty));
+  state.test = { items, index: 0, finished: false, infinite, pool, levels, sigs };
+  state.current = items[0];
+  state.builderMsg = '';
+  renderView(); scrollTop();
 }
 function renderTestBuilder() {
   const host = $('#testHost');
@@ -2002,7 +1920,7 @@ function renderTestRunner() {
   const qLabel = t.infinite ? 'Question ' + (t.index + 1) + ' (infinite)' : 'Question ' + (t.index + 1) + ' of ' + t.items.length;
   host.innerHTML = '<div class="test-runner">' +
     '<div class="test-top"><div class="test-progress"><div class="test-progress-label"><strong>' + qLabel + '</strong><span>' + sc.answered + ' answered</span></div>' +
-    '<div class="progress-track' + (t.infinite ? ' infinite' : '') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" style="width:' + pct + '%"></div></div></div>' +
+    '<div class="progress-track' + (t.infinite ? ' infinite' : '') + '" role="progressbar" aria-label="Test progress" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-valuetext="' + qLabel + '"><div class="progress-fill" style="width:' + pct + '%"></div></div></div>' +
     '<div class="test-totals"><span class="qstat-chip">Paper: ' + sc.total + ' marks</span><span class="qstat-chip">' + estimateTime(sc.total) + '</span><span class="qstat-chip">Score so far: ' + sc.earned + '/' + sc.total + '</span>' +
     '<button type="button" class="btn ghost small" data-act="endtest">End test</button></div></div>' +
     '<div id="testQuestionHost">' + questionCardHtml(item, { test: true }) + '</div></div>';
@@ -2184,20 +2102,16 @@ function renderProblem() {
     (curFmt && curFmt.id !== 'all' ? '<p class="problem-format-note">' + esc(curFmt.blurb) + '</p>' : '') + fmtChips + '</div>';
   let s = state.problem;
   if (!s) {
-    const token = ++probToken;
-    host.innerHTML = '<div class="problem-page">' + intro + loadingHtml('Building a problem for you...') + '</div>';
-    setTimeout(() => {
-      if (token !== probToken || state.view !== 'problem' || state.problem) return;
-      const fmt = state.problemFormat === 'all' ? null : state.problemFormat;
-      let p = null;
-      for (let k = 0; k < 6 && !p; k++) { try { p = MC.problem.generate(fmt); } catch (e) { p = null; } }
-      state.problem = p ? { p, revealed: false, marked: null, choice: null } : null;
-      renderProblem();
-    }, 320);
-    return;
+    probToken++;
+    const fmt = state.problemFormat === 'all' ? null : state.problemFormat;
+    let p = null;
+    for (let k = 0; k < 6 && !p; k++) { try { p = MC.problem.generate(fmt); } catch (e) { p = null; } }
+    s = state.problem = p ? { p, revealed: false, marked: null, choice: null, hints: {} } : null;
   }
   let body;
-  if (!s.p) {
+  if (!s) {
+    body = '<article class="qcard"><div class="empty-card inline"><div class="empty-ico">?</div><h2>Could not make a problem</h2><p>Press New problem to try again.</p><button type="button" class="btn primary" data-act="probnext">New problem</button></div></article>';
+  } else if (!s.p) {
     body = '<article class="qcard"><div class="empty-card inline"><div class="empty-ico">?</div><h2>Could not make a problem</h2><p>Press New problem to try again.</p><button type="button" class="btn primary" data-act="probnext">New problem</button></div></article>';
   } else if (s.p.format === 'multipart') body = problemMultipartHtml(s);
   else if (s.p.format === 'spot') body = problemSpotHtml(s);
@@ -2256,6 +2170,15 @@ function problemPick(idx) {
   s.autoNote = '';
   renderProblem();
 }
+function problemToggleHint(key) {
+  const s = state.problem;
+  if (!s || s.revealed) return;
+  if (!s.hints) s.hints = {};
+  s.hints[key] = !s.hints[key];
+  renderProblem();
+  const btn = document.querySelector('#probCard [data-act="probhint"][data-idx="' + key + '"]');
+  if (btn) btn.focus({ preventScroll: true });
+}
 function probMarkPills(p) {
   return (p.topics || []).slice(0, 4).map(t => '<span class="pill pill-topic" title="Topic in this problem"><i class="rag-dot rag-' + ragFor(t.id) + '"></i>' + esc(t.name) + '</span>' + pillYear(t.year) + pillArea(t.area)).join('');
 }
@@ -2277,6 +2200,11 @@ function problemMultipartHtml(s) {
     h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
     if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
     if (q.questionGraph) h += graphFig(q.questionGraph, 'Diagram');
+    if (!s.revealed) {
+      const hintOn = !!(s.hints && s.hints[i]);
+      if (hintOn) h += '<div class="hint-box qpart-hint" role="note"><div class="hint-head"><span class="hint-tag">Hint for part (' + letter + ')</span></div><p class="hint-text">' + inline(q.hint || 'Read the part again and write down what you need to find.') + '</p></div>';
+      h += '<div class="qpart-actions"><button type="button" class="btn ghost small hint-btn" data-act="probhint" data-idx="' + i + '" aria-expanded="' + hintOn + '">' + svgIcon('bulb') + (hintOn ? 'Hide hint' : 'Hint') + '</button></div>';
+    }
     if (s.revealed) h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }, { full: true }) + '</div>';
     h += '</section>';
   });
@@ -2295,6 +2223,9 @@ function problemSpotHtml(s) {
     (q.needsCalc ? probCalcChip() : '<span class="qstat-chip nocalc-chip">No calculator</span>') + '</div><div class="qhead-tools">' + copyBtnHtml() + reportBtnHtml() + '</div></div>';
   h += '<p class="prob-lead">One line of this worked solution has been changed so that it is wrong. Pick the wrong line, then reveal the answer.</p>';
   h += '<p class="qprompt">' + inline(q.prompt) + '</p>' + (q.tex ? '<div class="qplate">' + K(q.tex, true) + '</div>' : '');
+  if (!s.revealed && s.hints && s.hints.q) {
+    h += '<div class="hint-box qpart-hint" role="note"><div class="hint-head"><span class="hint-tag">Hint</span></div><p class="hint-text">' + inline(q.hint || 'Check one line at a time against the rule in the question.') + '</p></div>';
+  }
   h += '<ol class="steps spot-steps">';
   p.steps.forEach((st, i) => {
     const chosen = s.choice === i;
@@ -2307,7 +2238,8 @@ function problemSpotHtml(s) {
         h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }, { full: true }) + '</div>';
     h += problemMarkPanel(s);
   } else {
-    h += '<div class="qactions prob-actions"><button type="button" class="btn primary lg" data-act="probreveal">Reveal answer ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probnext">New problem</button></div>';
+    const hintOn = !!(s.hints && s.hints.q);
+    h += '<div class="qactions prob-actions"><button type="button" class="btn ghost hint-btn" data-act="probhint" data-idx="q" aria-expanded="' + hintOn + '">' + svgIcon('bulb') + (hintOn ? 'Hide hint' : 'Hint') + '</button><button type="button" class="btn primary lg" data-act="probreveal">Reveal answer ' + svgIcon('arrow') + '</button><button type="button" class="btn ghost" data-act="probnext">New problem</button></div>';
   }
   return h + '</article>';
 }
@@ -2350,6 +2282,19 @@ let reportState = null;
 let reportReturnFocus = null;
 function reportBtnHtml() {
   return '<button type="button" class="report-open-btn" data-act="report" aria-label="Report a problem with this question" title="Report a problem with this question">' + svgIcon('flag') + '<span>Report</span></button>';
+}
+let capLoading = null;
+function ensureCapLoaded() {
+  if (window.customElements && window.customElements.get('cap-widget')) return;
+  if (capLoading) return;
+  capLoading = new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/cap-widget@0.1.69';
+    s.defer = true;
+    s.onload = resolve;
+    s.onerror = resolve;
+    document.head.appendChild(s);
+  });
 }
 function reportConfig() {
   const cfg = window.SIGMAMATH_CONFIG || {};
@@ -2425,6 +2370,7 @@ function openReport(trigger) {
   const modal = $('#reportModal');
   if (!modal) return;
   if (document.body.classList.contains('calc-open')) closeCalc();
+  ensureCapLoaded();
   reportReturnFocus = trigger || document.activeElement;
   reportState = { ctx: reportContextFor(trigger), type: '', details: '', submitting: false, error: '', fieldError: '', sent: null };
   const desc = $('#reportDesc');
@@ -2774,6 +2720,7 @@ document.addEventListener('click', e => {
     case 'resetprogress': resetProgress(); break;
     case 'probnext': newProblem(); break;
     case 'probreveal': problemReveal(); break;
+    case 'probhint': problemToggleHint(actBtn.getAttribute('data-idx')); break;
     case 'probmark': problemMark(actBtn.getAttribute('data-result')); break;
     case 'spotpick': case 'oddpick': problemPick(Number(actBtn.getAttribute('data-idx'))); break;
     case 'copyquestion': copyQuestion(actBtn); break;
@@ -2843,6 +2790,17 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (reportState) return;
+  if (target && target.closest && target.closest('.diff-chip') && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
+    e.preventDefault();
+    const cur = Number(target.getAttribute('data-diff')) || 1;
+    const next = (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? Math.max(1, cur - 1) : Math.min(3, cur + 1);
+    if (next !== cur) {
+      toggleDiff(next);
+      const btn = document.querySelector('.diff-chip[data-diff="' + next + '"]');
+      if (btn) btn.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (document.body.classList.contains('calc-open') && e.key === 'Tab') {
     // keep keyboard focus inside the calculator modal
     const modal = $('#calcModal');

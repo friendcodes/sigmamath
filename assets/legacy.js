@@ -638,11 +638,108 @@ function okPair(u, v) {
   if (u.t === 'exp' && v.t === 'exp') return false;
   return tex(u) !== tex(v);
 }
+// specific hints for each generated expression and type
+function linCoef(p) {
+  const xt = (p && p.terms || []).find(t => t.n === 1);
+  return xt ? xt.c : ONE;
+}
+function fnHintName(q) {
+  if (q.t === 'pow') return 'the outer power $u^{' + Fr.tex(q.e) + '}$';
+  if (q.t === 'exp') return q.base === 'e' ? '$e^{u}$' : '$' + q.base + '^{u}$';
+  if (q.t === 'log') return q.base === 'e' ? '$\\ln u$' : '$\\log_{' + q.base + '} u$';
+  return '$' + FNTEX[q.name] + ' u$';
+}
+function ruleHint(q) {
+  if (q.t === 'prod') {
+    const hard = [q.u, q.v].filter(m => ruleCount(m) > 0);
+    let strong = 'Differentiate each factor separately, keeping the other factor unchanged, then add the two terms: $u\'v + uv\'$ with $u = ' + tex(q.u) + '$ and $v = ' + tex(q.v) + '$.';
+    if (hard.length) strong += ' The factor $' + tex(hard[0]) + '$ also needs its own rule (chain, product or quotient) first.';
+    return {
+      hint: 'Use the product rule. Take $u = ' + tex(q.u) + '$ and $v = ' + tex(q.v) + '$, then write $u\'v + uv\'$.',
+      hintStrong: strong,
+    };
+  }
+  if (q.t === 'quot') {
+    const hard = [q.u, q.v].filter(m => ruleCount(m) > 0);
+    let strong = 'Write $u = ' + tex(q.u) + '$ and $v = ' + tex(q.v) + '$. Differentiate each separately, then substitute into $\\frac{vu\' - uv\'}{v^{2}}$ and watch the minus sign.';
+    if (hard.length) strong += ' The part $' + tex(hard[0]) + '$ also needs its own rule (chain, product or quotient) first.';
+    return {
+      hint: 'Use the quotient rule with $u = ' + tex(q.u) + '$ and $v = ' + tex(q.v) + '$. The formula is $\\frac{vu\' - uv\'}{v^{2}}$.',
+      hintStrong: strong,
+    };
+  }
+  if (isFunc(q)) {
+    const g = argOf(q);
+    return {
+      hint: 'Use the chain rule. The inside function is $' + tex(g) + '$; differentiate the outer function first, then multiply by the derivative of the inside.',
+      hintStrong: 'Let $u = ' + tex(g) + '$. The outer function is ' + fnHintName(q) + '. Work out $\\frac{du}{dx}$ separately, then multiply the outer derivative by it.',
+    };
+  }
+  return null;
+}
+function hintFor(type, q) {
+  const expr = questionTex(q);
+  if (type === 'ess_power') {
+    return {
+      hint: 'Write $' + expr + '$ using index notation, then use the power rule $\\frac{d}{dx}(x^{n}) = nx^{n-1}$.',
+      hintStrong: 'Here the power is $n = ' + Fr.tex(q.e) + '$. Multiply by $' + Fr.tex(q.e) + '$, subtract $1$ from the power, and keep the constant multiplier in front.',
+    };
+  }
+  if (type === 'ess_linear') {
+    const a = linCoef(q.b);
+    return {
+      hint: 'This is a power of a linear expression. Use the chain rule: differentiate the power, then multiply by the derivative of $' + tex(q.b) + '$.',
+      hintStrong: 'Write $y = ' + expr + '$. With $u = ' + tex(q.b) + '$, $\\frac{du}{dx} = ' + Fr.tex(a) + '$ and the power is $n = ' + Fr.tex(q.e) + '$. Multiply the power, the $u^{n-1}$ term and the inner derivative together.',
+    };
+  }
+  if (type === 'ess_exp' || type === 'ess_exp_e' || type === 'ess_exp_a') {
+    const k = kOf(q.a);
+    if (q.base === 'e') {
+      return {
+        hint: 'Use $\\frac{d}{dx}(e^{kx}) = ke^{kx}$ with the inner power $kx$.',
+        hintStrong: 'Here $k = ' + Fr.tex(k) + '$, so differentiating $e^{' + tex(q.a) + '}$ gives $' + Fr.tex(k) + 'e^{' + tex(q.a) + '}$. Multiply by the constant multiplier in front.',
+      };
+    }
+    return {
+      hint: 'Use $\\frac{d}{dx}(a^{kx}) = ka^{kx}\\ln a$. Do not forget the $\\ln a$ factor.',
+      hintStrong: 'Here $a = ' + q.base + '$ and $k = ' + Fr.tex(k) + '$, so the derivative keeps $' + q.base + '^{' + tex(q.a) + '}$ and multiplies by $' + Fr.tex(k) + '\\ln ' + q.base + '$.',
+    };
+  }
+  if (type === 'ess_log' || type === 'ess_ln' || type === 'ess_log_a') {
+    const k = kOf(q.a);
+    if (q.base === 'e') {
+      return {
+        hint: 'Use $\\frac{d}{dx}(\\ln kx) = \\frac{1}{x}$; the $k$ cancels when you differentiate.',
+        hintStrong: 'Here $k = ' + Fr.tex(k) + '$ inside the log, so $\\ln ' + tex(q.a) + '$ differentiates to $\\frac{1}{x}$.' + (Fr.eq(q.k, ONE) ? '' : ' Multiply by $' + Fr.tex(q.k) + '$.')
+      };
+    }
+    return {
+      hint: 'Use $\\frac{d}{dx}(\\log_{a} kx) = \\frac{1}{x\\ln a}$ with base $a = ' + q.base + '$; the $k$ cancels.',
+      hintStrong: 'Here $k = ' + Fr.tex(k) + '$ inside the log. The derivative has $x\\ln ' + q.base + '$ underneath' + (Fr.eq(q.k, ONE) ? '.' : '; multiply by $' + Fr.tex(q.k) + '$.')
+    };
+  }
+  if (type === 'ess_trig' || type === 'ess_rtrig') {
+    const k = kOf(q.a);
+    const pat = PATTERNS[q.name] || '';
+    const signNote = ['cos', 'cosec', 'cot'].includes(q.name) ? ' Remember the minus sign in the standard derivative.' : '';
+    return {
+      hint: 'Use the standard derivative of $' + FNTEX[q.name] + '$ and remember the chain rule factor from $kx$.' + signNote,
+      hintStrong: 'The pattern is $' + pat + '$. Here $k = ' + Fr.tex(k) + '$' + (Fr.eq(q.k, ONE) ? '' : ' and the multiplier is $' + Fr.tex(q.k) + '$') + '.' + signNote,
+    };
+  }
+  const rule = ruleHint(q);
+  if (rule) return rule;
+  return { hint: 'Differentiate $' + expr + '$ term by term.', hintStrong: 'Check the structure of $' + expr + '$ and apply the matching rule.' };
+}
+
 function generate(type, seed) {
   const r = rng(seed);
   for (let attempt = 0; attempt < 50; attempt++) {
     const q = genOnce(type, r);
-    if (q) return { type, seed, q, tex: questionTex(q) };
+    if (q) {
+      const h = hintFor(type, q);
+      return { type, seed, q, tex: questionTex(q), hint: h.hint, hintStrong: h.hintStrong };
+    }
   }
   throw new Error('generate failed: ' + type);
 }
@@ -936,7 +1033,10 @@ function generateItem(type, seed, mask = FULL_MASK) {
     if (q && filtered && !allowedBy(q, mask)) q = null;
     // skip questions with an empty or almost empty domain, eg sqrt(x 3) times log(3 x)
     if (q && sampleXs(q, rng((seed ^ 0x9e3779b9) >>> 0)).length < 3) q = null;
-    if (q) return { type, mode: modeOf(type), seed, mask, q, tex: questionTex(q) };
+    if (q) {
+      const h = hintFor(type, q);
+      return { type, mode: modeOf(type), seed, mask, q, tex: questionTex(q), hint: h.hint, hintStrong: h.hintStrong };
+    }
   }
   throw new Error('generate failed: ' + type);
 }
@@ -1409,12 +1509,34 @@ function genOnce(type, r, mask) {
 }
 const qTex = (q) => sideTex(q.L) + ' = ' + (q.R.length ? sideTex(q.R) : '0');
 
+function hintPair(item) {
+  const q = item.q;
+  const all = q.L.concat(q.R);
+  const ySample = all.find(t => t.f.length === 1 && isYf(t.f[0]));
+  const yTex = ySample ? termBody(ySample) : 'y';
+  const prod = all.find(t => t.f.length === 2);
+  const ey = all.find(t => t.f.some(f => f.k === 'ey'));
+  let hint = 'Differentiate both sides of $' + qTex(q) + '$ with respect to $x$. For every $y$ term (such as $' + yTex + '$), multiply its derivative by $\\frac{dy}{dx}$';
+  if (prod) hint += ', and use the product rule on $' + termBody(prod) + '$';
+  hint += '.';
+  let strong = 'Treat $y$ as a function of $x$';
+  if (prod) strong += '; for the product $' + termBody(prod) + '$, differentiate the $x$ factor and the $y$ factor separately, remembering that differentiating the $y$ factor produces $\\frac{dy}{dx}$';
+  if (ey) strong += '; for $e^{ky}$ the chain rule adds a factor $\\frac{dy}{dx}$';
+  strong += '. Then move all $\\frac{dy}{dx}$ terms to one side, factorise, and divide.';
+  return { hint: hint, hintStrong: strong };
+}
+
 function generateItem(type, seed, mask = FULL) {
   if (!(type in TYPES)) throw new Error('unknown implicit type ' + type);
   const r = rng(seed);
   for (let attempt = 0; attempt < 400; attempt++) {
     const q = genOnce(type, r, mask);
-    if (q) return { type, mode: 'implicit', seed, mask, q, tex: qTex(q) };
+    if (q) {
+      const item = { type, mode: 'implicit', seed, mask, q, tex: qTex(q) };
+      const h = hintPair(item);
+      item.hint = h.hint; item.hintStrong = h.hintStrong;
+      return item;
+    }
   }
   throw new Error('generate failed: ' + type);
 }
@@ -1652,12 +1774,29 @@ function genOnce(type, r) {
   return { fn, p };
 }
 const qTex = (q) => FN[q.fn].tex + argTex(q.p);
+function hintPair(item) {
+  const { fn, p } = item.q, S = FN[fn], fT = polyTex(p), fsq = sq(p);
+  const dpTex = polyTex(pder(p));
+  const hint = 'Let $y = ' + qTex(item.q) + '$. Then $' + fT + ' = ' + S.trig + ' y$. Differentiate both sides with respect to $y$, invert to get $\\frac{dy}{dx}$, then write the trig function of $y$ back in terms of $x$ using ' +
+    (fn === 'arctan' ? '$\\sec^{2} y = 1 + \\tan^{2} y$' : '$\\sin^{2} y + \\cos^{2} y = 1$') + '.';
+  let strong;
+  if (fn === 'arcsin') strong = 'After differentiating, $\\frac{dy}{dx} = \\frac{' + dpTex + '}{\\cos y}$. Since $-\\frac{\\pi}{2} \\le y \\le \\frac{\\pi}{2}$, $\\cos y \\ge 0$, so $\\cos y = \\sqrt{1 - ' + fsq + '}$.';
+  else if (fn === 'arccos') strong = 'After differentiating, $\\frac{dy}{dx} = -\\frac{' + dpTex + '}{\\sin y}$. Since $0 \\le y \\le \\pi$, $\\sin y \\ge 0$, so $\\sin y = \\sqrt{1 - ' + fsq + '}$.';
+  else strong = 'After differentiating, $\\frac{dy}{dx} = \\frac{' + dpTex + '}{\\sec^{2} y} = \\frac{' + dpTex + '}{1 + ' + fsq + '}$.';
+  return { hint: hint, hintStrong: strong };
+}
+
 function generateItem(type, seed, mask = FULL) {
   if (!(type in TYPES)) throw new Error('unknown inverse trig type ' + type);
   const r = rng(seed);
   for (let attempt = 0; attempt < 400; attempt++) {
     const q = genOnce(type, r);
-    if (q) return { type, mode: 'inverse', seed, mask, q, tex: qTex(q) };
+    if (q) {
+      const item = { type, mode: 'inverse', seed, mask, q, tex: qTex(q) };
+      const h = hintPair(item);
+      item.hint = h.hint; item.hintStrong = h.hintStrong;
+      return item;
+    }
   }
   throw new Error('generate failed: ' + type);
 }

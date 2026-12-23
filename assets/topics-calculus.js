@@ -21,6 +21,12 @@ function colVec(v) { return '\\begin{pmatrix}' + v.join(' \\ ') + '\\end{pmatrix
 function absTex(x) { return x < 0 ? '(' + x + ')' : String(x); }
 function lineFromPoint(mRat, x0, y0) { return 'y = ' + ratCombo([{ k: mRat, body: 'x' }, { k: rat(y0 * mRat.d - mRat.n * x0, mRat.d), body: '' }]); }
 function signedTex(v) { return v < 0 ? '- ' + (-v) : '+ ' + v; }
+// write a rational number over pi as a single fraction, e.g. 3/4 becomes 3/(4 pi)
+function overPi(k) {
+  const sign = k.n < 0 ? '-' : '';
+  const den = (k.d === 1 ? '' : k.d) + '\\pi';
+  return sign + '\\frac{' + Math.abs(k.n) + '}{' + den + '}';
+}
 
 // tangents and normals
 topic({
@@ -38,6 +44,8 @@ topic({
         const f = x => a * x * x * x + b * x * x + c * x + d;
         const y0 = f(x0);
         return mk({
+          hint: 'Differentiate the cubic term by term, then substitute $x = ' + x0 + '$ into the derivative to find the gradient.',
+          hintStrong: 'The gradient function is $dy/dx = ' + dfx + '$. Evaluate it at $x = ' + x0 + '$.',
           prompt: 'Find the gradient of the curve $y = ' + fx + '$ at the point $(' + x0 + ', ' + y0 + ')$. Give your answer as an exact integer.',
           tex: '', answerTex: 'm = ' + m, difficulty: 1,
           steps: [
@@ -50,6 +58,8 @@ topic({
       const m = 2 * a * x0 + b, k = int(r, -4, 4), line = 'y = ' + polyTex([[m, 1], [k, 0]]);
       const fx = polyTex([[a, 2], [b, 1], [c, 0]]);
       return mk({
+        hint: 'Parallel lines have the same gradient. Differentiate the curve and set its gradient equal to the gradient of the given line.',
+        hintStrong: 'The line has gradient ' + m + ', so solve $' + polyTex([[2 * a, 1], [b, 0]]) + ' = ' + m + '$ for $p$.',
         prompt: 'The tangent to the curve $y = ' + fx + '$ at the point where $x = p$ is parallel to the line $' + line + '$. Find the value of $p$.',
         tex: '', answerTex: 'p = ' + x0, difficulty: 1,
         steps: [
@@ -67,6 +77,8 @@ topic({
         const m = 3 * a * x0 * x0 + 2 * b * x0 + c, y0 = f(x0);
         const eq = lineFromPoint(rat(m, 1), x0, y0);
         return mk({
+          hint: 'Differentiate to find the gradient function, evaluate it at $x = ' + x0 + '$, then find the matching $y$-coordinate on the curve.',
+          hintStrong: 'The gradient at $x = ' + x0 + '$ is $' + m + '$ and the point is $(' + x0 + ', ' + y0 + ')$. Use $y - y_1 = m(x - x_1)$.',
           prompt: 'Find the equation of the tangent to the curve $y = ' + fx + '$ at the point where $x = ' + x0 + '$. Give your answer in the form $y = mx + c$.',
           tex: '', answerTex: eq, difficulty: 2,
           steps: [
@@ -84,6 +96,8 @@ topic({
       const f = x => a * x * x + b * x + c, y0 = f(x0), fx = polyTex([[a, 2], [b, 1], [c, 0]]);
       const mn = rat(-1, m), eq = lineFromPoint(mn, x0, y0);
       return mk({
+        hint: 'Find the tangent gradient at $x = ' + x0 + '$ first. The normal gradient is the negative reciprocal of the tangent gradient.',
+        hintStrong: 'The tangent gradient is ' + m + ', so the normal gradient is ' + ratTex(mn) + '. Use the point $(' + x0 + ', ' + y0 + ')$.',
         prompt: 'Find the equation of the normal to the curve $y = ' + fx + '$ at the point where $x = ' + x0 + '$. Give your answer in the form $y = mx + c$, with fractions in simplest form.',
         tex: '', answerTex: eq, difficulty: 2,
         steps: [
@@ -104,6 +118,8 @@ topic({
       const fx = polyTex([[a, 3], [b, 2], [c, 1], [d, 0]]);
       const mn = rat(-1, m), eqN = lineFromPoint(mn, x0, y0), eqT = lineFromPoint(rat(m, 1), x0, y0);
       return mk({
+        hint: 'Find the tangent gradient at $P$, then use it to find where the tangent meets the $y$-axis. The normal is perpendicular to the tangent at $P$.',
+        hintStrong: 'The tangent gradient is ' + m + ', so the normal gradient is $-1/' + m + '$. The tangent is ' + eqT + ', which gives $Q$.',
         prompt: 'The tangent to the curve $y = ' + fx + '$ at the point $P$ where $x = ' + x0 + '$ meets the $y$-axis at $Q$. Find the equation of the normal at $P$, and the $y$-coordinate of $Q$.',
         tex: '', answerTex: '\\text{Normal: } ' + eqN + '; \\qquad Q = (0, ' + (y0 - m * x0) + ')', difficulty: 3,
         steps: [
@@ -127,6 +143,8 @@ topic({
     const f = x => x * x * x + a * x * x + b * x;
     const m0 = 3 * k * k + 2 * a * k + b;
     return mk({
+      hint: "A tangent at $x = k$ passes through the origin when $y(k) = k f'(k)$. Form that equation and cancel the common factor $k$.",
+      hintStrong: 'With $k$ not zero, the equation simplifies to $2k^2(k + ' + (a / 2) + ') = 0$, so $k = ' + k + '$. Then evaluate the gradient at $k$.',
       prompt: 'The tangent to the curve $y = ' + fx + '$ at the point where $x = k$ ($k \\ne 0$) passes through the origin. Find the value of $k$, and the equation of this tangent.',
       tex: '', answerTex: 'k = ' + k + ', \\qquad y = ' + m0 + 'x', difficulty: 3,
       steps: [
@@ -155,6 +173,8 @@ topic({
         const f = x => x * x * x - 3 * a * x * x + d, fx = polyTex([[1, 3], [-3 * a, 2], [0, 1], [d, 0]]);
         const y0 = d, y1 = f(2 * a);
         return mk({
+          hint: 'Differentiate and set $dy/dx = 0$ to find both $x$-values, then substitute each into the curve for the $y$-coordinates.',
+          hintStrong: 'The derivative is $dy/dx = $' + polyTex([[3, 2], [-6 * a, 1], [0, 0]]) + ' = 3x(x - ' + (2 * a) + ')$, giving $x = 0$ and $x = ' + (2 * a) + '$. Use the second derivative to classify them.',
           prompt: 'Find the coordinates of both stationary points of the curve $y = ' + fx + '$, and classify each one.',
           tex: '', answerTex: '(0, ' + y0 + ') \\text{ is a local maximum}; \\quad (' + (2 * a) + ', ' + y1 + ') \\text{ is a local minimum}', difficulty: 1,
           steps: [
@@ -171,6 +191,8 @@ topic({
       const f = x => x ** 4 - 2 * k * k * x * x + c, fx = polyTex([[1, 4], [-2 * k * k, 2], [0, 1], [c, 0]]);
       const yMin = c - k ** 4;
       return mk({
+        hint: 'Differentiate and set $dy/dx = 0$. The derivative factors with $x$ and a difference of two squares, giving three roots.',
+        hintStrong: '$dy/dx = 4x(x^2 - ' + (k * k) + ')$, so $x = 0$ or $x = ' + k + '$ or $x = -' + k + '$. Check the sign of the second derivative at each.',
         prompt: 'The curve $y = ' + fx + '$ has three stationary points. Find their coordinates and determine the nature of each one.',
         tex: '', answerTex: '(0, ' + c + ') \\text{ is a maximum}; \\quad (\\pm ' + k + ', ' + yMin + ') \\text{ are minima}', difficulty: 1,
         steps: [
@@ -194,6 +216,8 @@ topic({
         const n1 = a > 0 ? 'maximum' : 'minimum', n2 = a > 0 ? 'minimum' : 'maximum';
         const xs = [p1 - 2, p1, p2, p2 + 2].map(f);
         return mk({
+          hint: 'Differentiate and factorise $dy/dx$. The roots are integers with the same parity, so try integer factor pairs.',
+          hintStrong: 'The derivative is $' + polyTex([[3 * a, 2], [2 * b, 1], [c, 0]]) + '$ with roots $x = ' + p1 + '$ and $x = ' + p2 + '$. Find the $y$-values from the curve and test the second derivative.',
           prompt: 'Find the coordinates of both stationary points of the curve $y = ' + fx + '$ and determine their nature. Give each $x$-coordinate as an integer.',
           tex: '', answerTex: '(' + p1 + ', ' + y1 + ') \\text{ is a local ' + n1 + '}; \\quad (' + p2 + ', ' + y2 + ') \\text{ is a local ' + n2 + '}', difficulty: 2,
           steps: [
@@ -208,6 +232,8 @@ topic({
       }
       const a = pick(r, [1, 2, 3, 4]), f = x => x + a * a / x, fx = 'x + \\frac{' + (a * a) + '}{x}';
       return mk({
+        hint: 'Rewrite the fraction as a power, differentiate, and set $dy/dx = 0$ to solve for $x$. Remember to check both signs of $x$.',
+        hintStrong: '$y = x + ' + (a * a) + 'x^{-1}$, so $dy/dx = 1 - ' + (a * a) + '/x^2$. This is zero when $x^2 = ' + (a * a) + '$, i.e. $x = ' + a + '$ or $x = -' + a + '$. Use the second derivative.',
         prompt: 'The curve $y = ' + fx + '$ is defined for $x \\ne 0$. Find the coordinates of its two stationary points and determine their nature.',
         tex: '', answerTex: '(' + a + ', ' + (2 * a) + ') \\text{ is a local minimum}; \\quad (-' + a + ', -' + (2 * a) + ') \\text{ is a local maximum}', difficulty: 2,
         steps: [
@@ -229,6 +255,8 @@ topic({
       const y2 = f(Q), sd2 = 6 * Q + 2 * B, n2 = sd2 > 0 ? 'minimum' : 'maximum';
       const xs = [P - 2, P, Q, Q + 2].map(f);
       return mk({
+        hint: 'Differentiate and use the given stationary point $x = ' + P + '$ as one root of $dy/dx = 0$. The other root gives the second stationary point.',
+        hintStrong: '$dy/dx = 3' + linFactor(P) + linFactor(Q) + '$, so the other stationary point is at $x = ' + Q + '$. Substitute into the curve and check the second derivative.',
         prompt: 'The curve $y = ' + fx + '$ has a stationary point where $x = ' + P + '$. Find the coordinates of the other stationary point and determine its nature.',
         tex: '', answerTex: '(' + Q + ', ' + y2 + ') \\text{ is a local ' + n2 + '}', difficulty: 3,
         steps: [
@@ -247,6 +275,8 @@ topic({
     const f = x => x * x * x + a * x * x + b * x + c, fx = polyTex([[1, 3], [a, 2], [b, 1], [c, 0]]);
     const yP = f(p), yQ = f(q), nP = 6 * p + 2 * a > 0 ? 'minimum' : 'maximum', nQ = 6 * q + 2 * a > 0 ? 'minimum' : 'maximum';
     return mk({
+      hint: 'Differentiate and write $dy/dx$ as a constant times $(x - ' + p + ')(x - ' + q + ')$. Compare coefficients to find $a$ and $b$.',
+      hintStrong: 'Expanding $3(x - ' + p + ')(x - ' + q + ')$ gives the coefficients of $3x^2 + 2ax + b$. The constant $c$ is the $y$-intercept; use the second derivative for the nature of each point.',
       prompt: 'The curve $y = x^{3} + ax^{2} + bx + c$ has stationary points at $x = ' + p + '$ and $x = ' + q + '$, and passes through the point $(0, ' + c + ')$. Find the constants $a$, $b$ and $c$, and determine the nature of each stationary point.',
       tex: '', answerTex: 'a = ' + a + ', \\; b = ' + b + ', \\; c = ' + c + '; \\quad x = ' + p + ' \\text{ is a ' + nP + '}, \\; x = ' + q + ' \\text{ is a ' + nQ + '}', difficulty: 3,
       steps: [
@@ -272,6 +302,8 @@ topic({
       if (r() < 0.5) {
         const S = pick(r, [12, 16, 20, 24, 30]), x0 = S / 2, P = S * S / 4;
         return mk({
+          hint: 'Write the product as a quadratic in $x$, then differentiate and set $dP/dx = 0$.',
+          hintStrong: '$P = ' + S + 'x - x^2$, so $dP/dx = ' + S + ' - 2x$. Set this to zero and use the second derivative to confirm a maximum.',
           prompt: 'Two positive numbers have sum ' + S + '. One number is $x$. The product of the two numbers is $P = x(' + S + ' - x)$. Find the value of $x$ that maximises $P$, and state that maximum product.',
           tex: '', answerTex: 'x = ' + x0 + ', \\qquad P_{\\max} = ' + P, difficulty: 1,
           steps: [
@@ -284,6 +316,8 @@ topic({
       }
       const A = pick(r, [16, 36, 64, 100]), x0 = Math.sqrt(A), P = 4 * x0;
       return mk({
+        hint: 'Write the height as area divided by $x$, form the perimeter in terms of $x$, and minimise it.',
+        hintStrong: '$P = 2x + ' + (2 * A) + '/x$, so $dP/dx = 2 - ' + (2 * A) + '/x^2$. Set this to zero to get $x^2 = ' + A + '$, then check the second derivative is positive.',
         prompt: 'A rectangle has area ' + A + ' cm². Its width is $x$ cm. Find the value of $x$ that minimises the perimeter, and state the minimum perimeter.',
         tex: '', answerTex: 'x = ' + x0 + '\\text{ cm}, \\qquad P_{\\min} = ' + P + '\\text{ cm}', difficulty: 1,
         steps: [
@@ -300,6 +334,8 @@ topic({
         const x0 = pick(r, [2, 3, 4, 5]), V = x0 ** 3 / 2, Smin = 3 * x0 * x0;
         const S = x => x * x + 4 * V / x;
         return mk({
+          hint: 'Use the volume to write the height $h$ in terms of $x$, substitute into the open-box surface area, then differentiate and set $dS/dx = 0$.',
+          hintStrong: 'The surface area is $S = x^2 + ' + fmt(4 * V, 2) + '/x$, so $dS/dx = 2x - ' + fmt(4 * V, 2) + '/x^2$. Setting this to zero gives $x^3 = ' + fmt(2 * V, 2) + '$, and the second derivative is positive.',
           prompt: 'An open-topped box has a square base of side $x$ cm and volume ' + fmt(V, 2) + ' cm³. The base and four sides are made from thin card. Find the value of $x$ that minimises the card used, and state the minimum area.',
           tex: '', answerTex: 'x = ' + x0 + '\\text{ cm}, \\qquad S_{\\min} = ' + Smin + '\\text{ cm}^{2}', difficulty: 2,
           steps: [
@@ -315,6 +351,8 @@ topic({
       const L = pick(r, [20, 24, 28, 32, 36, 40]), x0 = L / 4, y0 = L / 2, Amax = L * L / 8;
       const A = x => x * (L - 2 * x);
       return mk({
+        hint: 'Express the side parallel to the wall using the fencing length, write the area as a quadratic in $x$, then maximise it.',
+        hintStrong: 'With $y = ' + L + ' - 2x$, the area is $A = ' + L + 'x - 2x^2$. Set $dA/dx = ' + L + ' - 4x = 0$ and confirm the second derivative is negative.',
         prompt: 'A rectangular enclosure is built against a straight wall. The wall forms one side, and ' + L + ' metres of fencing form the other three sides. The two sides perpendicular to the wall each have length $x$ metres. Find the value of $x$ that maximises the enclosed area, and state that maximum area.',
         tex: '', answerTex: 'x = ' + x0 + '\\text{ m}, \\qquad A_{\\max} = ' + Amax + '\\text{ m}^{2}', difficulty: 2,
         steps: [
@@ -332,6 +370,8 @@ topic({
       const r0 = pick(r, [2, 3, 4, 5]), V = 2 * r0 ** 3, Smin = 6 * r0 * r0;
       const S = x => 2 * x * x + 2 * V / x;
       return mk({
+        hint: 'Use the cylinder volume to write $h$ in terms of $r$, then substitute into the total surface area $2 π r^2 + 2 π r h$ and minimise.',
+        hintStrong: '$S = π(2r^2 + ' + (2 * V) + '/r)$, so $dS/dr = π(4r - ' + (2 * V) + '/r^2)$. Setting this to zero gives $r^3 = ' + (r0 ** 3) + '$, and the second derivative is positive.',
         prompt: 'A closed cylinder has radius $r$ cm and volume ' + V + 'π cm³. Find the exact radius that minimises its total surface area, and state the minimum surface area in terms of π.',
         tex: '', answerTex: 'r = ' + r0 + '\\text{ cm}, \\qquad S_{\\min} = ' + Smin + '\\pi\\text{ cm}^{2}', difficulty: 3, calc: false,
         steps: [
@@ -346,6 +386,8 @@ topic({
     }
     const k = pick(r, [2, 4]), V = 5 * k ** 3 / 2, h = 5 * k / 2, Cmin = 15 * k * k;
     return mk({
+      hint: 'Use the volume to write $h$ in terms of $x$, form the total cost in pence, then differentiate and set $dC/dx = 0$.',
+      hintStrong: 'The cost is $C = 5x^2 + ' + (4 * V) + '/x$, so $dC/dx = 10x - ' + (4 * V) + '/x^2$. Setting this to zero gives $x^3 = ' + (k ** 3) + '$; the second derivative is positive.',
       prompt: 'A closed box has a square base of side $x$ cm and volume ' + V + ' cm³. The base costs 4 pence per cm² and the four sides and top together cost 1 penny per cm². Find the value of $x$ that minimises the total cost, and state the minimum cost.',
       tex: '', answerTex: 'x = ' + k + '\\text{ cm}, \\qquad C_{\\min} = ' + Cmin + '\\text{ pence}', difficulty: 3, calc: false,
       steps: [
@@ -371,7 +413,9 @@ topic({
         const a = pick(r, [1, 2, 3]), b = nz(r, -4, 4), x0 = int(r, 1, 4), k = pick(r, [2, 3, 4]);
         const grad = (3 * x0 * x0 + a) * k;
         return mk({
-          prompt: 'A particle moves along the $x$-axis so that $y = x^{3} + ' + a + 'x' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '$. Given that $x$ is increasing at ' + k + ' units per second, find the rate of increase of $y$ when $x = ' + x0 + '$.',
+          hint: 'Write $dy/dx$, evaluate it at $x = ' + x0 + '$, then multiply by $dx/dt$ using the chain rule.',
+          hintStrong: '$dy/dx = 3x^2 + ' + a + '$, which is ' + (3 * x0 * x0 + a) + ' at $x = ' + x0 + '$. Now multiply by $dx/dt = ' + k + '$.',
+          prompt: 'A curve has equation $y = x^{3} + ' + a + 'x' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '$. Given that $x$ is increasing at ' + k + ' units per second, find the rate of increase of $y$ when $x = ' + x0 + '$.',
           tex: '', answerTex: '\\frac{dy}{dt} = ' + grad + ' \\text{ units s}^{-1}', difficulty: 1,
           steps: [
             step('Differentiate y with respect to x', '\\frac{dy}{dx} = 3x^{2} + ' + a),
@@ -382,6 +426,8 @@ topic({
       }
       const r0 = int(r, 3, 9), k = pick(r, [2, 3, 4]);
       return mk({
+        hint: 'Differentiate the area of a circle with respect to $r$, evaluate at $r = ' + r0 + '$, then use $dA/dt = (dA/dr)(dr/dt)$ with a negative $dr/dt$.',
+        hintStrong: '$dA/dr = 2 π r = ' + (2 * r0) + ' π$ at $r = ' + r0 + '$, and $dr/dt = -' + k + '$. Multiply the two rates.',
         prompt: 'The radius of a circular stain is decreasing at a constant rate of ' + k + ' cm/s. Find the rate at which the area is decreasing when the radius is ' + r0 + ' cm. Give your answer in terms of $\\pi$.',
         tex: '', answerTex: '\\text{Area is decreasing at } ' + (2 * k * r0) + '\\pi\\text{ cm}^{2}\\text{s}^{-1}', difficulty: 1,
         steps: [
@@ -397,6 +443,8 @@ topic({
         const r0 = int(r, 3, 9), k = pick(r, [1, 2, 3]);
         const q = (4 * r0 * r0 * k);
         return mk({
+          hint: 'Differentiate the sphere volume formula with respect to $r$, evaluate at $r = ' + r0 + '$, then multiply by $dr/dt$.',
+          hintStrong: '$V = (4/3) π r^3$, so $dV/dr = 4 π r^2 = ' + (4 * r0 * r0) + ' π$ at $r = ' + r0 + '$. Now multiply by $dr/dt = ' + k + '$.',
           prompt: 'The radius of a sphere is increasing at ' + k + ' cm/s. Find the rate of increase of the volume when the radius is ' + r0 + ' cm. Give your answer in terms of $\\pi$.',
           tex: '', answerTex: '\\frac{dV}{dt} = ' + q + '\\pi\\text{ cm}^{3}\\text{s}^{-1}', difficulty: 2,
           steps: [
@@ -409,6 +457,8 @@ topic({
       const x0 = pick(r, [2, 3, 4, 5]), k = pick(r, [2, 4, 6, 9]);
       const ans = rat(-k, 3 * x0 * x0);
       return mk({
+        hint: 'Differentiate $V = x^3$ with respect to the edge length, evaluate at $x = ' + x0 + '$, then solve $dV/dt = (dV/dx)(dx/dt)$ for $dx/dt$.',
+        hintStrong: '$dV/dx = 3x^2 = ' + (3 * x0 * x0) + '$ at $x = ' + x0 + '$, and $dV/dt = -' + k + '$. So $dx/dt = -' + k + '/(' + (3 * x0 * x0) + ')$ before simplifying.',
         prompt: 'The volume of a cube is decreasing at ' + k + ' cm³/s. Find the rate at which the edge length is decreasing when the edge length is ' + x0 + ' cm. Give your answer as an exact fraction.',
         tex: '', answerTex: '\\frac{dx}{dt} = ' + ratTex(ans) + ' \\text{ cm/s}', difficulty: 2,
         steps: [
@@ -422,30 +472,34 @@ topic({
     // harder cases
     if (r() < 0.5) {
       const r0 = pick(r, [3, 4, 5, 6, 8, 10]), k = pick(r, [2, 3, 4, 5, 6]);
-      const red = rat(k, 2 * r0), raw = '\\frac{' + k + '}{' + (2 * r0) + '\\pi}';
+      const red = rat(k, 2 * r0), raw = '\\frac{' + k + '}{' + (2 * r0) + '\\pi}', fracTex = overPi(red);
       return mk({
+        hint: 'Differentiate $A = π r^2$ with respect to $r$, evaluate at $r = ' + r0 + '$, then solve $dA/dt = (dA/dr)(dr/dt)$ for $dr/dt$.',
+        hintStrong: '$dA/dr = 2 π r = ' + (2 * r0) + ' π$ at $r = ' + r0 + '$, so $' + k + ' = ' + (2 * r0) + ' π (dr/dt)$. Divide to get an exact fraction with π in the denominator.',
         prompt: 'The area of a circular oil slick is increasing at a constant rate of ' + k + ' cm²/s. Find the exact rate of increase of the radius when the radius is ' + r0 + ' cm. Give your answer in the form $\\dfrac{a}{b\\pi}$.',
-        tex: '', answerTex: '\\frac{dr}{dt} = ' + ratTex(red) + '\\frac{1}{\\pi} \\text{ cm/s}', difficulty: 3,
+        tex: '', answerTex: '\\frac{dr}{dt} = ' + fracTex + ' \\text{ cm/s}', difficulty: 3,
         altAnswers: [raw + ' \\text{ cm/s}'],
         steps: [
           step('Differentiate the area with respect to r', 'A = \\pi r^{2} \\;\\Rightarrow\\; \\frac{dA}{dr} = 2\\pi r'),
           step('Evaluate at r = ' + r0, '\\frac{dA}{dr} = ' + (2 * r0) + '\\pi'),
           step('Apply the chain rule', k + ' = ' + (2 * r0) + '\\pi \\frac{dr}{dt}'),
-          step('Solve and simplify', '\\frac{dr}{dt} = ' + raw + ' = ' + ratTex(red) + '\\frac{1}{\\pi} \\text{ cm/s}'),
+          step('Solve and simplify', '\\frac{dr}{dt} = ' + raw + ' = ' + fracTex + ' \\text{ cm/s}'),
         ],
       });
     }
     const h0 = pick(r, [4, 6, 8, 10]), k = pick(r, [2, 4, 6, 8, 12]);
-    const ans = rat(4 * k, h0 * h0);
+    const ans = rat(4 * k, h0 * h0), fracTex = overPi(ans);
     return mk({
+      hint: 'Differentiate the given volume formula $V = π h^3/12$ with respect to $h$, evaluate at $h = ' + h0 + '$, then solve for $dh/dt$.',
+      hintStrong: '$dV/dh = π h^2/4 = ' + (h0 * h0) + ' π/4$ at $h = ' + h0 + '$, so $' + k + ' = (' + (h0 * h0) + ' π/4)(dh/dt)$. Divide and simplify to a single fraction.',
       prompt: 'Water flows into an inverted cone at ' + k + ' cm³/s. The cone has height equal to twice its radius, so at depth $h$ cm the volume is $V = \\frac{\\pi h^{3}}{12}$ cm³. Find the exact rate at which the water depth is rising when $h = ' + h0 + '$ cm.',
-      tex: '', answerTex: '\\frac{dh}{dt} = ' + ratTex(ans) + '\\frac{1}{\\pi} \\text{ cm/s}', difficulty: 3,
+      tex: '', answerTex: '\\frac{dh}{dt} = ' + fracTex + ' \\text{ cm/s}', difficulty: 3,
       altAnswers: ['\\frac{' + (4 * k) + '}{' + (h0 * h0) + '\\pi} \\text{ cm/s}'],
       steps: [
         step('Differentiate V with respect to h', '\\frac{dV}{dh} = \\frac{\\pi h^{2}}{4}'),
         step('Evaluate at h = ' + h0, '\\frac{dV}{dh} = ' + (h0 * h0) + '\\frac{\\pi}{4}'),
         step('Apply the chain rule', '\\frac{dV}{dt} = \\frac{dV}{dh}\\frac{dh}{dt} \\;\\Rightarrow\\; ' + k + ' = ' + (h0 * h0) + '\\frac{\\pi}{4} \\frac{dh}{dt}'),
-        step('Solve and simplify', '\\frac{dh}{dt} = \\frac{' + (4 * k) + '}{' + (h0 * h0) + '\\pi} = ' + ratTex(ans) + '\\frac{1}{\\pi} \\text{ cm/s}'),
+        step('Solve and simplify', '\\frac{dh}{dt} = \\frac{' + (4 * k) + '}{' + (h0 * h0) + '\\pi} = ' + fracTex + ' \\text{ cm/s}'),
       ],
     });
   },
@@ -467,6 +521,8 @@ topic({
           const bTerm = b > 0 ? ' + ' + b + 't' : ' - ' + (-b) + 't';
           const bDer = b > 0 ? ' + ' + b : ' - ' + (-b);
           return mk({
+            hint: 'Differentiate $x$ and $y$ with respect to $t$, then divide $dy/dt$ by $dx/dt$ and substitute $t = ' + t0 + '$.',
+            hintStrong: '$dx/dt = 2t + ' + a + '$ and $dy/dt = 3t^2 ' + (b > 0 ? '+ ' + b : '- ' + (-b)) + '$. At $t = ' + t0 + '$ these are ' + (2 * t0 + a) + ' and ' + (3 * t0 * t0 + b) + '; divide them.',
             prompt: 'A curve has parametric equations $x = t^{2} + ' + a + 't$ and $y = t^{3}' + bTerm + '$. Find the gradient $\\dfrac{dy}{dx}$ at the point where $t = ' + t0 + '$. Give your answer as an exact fraction.',
             tex: '', answerTex: '\\frac{dy}{dx} = ' + ratTex(ans), difficulty: 1,
             steps: [
@@ -481,6 +537,8 @@ topic({
       const t0 = pick(r, [2, 3, 4]), x = t0 + 1 / t0, y = t0 * t0;
       const grad = rat(2 * t0 ** 3, t0 * t0 - 1);
       return mk({
+        hint: 'Differentiate both parametric equations with respect to $t$, simplify the quotient $dy/dx$, then substitute $t = ' + t0 + '$.',
+        hintStrong: '$dx/dt = 1 - 1/t^2$ and $dy/dt = 2t$, so $dy/dx = 2t^3/(t^2 - 1)$. Substitute $t = ' + t0 + '$ and simplify the fraction.',
         prompt: 'A curve is defined by $x = t + \\dfrac{1}{t}$ and $y = t^{2}$, where $t \\ne 0$. Find $\\dfrac{dy}{dx}$ at the point where $t = ' + t0 + '$.',
         tex: '', answerTex: '\\frac{dy}{dx} = ' + ratTex(grad), difficulty: 1,
         steps: [
@@ -497,6 +555,8 @@ topic({
         const x0 = t0 * t0 + a, y0 = t0 ** 3 - t0, m = rat(3 * t0 * t0 - 1, 2 * t0);
         const eq = lineFromPoint(m, x0, y0);
         return mk({
+          hint: 'Find $dy/dx$ from the parametric equations, evaluate it at $t = ' + t0 + '$ for the gradient, find the point coordinates, then use $y - y_1 = m(x - x_1)$.',
+          hintStrong: '$dy/dx = (3t^2 - 1)/(2t)$, which is ' + ratTex(m) + ' at $t = ' + t0 + '$. The point is $(' + x0 + ', ' + y0 + ')$.',
           prompt: 'The curve $x = t^{2} + ' + a + '$, $y = t^{3} - t$ passes through a point $P$ where $t = ' + t0 + '$. Find the equation of the tangent to the curve at $P$ in the form $y = mx + c$.',
           tex: '', answerTex: eq, difficulty: 2,
           steps: [
@@ -511,6 +571,8 @@ topic({
       const k = pick(r, [1, 2, 3]), m = 3 * k, t0 = 2 * k, x0 = 4 * k * k, y0 = 8 * k ** 3;
       const c = int(r, -4, 4), line = 'y = ' + m + 'x' + (c === 0 ? '' : c > 0 ? ' + ' + c : ' - ' + (-c));
       return mk({
+        hint: 'Find $dy/dx$ in terms of $t$, set it equal to the gradient of the given line, and solve for $t$ before finding the coordinates.',
+        hintStrong: '$dy/dx = 3t/2$. Setting this equal to ' + m + ' gives $t = ' + t0 + '$, then substitute into $x = t^2$ and $y = t^3$.',
         prompt: 'The curve has parametric equations $x = t^{2}$, $y = t^{3}$. Find the exact point on the curve where the tangent is parallel to the line $' + line + '$.',
         tex: '', answerTex: 't = ' + t0 + ', \\qquad (' + x0 + ', ' + y0 + ')', difficulty: 2,
         steps: [
@@ -525,6 +587,8 @@ topic({
       const k = pick(r, [1, 2, 3]), fx = 'x = t^{2}, \\quad y = t^{3} - ' + (3 * k * k) + 't';
       const y1 = -2 * k ** 3, y2 = 2 * k ** 3;
       return mk({
+        hint: 'A tangent parallel to the $x$-axis is horizontal, so set $dy/dt = 0$ and check that $dx/dt$ is not zero at those values of $t$.',
+        hintStrong: '$dy/dt = 3t^2 - ' + (3 * k * k) + ' = 0$ gives $t = ' + k + '$ or $t = -' + k + '$. Substitute each into $x = t^2$ and $y = t^3 - ' + (3 * k * k) + 't$.',
         prompt: 'A curve has parametric equations $' + fx + '$. Find the coordinates of the points on the curve where the tangent is parallel to the $x$-axis.',
         tex: '', answerTex: '(' + (k * k) + ', ' + y1 + ') \\text{ and } (' + (k * k) + ', ' + y2 + ')', difficulty: 3,
         steps: [
@@ -536,6 +600,8 @@ topic({
       });
     }
     return mk({
+      hint: 'Differentiate both parametric equations, divide to form $dy/dx$, then substitute $t = π/6$ and use exact trig values.',
+      hintStrong: '$dx/dt = 2 cos t$ and $dy/dt = -6 sin 2t$, so $dy/dx = -6 sin 2t / (2 cos t)$. At $t = π/6$, use $sin(π/3) = sqrt(3)/2$ and $cos(π/6) = sqrt(3)/2$.',
       prompt: 'The curve $x = 2\\sin t$, $y = 3\\cos 2t$ is defined for $0 \\le t \\le \\pi$. Find the exact gradient $\\dfrac{dy}{dx}$ at the point where $t = \\dfrac{\\pi}{6}$.',
       tex: '', answerTex: '\\frac{dy}{dx} = -3', difficulty: 3,
       steps: [
@@ -562,6 +628,8 @@ topic({
         const A = a * c, B = a * 2 + b * c, C = 2 * b;
         const ans = ratSum([{ n: A, d: 3, p: 3 }, { n: B, d: 2, p: 2 }, { n: C, d: 1, p: 1 }]) + ' + C';
         return mk({
+          hint: 'Expand the two brackets into a cubic polynomial first, then integrate each power term and add the constant.',
+          hintStrong: 'The expansion is $' + polyTex([[A, 2], [B, 1], [C, 0]]) + '$. Integrate term by term using the power rule.',
           prompt: 'Find $\\displaystyle\\int (' + f + ')(' + g + ')\\,dx$. Expand the brackets first.',
           tex: '', answerTex: ans, difficulty: 1,
           steps: [
@@ -580,6 +648,8 @@ topic({
         const ans = monoRat(rat(coef, 1), -1) + ' + C';
         const combineTex = (a + 2 === 1 ? '' : a + 2 === -1 ? '-' : String(a + 2)) + 'x^{-2}';
         return mk({
+          hint: 'Write $1/x^2$ as $x^{-2}$, combine it with the other $x^{-2}$ term, then integrate using the power rule with $n = -2$.',
+          hintStrong: 'Combining gives $' + combineTex + '$. Since the power is $-2$, its integral is of the form $x^{-1}$; remember to divide by the new power.',
           prompt: 'Find $\\displaystyle\\int \\left(' + coefTex + 'x^{' + p + '} + \\frac{2}{x^{2}}\\right) dx$. Give each term in simplest form.',
           tex: '', answerTex: ans, difficulty: 1,
           steps: [
@@ -591,6 +661,8 @@ topic({
       }
       const k = rat(a, p + 1), ans = monoRat(k, p + 1) + ' - \\frac{2}{x} + C';
       return mk({
+        hint: 'Write $1/x^2$ as $x^{-2}$, then integrate each power term separately and add the constant.',
+        hintStrong: 'The powers are $' + p + '$ and $-2$. Increase each power by 1 and divide by the new power; note the integral of $2x^{-2}$ is $-2/x$.',
         prompt: 'Find $\\displaystyle\\int \\left(' + coefTex + 'x^{' + p + '} + \\frac{2}{x^{2}}\\right) dx$. Give each term in simplest form.',
         tex: '', answerTex: ans, difficulty: 1,
         steps: [
@@ -604,6 +676,8 @@ topic({
         const A = pick(r, [2, 3, 4]), B = pick(r, [2, 3, 4]), C = pick(r, [2, 3, 4]);
         const ans = ratCombo([{ n: A, d: 1, body: 'e^{2x}' }, { n: -B, d: 1, body: '\\cos 3x' }, { n: C, d: 1, body: '\\sin 4x' }]) + ' + C';
         return mk({
+          hint: 'Integrate each term separately, adjusting the coefficient for the $2$, $3$ and $4$ inside the functions, then add the constant.',
+          hintStrong: 'The integral of $e^{2x}$ is $e^{2x}/2$, the integral of $sin 3x$ is $-cos 3x/3$, and the integral of $cos 4x$ is $sin 4x/4$. Apply these before adding C.',
           prompt: 'Find $\\displaystyle\\int \\left(' + (2 * A) + 'e^{2x} + ' + (3 * B) + '\\sin 3x + ' + (4 * C) + '\\cos 4x\\right) dx$.',
           tex: '', answerTex: ans, difficulty: 2,
           steps: [
@@ -615,6 +689,8 @@ topic({
         });
       }
       return mk({
+        hint: 'Substitute the identity for $sin^2 x$ first, combine the $cos 2x$ terms, then integrate the two remaining terms.',
+        hintStrong: '$sin^2 x + cos 2x = 1/2 + (1/2)cos 2x$. Integrating gives $x/2$ plus $sin 2x/4$.',
         prompt: 'Use the identity $\\sin^{2}x = \\dfrac{1 - \\cos 2x}{2}$ to find $\\displaystyle\\int \\left(\\sin^{2}x + \\cos 2x\\right) dx$.',
         tex: '', answerTex: '\\frac{x}{2} + \\frac{\\sin 2x}{4} + C', difficulty: 2,
         steps: [
@@ -627,6 +703,8 @@ topic({
     const kind = pick(r, ['prod', 'tan', 'recognition']);
     if (kind === 'prod') {
       return mk({
+        hint: 'Use the double-angle identity to rewrite $sin 4x cos 4x$ as a single sine term, then integrate.',
+        hintStrong: '$sin 4x cos 4x = (1/2) sin 8x$. The integral of $sin 8x$ is $-cos 8x/8$, so apply the factor $1/2$.',
         prompt: 'Use the identity $\\sin 2x = 2\\sin x\\cos x$ to find $\\displaystyle\\int \\sin 4x\\cos 4x\\,dx$.',
         tex: '', answerTex: '-\\frac{\\cos 8x}{16} + C', difficulty: 3,
         steps: [
@@ -638,6 +716,8 @@ topic({
     }
     if (kind === 'tan') {
       return mk({
+        hint: 'Replace $tan^2 3x$ with $sec^2 3x - 1$, then integrate each term separately.',
+        hintStrong: 'The integral of $sec^2 3x$ is $(1/3)tan 3x$, and the integral of $1$ is $x$. Remember to divide by the inner factor $3$.',
         prompt: 'Use $\\tan^{2}3x = \\sec^{2}3x - 1$ to find $\\displaystyle\\int \\tan^{2}3x\\,dx$.',
         tex: '', answerTex: '\\frac{1}{3}\\tan 3x - x + C', difficulty: 3,
         steps: [
@@ -648,6 +728,8 @@ topic({
       });
     }
     return mk({
+      hint: 'Differentiate the suggested expression using the chain rule, see what multiple of the integrand you get, then divide by that constant.',
+      hintStrong: 'Differentiating $(x^2 + 1)^{3/2}$ gives $3x sqrt(x^2 + 1)$. So the integral is one third of the suggested expression.',
       prompt: 'By recognising the derivative of $(x^{2} + 1)^{3/2}$, find $\\displaystyle\\int x\\sqrt{x^{2} + 1}\\,dx$.',
       tex: '', answerTex: '\\frac{1}{3}(x^{2} + 1)^{3/2} + C', difficulty: 3,
       steps: [
@@ -675,6 +757,8 @@ topic({
         const val = intPoly(terms, hi) - intPoly(terms, lo);
         const rv = rat(Math.round(val * 12), 12);
         return mk({
+          hint: 'Integrate the cubic polynomial term by term, then evaluate the antiderivative at the upper limit and subtract its value at the lower limit.',
+          hintStrong: 'An antiderivative is $' + primTex(terms) + '$. Substitute $x = ' + hi + '$ and $x = ' + lo + '$ and subtract carefully.',
           prompt: 'Evaluate $\\displaystyle\\int_{' + lo + '}^{' + hi + '} \\left(' + polyTex(terms) + '\\right) dx$, giving your answer as an exact fraction or integer.',
           tex: '', answerTex: ratTex(rv), difficulty: 1,
           steps: [
@@ -688,6 +772,8 @@ topic({
       const area = (a ** 3 - a ** 3 / 3) + ((a + 1) ** 3 / 3 - a * a * (a + 1) - (a ** 3 / 3 - a ** 3));
       const rv = rat(Math.round(area * 6), 6);
       return mk({
+        hint: 'The curve is below the axis between $0$ and $' + a + '$ and above it after $' + a + '$. Integrate each piece and take the positive area of each.',
+        hintStrong: 'Split the area at $x = ' + a + '$: integrate $' + (a * a) + ' - x^2$ from $0$ to $' + a + '$, then $x^2 - ' + (a * a) + '$ from $' + a + '$ to $' + (a + 1) + '$.',
         prompt: 'The curve $y = ' + fx + '$ crosses the $x$-axis at $x = ' + a + '$. Find the total area enclosed by the curve, the $x$-axis, the $y$-axis and the line $x = ' + (a + 1) + '$.',
         tex: '', answerTex: '\\text{Area} = ' + ratTex(rv) + ' \\text{ square units}', difficulty: 1,
         steps: [
@@ -705,6 +791,8 @@ topic({
         const line = x => m * x + c, quad = x => x * x;
         const ymin = Math.min(quad(p), quad(q)) - 2, ymax = Math.max(quad(p), quad(q)) + 3;
         return mk({
+          hint: 'Find where the line meets $y = x^2$ by solving the quadratic, then integrate (line minus parabola) between those two $x$-values.',
+          hintStrong: 'The intersections are $x = ' + p + '$ and $x = ' + q + '$. Integrate $' + polyTex([[m, 1], [c, 0]]) + ' - x^2$ between them.',
           prompt: 'Find the exact area of the finite region enclosed by the curve $y = x^{2}$ and the line $y = ' + polyTex([[m, 1], [c, 0]]) + '$.',
           tex: '', answerTex: '\\text{Area} = ' + ratTex(area) + ' \\text{ square units}', difficulty: 2,
           steps: [
@@ -723,6 +811,8 @@ topic({
       const primC = c > 0 ? '- ' + (2 * c) : '+ ' + (2 * (-c));
       const at4 = 4 * c, at1 = 2 * c;
       return mk({
+        hint: 'Rewrite the second term as a power of $x$, integrate both terms, then evaluate at $x = 4$ and $x = 1$ and subtract.',
+        hintStrong: 'The antiderivative is $' + ratTex(rat(a, 2)) + 'x^2 - ' + (2 * c) + 'sqrt(x)$. Evaluate at $x = 4$, subtract the value at $x = 1$, then simplify.',
         prompt: 'Evaluate $\\displaystyle\\int_{1}^{4} \\left(' + a + 'x ' + cTerm + '\\right) dx$, giving your answer as an exact fraction or integer.',
         tex: '', answerTex: ratTex(rv), difficulty: 2,
         steps: [
@@ -739,6 +829,8 @@ topic({
       const f = x => x ** 3, line = x => a * a * x;
       const ymax = Math.max(a ** 3, a * a * a) + 4;
       return mk({
+        hint: 'Find all intersections of $y = x^3$ and the line, note the symmetry about the origin, then find the area of one part and double it.',
+        hintStrong: 'The intersections are $x = -' + a + '$, $0$ and $' + a + '$. Integrate $' + (a * a) + 'x - x^3$ from $0$ to $' + a + '$ and double the result.',
         prompt: 'Find the total area of the region enclosed between the curve $y = x^{3}$ and the line $y = ' + (a * a) + 'x$.',
         tex: '', answerTex: '\\text{Area} = ' + ratTex(area) + ' \\text{ square units}', difficulty: 3,
         steps: [
@@ -753,6 +845,8 @@ topic({
     const m = pick(r, [3, 4, 6]), x0 = m, area = ratTex(rat(m ** 3, 6));
     const f = x => x * x, line = x => m * x;
     return mk({
+      hint: 'Find the non-zero intersection of $y = mx$ and $y = x^2$, write the area as a definite integral in terms of $m$, and equate it to the given area.',
+      hintStrong: 'The intersection is at $x = m$, and the area is $m^3/6$. Set $m^3/6$ equal to the given area and solve for the positive $m$.',
       prompt: 'The line $y = mx$ intersects the curve $y = x^{2}$ at the origin $O$ and at a point $P$ with $x > 0$. The finite region between the line and the curve has area $' + area + '$. Find the value of $m$ and the coordinates of $P$.',
       tex: '', answerTex: 'm = ' + m + ', \\qquad P = (' + x0 + ', ' + (x0 * x0) + ')', difficulty: 3,
       steps: [
@@ -778,6 +872,8 @@ topic({
       const sub = 'x^{2} + ' + a;
       const ans = '\\frac{1}{' + (n + 1) + '}(' + sub + ')^{' + (n + 1) + '} + C';
       return mk({
+        hint: 'Let $u = ' + sub + '$, so $du = 2x dx$. Replace the integrand, integrate $u^{' + n + '}$, then substitute back.',
+        hintStrong: 'The integral becomes $∫ u^{' + n + '} du = u^{' + (n + 1) + '}/' + (n + 1) + ' + C$. Then replace $u$ with $' + sub + '$.',
         prompt: 'Use the substitution $u = ' + sub + '$ to find the indefinite integral.',
         tex: '\\int 2x(' + sub + ')^{' + n + '}\\,dx', answerTex: ans, difficulty: 1,
         steps: [
@@ -791,6 +887,8 @@ topic({
       const a = int(r, 0, 2), b = a + int(r, 1, Math.min(2, 3 - a)), n = int(r, 2, 4);
       const lo = a * a + 1, hi = b * b + 1, val = rat(Math.pow(hi, n + 1) - Math.pow(lo, n + 1), n + 1);
       return mk({
+        hint: 'Let $u = x^2 + 1$, so $du = 2x dx$, then change the limits from $x$-values to $u$-values before integrating.',
+        hintStrong: 'The new limits are $u = ' + lo + '$ at $x = ' + a + '$ and $u = ' + hi + '$ at $x = ' + b + '$. Integrate $u^{' + n + '}$ between them.',
         prompt: 'Use the substitution $u = x^{2} + 1$ to evaluate the definite integral.',
         tex: '\\int_{' + a + '}^{' + b + '} 2x(x^{2} + 1)^{' + n + '}\\,dx', answerTex: ratTex(val), difficulty: 3,
         steps: [
@@ -810,6 +908,8 @@ topic({
       const n = int(r, 2, 4), den = a * (n + 1);
       const ans = '\\frac{1}{' + den + '}' + bracket + '^{' + (n + 1) + '} + C';
       return mk({
+        hint: 'Let $u = ' + arg + '$, so $dx = du/' + a + '$. Integrate $u^{' + n + '}$ with the factor $1/' + a + '$, then substitute back.',
+        hintStrong: 'The integral becomes $(1/' + a + ') u^{' + (n + 1) + '}/' + (n + 1) + ' + C$, which is $u^{' + (n + 1) + '}/' + den + ' + C$. Replace $u$ with $' + arg + '$.',
         prompt: 'Use the substitution $u = ' + arg + '$ to find the indefinite integral.',
         tex: '\\int ' + bracket + '^{' + n + '}\\,dx', answerTex: ans, difficulty: 2,
         steps: [
@@ -822,6 +922,8 @@ topic({
     }
     const ans = '\\frac{1}{' + a + '}\\ln\\left|' + arg + '\\right| + C';
     return mk({
+      hint: 'Let $u = ' + arg + '$, so $dx = du/' + a + '$. The integral becomes $(1/' + a + ') times the integral of 1/u, which gives a natural logarithm.',
+      hintStrong: 'Integrating gives $(1/' + a + ') ln|u| + C$. Replace $u$ with $' + arg + '$. The modulus bars are needed because the argument can be negative.',
       prompt: 'Use the substitution $u = ' + arg + '$ to find the indefinite integral.',
       tex: '\\int \\frac{1}{' + arg + '}\\,dx', answerTex: ans, difficulty: 2,
       steps: [
@@ -843,6 +945,8 @@ topic({
       const a = 1, arg = k + 'x';
       const ans = ratCombo([{ k: rat(a, k), body: 'x e^{' + arg + '}' }, { k: rat(-a, k * k), body: 'e^{' + arg + '}' }]) + ' + C';
       return mk({
+        hint: 'Choose $u = x$ so that $du = dx$, and $dv/dx = e^{' + arg + '}$. Apply integration by parts, then integrate the remaining exponential.',
+        hintStrong: '$v = e^{' + arg + '}/' + k + '$, so $uv - ∫ v du = x e^{' + arg + '}/' + k + ' - (1/' + k + ') ∫ e^{' + arg + '} dx$. Integrate the last term and add C.',
         prompt: 'Use integration by parts to find the indefinite integral.', tex: '\\int x e^{' + arg + '}\\,dx', answerTex: ans, difficulty: 1,
         steps: [
           step('Choose u and dv/dx', 'u = x, \\qquad \\frac{dv}{dx} = e^{' + arg + '}'),
@@ -856,6 +960,8 @@ topic({
       const c = pick(r, [1, 2, 3, 4]), arg = c === 1 ? 'x' : c + 'x';
       const ans = 'x\\ln(' + arg + ') - x + C';
       return mk({
+        hint: 'Use integration by parts with $u = ln(' + arg + ')$ and $dv/dx = 1$. Remember that the derivative of $ln(' + arg + ')$ simplifies to $1/x$.',
+        hintStrong: '$v = x$ and $du/dx = 1/x$, so the integral becomes $x ln(' + arg + ') - ∫ 1 dx$. Finish by integrating $1$ and adding C.',
         prompt: 'Find the indefinite integral.', tex: '\\int \\ln(' + arg + ')\\,dx', answerTex: ans, difficulty: 2,
         steps: [
           step('Choose u and dv/dx', 'u = \\ln(' + arg + '), \\qquad \\frac{dv}{dx} = 1'),
@@ -868,6 +974,8 @@ topic({
     const a = int(r, 2, 4), arg = k + 'x';
     const ans = ratCombo([{ k: rat(-a, k), body: 'x\\cos ' + arg }, { k: rat(a, k * k), body: '\\sin ' + arg }]) + ' + C';
     return mk({
+      hint: 'Choose $u = ' + a + 'x$ and $dv/dx = sin(' + arg + ')$ for integration by parts. Keep track of the signs and the factor $' + k + '$ from integrating the sine.',
+      hintStrong: '$v = -cos(' + arg + ')/' + k + '$, so the integral is $-(' + a + '/' + k + ')x cos(' + arg + ') + (' + a + '/' + k + ') ∫ cos(' + arg + ') dx$. Integrate the remaining cosine and add C.',
       prompt: 'Find the indefinite integral.', tex: '\\int ' + a + 'x\\sin ' + arg + '\\,dx', answerTex: ans, difficulty: 3,
       steps: [
         step('Choose u and dv/dx', 'u = ' + a + 'x, \\qquad \\frac{dv}{dx} = \\sin ' + arg),
@@ -913,6 +1021,8 @@ topic({
     const pfAns = pfTerm(A, a) + (B < 0 ? ' - ' : ' + ') + '\\frac{' + Math.abs(B) + '}{' + den(b) + '}';
     if (level === 1) {
       return mk({
+        hint: 'Write the fraction as $P/(' + den(a) + ') + Q/(' + den(b) + ')$, multiply through by the denominator, then substitute $x = ' + a + '$ and $x = ' + b + '$ to find $P$ and $Q$.',
+        hintStrong: 'For the denominator factor $(' + den(a) + ')$, cover it up and substitute $x = ' + a + '$ into the numerator to get $P$. Do the same at $x = ' + b + '$ to get $Q$.',
         prompt: 'Express the fraction in partial fractions in the form $\\frac{P}{' + den(a) + '} + \\frac{Q}{' + den(b) + '}$.',
         tex: frac, answerTex: pfAns, difficulty: 1,
         steps: decompSteps.concat([step('Write the partial fractions using the values of P and Q', pfAns)]),
@@ -922,6 +1032,8 @@ topic({
     if (level === 2) {
       const ans = integrated + ' + C';
       return mk({
+        hint: 'Split the fraction into partial fractions first, then integrate each term as a natural logarithm.',
+        hintStrong: 'After finding the partial fractions, each term integrates to a multiple of $ln|' + den(a) + '|$ or $ln|' + den(b) + '|$. Remember the constant C.',
         prompt: 'Use partial fractions to find the indefinite integral.',
         tex: '\\int ' + frac + '\\,dx', answerTex: ans, difficulty: 2,
         steps: decompSteps.concat([
@@ -937,6 +1049,8 @@ topic({
     const exact = joinFracLogs([ratTerm({ c: A, n: hi - a, d: lo - a }), ratTerm({ c: B, n: hi - b, d: lo - b })]);
     const approx = sig(val, 3);
     return mk({
+      hint: 'Find the partial fractions, integrate each term to a logarithm, then substitute the limits. Both limits are greater than both roots, so the arguments stay positive.',
+      hintStrong: 'The antiderivative is ' + integrated + '. Evaluate it at $x = ' + hi + '$ and $x = ' + lo + '$ and subtract, then round to 3 significant figures.',
       prompt: 'Use partial fractions to evaluate the definite integral. Give your answer to 3 significant figures.',
       tex: '\\int_{' + lo + '}^{' + hi + '} ' + frac + '\\,dx', answerTex: exact + ' \\approx ' + approx, difficulty: 3, calc: true,
       ...(rawExact === exact ? {} : { altAnswers: [rawExact + ' \\approx ' + approx] }),
@@ -958,6 +1072,8 @@ topic({
       const a = pick(r, [-3, -2, -1, 1, 2, 3]);
       const at = a === 1 ? '' : a === -1 ? '-' : String(a);
       return mk({
+        hint: 'Separate the variables so all $y$ terms are on one side and all $x$ terms on the other, then integrate both sides.',
+        hintStrong: 'This gives $∫ (1/y) dy = ∫ (' + at + ') dx$, so $ln|y| = ' + at + 'x + c$. Take exponentials to get $y = A e^{' + at + 'x}$.',
         prompt: 'Find the general solution of the differential equation.',
         tex: '\\frac{dy}{dx} = ' + at + 'y', answerTex: 'y = A e^{' + at + 'x}', difficulty: 1,
         steps: [
@@ -975,6 +1091,8 @@ topic({
       const xminG = a > 0 ? -0.5 : -span, xmaxG = a > 0 ? span : 0.5;
       const fn = x => y0 * Math.exp(a * x), ymax = Math.max(y0, fn(xminG), fn(xmaxG)) * 1.15;
       return mk({
+        hint: 'Separate the variables and integrate to get the general solution first, then use $y = ' + y0 + '$ when $x = 0$ to find the constant.',
+        hintStrong: 'Integrating gives $ln|y| = ' + at + 'x + c$, so $y = A e^{' + at + 'x}$. Substituting $x = 0$ and $y = ' + y0 + '$ gives $A = ' + y0 + '$.',
         prompt: 'Solve the differential equation, given that $y = ' + y0 + '$ when $x = 0$. Give your answer in the form $y = f(x)$.',
         tex: '\\frac{dy}{dx} = ' + at + 'y', answerTex: ans, difficulty: 2,
         steps: [
@@ -990,6 +1108,8 @@ topic({
     const c = pick(r, [1, 2]), k = 2 * c, ans = 'y = ' + y0 + 'e^{' + (c === 1 ? '' : c) + 'x^{2}}';
     const fn = x => y0 * Math.exp(c * x * x), xmax = 1.6;
     return mk({
+      hint: 'Separate the variables so all $y$ terms are on one side and all $x$ terms on the other. The right side integrates to a multiple of $x^2$.',
+      hintStrong: 'This gives $(1/y) dy = ' + k + 'x dx$, so $ln|y| = ' + (c === 1 ? '' : c) + 'x^2 + C$. Use $y = ' + y0 + '$ at $x = 0$ to find $A$, then write $y = A e^{' + (c === 1 ? '' : c) + 'x^2}$.',
       prompt: 'Solve the differential equation, given that $y = ' + y0 + '$ when $x = 0$. Give your answer in the form $y = f(x)$.',
       tex: '\\frac{dy}{dx} = ' + k + 'xy', answerTex: ans, difficulty: 3,
       steps: [
@@ -1048,6 +1168,8 @@ topic({
       ));
     }
     return mk({
+      hint: 'Work out the strip width $h$, tabulate the $y$-values at each grid point, then apply the trapezium rule with the first and last values counted once and the middle values doubled.',
+      hintStrong: 'Here $h = (' + b + ' - ' + a + ')/' + n + ' = ' + fmt(h, 3) + '$. The formula is $T = (h/2)[y_0 + y_' + n + ' + 2(y_1 + ... + y_{' + (n - 1) + '})]$. Round the final answer to 3 decimal places.',
       prompt: 'Use the trapezium rule with ' + n + ' strips to estimate the integral. Give your answer to 3 decimal places.',
       tex: v.tex, answerTex: '\\approx ' + ansS, difficulty: level, calc: calcFlag, steps,
       solutionGraph: {
@@ -1104,6 +1226,8 @@ topic({
       shaded: [{ fn: f, a: 0, b, cls: 's3', label: 'rotated about x-axis', labelDy: 0.6 }],
     };
     return mk({
+      hint: 'Use $V = π ∫ y^2 dx$, square the curve, integrate the power of $x$, then substitute the limits $0$ and $' + b + '$.',
+      hintStrong: '$y^2 = ' + (k2 === 1 ? '' : k2) + 'x^{' + power + '}$, so the integral is $' + (k2 === 1 ? '' : k2) + 'x^{' + q + '}/' + q + '$. Multiply by $π$ and evaluate from $0$ to $' + b + '$.',
       prompt: 'The region bounded by the curve, the $x$-axis and the line $x = ' + b + '$ is rotated through $360^\\circ$ about the $x$-axis. Find the exact volume of the solid generated.',
       tex: tex, answerTex: 'V = ' + ratTex(V) + '\\pi \\text{ cubic units}', difficulty: level, steps,
       solutionGraph: graph,
@@ -1127,6 +1251,8 @@ topic({
       const hasReduction = v.some(c => U.gcd(Math.abs(c), L) > 1);
       const unitAns = hasReduction ? colVec(v.map(c => ratTex(rat(c, L)))) : rawUnit;
       return mk({
+        hint: 'Find the magnitude with Pythagoras on the components, then divide each component by the magnitude to get the unit vector.',
+        hintStrong: 'The squared components add to ' + sq.join(' + ') + ', giving magnitude $' + L + '$. Divide every component by $' + L + '$ and simplify if a common factor cancels.',
         prompt: 'Find the magnitude of the vector, and a unit vector in the same direction.',
         tex: '\\mathbf{a} = ' + colVec(v), answerTex: '|\\mathbf{a}| = ' + L + ', \\qquad \\hat{\\mathbf{a}} = ' + unitAns, difficulty: 1,
         ...(unitAns === rawUnit ? {} : { altAnswers: ['\\hat{\\mathbf{a}} = ' + rawUnit] }),
@@ -1147,6 +1273,8 @@ topic({
       } while (ang < 8 || ang > 172);
       const angS = fixed(ang, 1), cosS = fixed(dot / (m1 * m2), 6);
       return mk({
+        hint: 'Use $cos θ = (a · b)/(|a||b|)$: find the scalar product and both magnitudes, then take the inverse cosine.',
+        hintStrong: 'The scalar product is $' + dot + '$. Each magnitude comes from the square root of the sum of squared components; substitute into the cosine formula and use $arccos$ in degree mode.',
         prompt: 'Find the angle between the two vectors. Give your answer in degrees to 1 decimal place.',
         tex: '\\mathbf{a} = ' + colVec(u) + ', \\qquad \\mathbf{b} = ' + colVec(v), answerTex: '\\theta = ' + angS + '^\\circ', difficulty: 2, calc: true,
         steps: [
@@ -1165,6 +1293,8 @@ topic({
     const k = -prod / a2;
     const kAbs = Math.abs(a2) === 1 ? 'k' : Math.abs(a2) + 'k';
     return mk({
+      hint: 'Perpendicular vectors have scalar product zero. Form the equation in $k$ from the dot product and solve it.',
+      hintStrong: 'The dot product equation is $(' + a1 + ')(' + b1 + ') + (' + a2 + ')k = 0$, which gives $' + prod + ' + (' + a2 + ')k = 0$. Solve for $k$.',
       prompt: 'The vectors $\\mathbf{a}$ and $\\mathbf{b}$ are perpendicular. Find the value of $k$.',
       tex: '\\mathbf{a} = ' + colVec([a1, a2]) + ', \\qquad \\mathbf{b} = ' + colVec([b1, 'k']), answerTex: 'k = ' + k, difficulty: 3,
       steps: [
@@ -1189,6 +1319,8 @@ topic({
       const hasReduction = v.some(c => U.gcd(Math.abs(c), L) > 1);
       const unitAns = hasReduction ? colVec(v.map(c => ratTex(rat(c, L)))) : rawUnit;
       return mk({
+        hint: 'Find the 3D magnitude with the square root of the sum of three squared components, then divide the vector by that magnitude.',
+        hintStrong: 'The squared components add to $' + (L * L) + '$, so the magnitude is $' + L + '$. Divide each component by $' + L + '$ and simplify any common factors.',
         prompt: 'Find the magnitude of the vector $\\mathbf{a}$, and a unit vector $\\hat{\\mathbf{a}}$ in the same direction.',
         tex: '\\mathbf{a} = ' + colVec(v), answerTex: '|\\mathbf{a}| = ' + L + ', \\qquad \\hat{\\mathbf{a}} = ' + unitAns, difficulty: 1,
         ...(unitAns === rawUnit ? {} : { altAnswers: ['\\hat{\\mathbf{a}} = ' + rawUnit] }),
@@ -1208,6 +1340,8 @@ topic({
         const B = A.map((x, i) => x + d[i]);
         const ans = '\\overrightarrow{AB} = ' + colVec(d) + ', \\qquad \\mathbf{r} = ' + colVec(A) + ' + t' + colVec(d);
         return mk({
+          hint: 'The direction vector is $b - a$ (component by component). Then the line through $A$ has equation $r = a + t d$.',
+          hintStrong: 'Subtracting gives $d = ' + colVec(d) + '$. Use the position vector of $A$ as the fixed point: $r = ' + colVec(A) + ' + t' + colVec(d) + '$.',
           prompt: 'The points $A$ and $B$ have position vectors shown. Find the vector $\\overrightarrow{AB}$ and the vector equation of the line through $A$ and $B$, in the form $\\mathbf{r} = \\mathbf{a} + t\\mathbf{d}$.',
           tex: '\\mathbf{a} = ' + colVec(A) + ', \\qquad \\mathbf{b} = ' + colVec(B), answerTex: ans, difficulty: 2,
           steps: [
@@ -1224,6 +1358,8 @@ topic({
       } while (num === 0 || Math.abs(num) < Math.abs(a3) || num % a3 !== 0);
       const k = -num / a3;
       return mk({
+        hint: 'Set the scalar product of the two 3D vectors equal to zero, then solve the resulting linear equation for $k$.',
+        hintStrong: 'The dot product is $(' + a1 + ')(' + b1 + ') + (' + a2 + ')(' + b2 + ') + (' + a3 + ')k = 0$, so $' + num + ' + ' + a3 + 'k = 0$. Solve for $k$.',
         prompt: 'The vectors $\\mathbf{a}$ and $\\mathbf{b}$ are perpendicular. Find the value of $k$.',
         tex: '\\mathbf{a} = ' + colVec([a1, a2, a3]) + ', \\qquad \\mathbf{b} = ' + colVec([b1, b2, 'k']), answerTex: 'k = ' + k, difficulty: 2,
         steps: [
@@ -1242,6 +1378,8 @@ topic({
     } while (ang < 10 || ang > 170);
     const angS = fixed(ang, 1), cosS = fixed(dot / (m1 * m2), 6);
     return mk({
+      hint: 'Use $cos θ = (a · b)/(|a||b|)$ in 3D: compute the scalar product, both magnitudes, divide, then take the inverse cosine.',
+      hintStrong: 'The scalar product is $' + dot + '$. Compute each 3D magnitude from the square root of the sum of three squares, then use the inverse cosine.',
       prompt: 'Find the angle between the two vectors. Give your answer in degrees to 1 decimal place.',
       tex: '\\mathbf{a} = ' + colVec(u) + ', \\qquad \\mathbf{b} = ' + colVec(v), answerTex: '\\theta = ' + angS + '^\\circ', difficulty: 3, calc: true,
       steps: [
@@ -1263,6 +1401,8 @@ topic({
       const a = int(r, 1, 3), b = int(r, 1, 6), x0 = int(r, 1, 3);
       const x1 = Math.sqrt(a * x0 + b), x1d = Number(fixed(x1, 5)), x2 = Math.sqrt(a * x1d + b);
       return mk({
+        hint: 'Substitute $x_0$ into the iteration to get $x_1$, then substitute $x_1$ into the iteration again to get $x_2$. Keep extra decimals during the working.',
+        hintStrong: '$x_1 = sqrt(' + a + '(' + x0 + ') + ' + b + ') = ' + fixed(x1, 5) + '$. Use this value, without rounding early, in the formula a second time.',
         prompt: 'Using the iteration with $x_0 = ' + x0 + '$, find $x_2$. Give your answer to 4 decimal places.',
         tex: 'x_{n+1} = \\sqrt{' + a + 'x_n + ' + b + '}', answerTex: 'x_2 = ' + fixed(x2, 4), difficulty: 1, calc: true,
         steps: [
@@ -1279,6 +1419,8 @@ topic({
     if (level === 2) {
       const fx0 = f(x0), fpx0 = fp(x0);
       return mk({
+        hint: "Differentiate $f(x) = x^3 - " + N + "$ to get $f'(x) = 3x^2$, then apply Newton-Raphson once from $x_0 = " + x0 + "$.",
+        hintStrong: "Newton-Raphson gives $x_1 = x_0 - f(x_0)/f'(x_0)$. Here $f(" + x0 + ") = " + f(x0) + "$ and $f'(" + x0 + ") = " + fp(x0) + "$; substitute and round to 4 decimal places.",
         prompt: 'Using the Newton-Raphson formula with $x_0 = ' + x0 + '$, find $x_1$, the first approximation to the root of $f(x) = 0$. Give your answer to 4 decimal places.',
         tex: 'f(x) = x^{3} - ' + N, answerTex: 'x_1 = ' + fixed(x1, 4), difficulty: 2, calc: true,
         steps: [
@@ -1292,6 +1434,8 @@ topic({
     const x1d = Number(fixed(x1, 5)), fx1 = Number(fmt(f(x1d), 5)), fpx1 = Number(fmt(fp(x1d), 5));
     const x2 = x1d - fx1 / fpx1;
     return mk({
+      hint: "Apply Newton-Raphson twice. First find $x_1$ from $x_0 = " + x0 + "$, then evaluate $f$ and $f'$ at $x_1$ for the second iteration.",
+      hintStrong: "The formula is $x_{n+1} = x_n - f(x_n)/f'(x_n)$ with $f'(x) = 3x^2$. Keep at least 5 decimal places between the two iterations.",
       prompt: 'Use two iterations of the Newton-Raphson method, starting with $x_0 = ' + x0 + '$, to find an approximation to the root of the equation. Give your answer to 4 decimal places.',
       tex: 'x^{3} - ' + N + ' = 0', answerTex: 'x_2 = ' + fixed(x2, 4), difficulty: 3, calc: true,
       steps: [

@@ -75,6 +75,8 @@ const LINKED = [
       prompt: 'A curve has equation $y = ' + curve + '$. Find the gradient of the curve at the point $P$ where $x = ' + x0 + '$.',
       tex: 'y = ' + curve + ' \\qquad x = ' + x0,
       answerTex: 'm = ' + m, altAnswers: [], calc: false, difficulty: 1,
+      hint: 'Differentiate $y = ' + curve + '$ to get $\\frac{dy}{dx}$, then substitute $x = ' + x0 + '$ to find the gradient at $P$.',
+      hintStrong: '$\\frac{dy}{dx} = 2x' + (p > 0 ? ' + ' + p : p < 0 ? ' - ' + (-p) : '') + '$. Now substitute $x = ' + x0 + '$.',
       steps: [
         step('Differentiate to find the gradient function', '\\frac{dy}{dx} = 2x ' + (p > 0 ? '+ ' + p : p < 0 ? '- ' + (-p) : '')),
         step('Substitute x = ' + x0, 'm = 2(' + x0 + ')' + (p > 0 ? '+ ' + p : p < 0 ? '- ' + (-p) : '') + ' = ' + m),
@@ -84,6 +86,8 @@ const LINKED = [
       prompt: 'The point $P$ on the curve has coordinates $(' + x0 + ', ' + y0 + ')$. Using your gradient from part (a), find the equation of the normal to the curve at $P$ in the form $y = mx + c$.',
       tex: 'P(' + x0 + ', ' + y0 + ')',
       answerTex: eq, calc: false, difficulty: 2,
+      hint: 'The normal is perpendicular to the tangent, so its gradient is the negative reciprocal of the gradient $m$ from part (a). Then use $y - y_1 = m(x - x_1)$ through $P(' + x0 + ', ' + y0 + ')$.',
+      hintStrong: 'Take $m_{\\perp} = -\\frac{1}{m}$ using your part (a) value, substitute $P(' + x0 + ', ' + y0 + ')$ into $y - y_1 = m_{\\perp}(x - x_1)$, then simplify to $y = mx + c$.',
       steps: [
         step('The normal is perpendicular to the tangent, so its gradient is the negative reciprocal of ' + m, 'm_{\\perp} = -\\frac{1}{' + m + '} = ' + U.ratTex(mn)),
         step('Use y - y_1 = m(x - x_1) with the point P', 'y ' + (y0 === 0 ? '' : y0 > 0 ? '- ' + y0 : '+ ' + (-y0)) + ' = ' + U.ratTex(mn) + '\\left(x ' + (x0 > 0 ? '- ' + x0 : x0 < 0 ? '+ ' + (-x0) : '') + '\\right)'),
@@ -101,6 +105,8 @@ const LINKED = [
       prompt: 'Solve the quadratic equation $' + quad + ' = 0$.',
       tex: quad + ' = 0',
       answerTex: 'x = ' + p + ' \\text{ or } x = ' + q, calc: false, difficulty: 1,
+      hint: 'Factorise $' + quad + '$ by finding two numbers that multiply to $' + c + '$ and add to $' + b + '$.',
+      hintStrong: 'The two numbers are $' + (-p) + '$ and $' + (-q) + '$, so $' + U.linFactor(p) + U.linFactor(q) + ' = 0$. Set each bracket to zero.',
       steps: [
         step('Look for two numbers that multiply to ' + c + ' and add to ' + b, '(' + (-p) + ') \\text{ and } (' + (-q) + ')'),
         step('Factorise', U.linFactor(p) + U.linFactor(q) + ' = 0'),
@@ -111,6 +117,8 @@ const LINKED = [
       prompt: 'Using the roots from part (a), solve the inequality $' + quad + ' < 0$.',
       tex: quad + ' < 0',
       answerTex: p + ' < x < ' + q, calc: false, difficulty: 2,
+      hint: 'The roots from part (a) are the boundary values. $y = ' + quad + '$ is an upward-opening parabola, so it is below the $x$-axis between the two roots.',
+      hintStrong: 'The roots are $x = ' + p + '$ and $x = ' + q + '$. Because the parabola opens upwards, the solution is the interval strictly between them.',
       steps: [
         step('The roots from part (a) are the critical values', 'x = ' + p + ' \\quad \\text{and} \\quad x = ' + q),
         step('The coefficient of x^2 is positive, so the parabola opens upwards and is below the x-axis between the roots', 'y = ' + U.linFactor(p) + U.linFactor(q)),
@@ -130,6 +138,8 @@ const LINKED = [
       prompt: 'An arithmetic sequence has first term $' + first + '$ and common difference $' + diff + '$. Find the ' + k + 'th term.',
       tex: 'a = ' + first + ', \\qquad d = ' + diff,
       answerTex: 'u_{' + k + '} = ' + uk, calc: false, difficulty: 1,
+      hint: 'Use the arithmetic nth-term formula $u_n = a + (n - 1)d$ with $a = ' + first + '$, $d = ' + diff + '$ and $n = ' + k + '$.',
+      hintStrong: 'Substitute into $u_{' + k + '} = ' + first + ' + (' + k + ' - 1) \\times ' + diff + '$ and evaluate.',
       steps: [
         step('Use the nth term formula', 'u_n = a + (n - 1)d'),
         step('Substitute n = ' + k, 'u_{' + k + '} = ' + first + ' + ' + (k - 1) + ' \\times ' + diff + ' = ' + uk),
@@ -139,6 +149,8 @@ const LINKED = [
       prompt: 'A geometric series has first term equal to the answer from part (a) and common ratio $\\frac{' + ratio.n + '}{' + ratio.d + '}$. Find the sum to infinity.',
       tex: 'a = u_{' + k + '}, \\qquad r = \\frac{' + ratio.n + '}{' + ratio.d + '}',
       answerTex: 'S_{\\infty} = ' + U.ratTex(sum), altAnswers: ['\\frac{' + uk + '}{1 - \\frac{' + ratio.n + '}{' + ratio.d + '}}'], calc: false, difficulty: 2,
+      hint: 'Use the sum to infinity formula $S_{\\infty} = \\frac{a}{1 - r}$. The first term $a$ is your answer from part (a) and $r = \\frac{' + ratio.n + '}{' + ratio.d + '}$.',
+      hintStrong: 'Because $|r| < 1$, substitute $a$ from part (a) and $r = \\frac{' + ratio.n + '}{' + ratio.d + '}$ into $S_{\\infty} = \\frac{a}{1 - r}$, then simplify the fraction.',
       steps: [
         step('Use the sum to infinity formula, valid because |r| < 1', 'S_{\\infty} = \\frac{a}{1 - r}'),
         step('Substitute a = ' + uk + ' and r = ' + ratioTex, 'S_{\\infty} = \\frac{' + uk + '}{1 - \\frac{' + ratio.n + '}{' + ratio.d + '}}'),
@@ -159,6 +171,8 @@ const LINKED = [
       prompt: 'For two events $A$ and $B$, $P(B) = ' + U.ratTex(pB) + '$ and $P(A \\mid B) = ' + U.ratTex(aGivenB) + '$. Find $P(A \\cap B)$.',
       tex: 'P(B) = ' + U.ratTex(pB) + ', \\qquad P(A \\mid B) = ' + U.ratTex(aGivenB),
       answerTex: 'P(A \\cap B) = ' + U.ratTex(inter), calc: false, difficulty: 1,
+      hint: 'Rearrange the conditional probability formula $P(A \\mid B) = \\frac{P(A \\cap B)}{P(B)}$ to make $P(A \\cap B)$ the subject.',
+      hintStrong: 'Multiply $P(A \\mid B) = ' + U.ratTex(aGivenB) + '$ by $P(B) = ' + U.ratTex(pB) + '$.',
       steps: [
         step('Use the conditional probability formula', 'P(A \\mid B) = \\frac{P(A \\cap B)}{P(B)}'),
         step('Rearrange and substitute', 'P(A \\cap B) = P(A \\mid B)P(B) = ' + U.ratTex(aGivenB) + ' \\times ' + U.ratTex(pB) + ' = ' + U.ratTex(inter)),
@@ -168,6 +182,8 @@ const LINKED = [
       prompt: 'Using your value of $P(A \\cap B)$ from part (a), and given that $P(A) = ' + U.ratTex(pA) + '$, find $P(A \\cup B)$.',
       tex: 'P(A) = ' + U.ratTex(pA),
       answerTex: 'P(A \\cup B) = ' + U.ratTex(pAorB), calc: false, difficulty: 2,
+      hint: 'Use the addition rule $P(A \\cup B) = P(A) + P(B) - P(A \\cap B)$, using your answer to part (a) for the intersection.',
+      hintStrong: 'Substitute $P(A) = ' + U.ratTex(pA) + '$, $P(B) = ' + U.ratTex(pB) + '$ and $P(A \\cap B)$ from part (a), then simplify as a single fraction.',
       steps: [
         step('Use the addition rule', 'P(A \\cup B) = P(A) + P(B) - P(A \\cap B)'),
         step('Substitute the value from part (a)', 'P(A \\cup B) = ' + U.ratTex(pA) + ' + ' + U.ratTex(pB) + ' - ' + U.ratTex(inter)),
@@ -187,6 +203,8 @@ const LINKED = [
       prompt: 'A ball is projected vertically upwards with speed $' + u + '\\text{ m s}^{-1}$. Find the greatest height it reaches above the point of projection. Use $g = 9.8\\text{ m s}^{-2}$ and give your answer in metres exactly.',
       tex: 'u = ' + u + '\\text{ m s}^{-1}, \\qquad g = 9.8\\text{ m s}^{-2}',
       answerTex: 'h = ' + hR + '\\text{ m}', calc: true, difficulty: 2,
+      hint: 'At the greatest height the vertical velocity is $0$. Take upwards as positive and use $v^2 = u^2 + 2as$ with $a = -9.8$.',
+      hintStrong: 'Set $v = 0$ and $s = h$: $0 = ' + u + '^2 + 2(-9.8)h$. Solve this for $h$ and keep the exact value.',
       steps: [
         step('At the greatest height the vertical velocity is zero', 'v^{2} = u^{2} + 2as \\quad \\Rightarrow \\quad 0 = ' + u + '^{2} - 2 \\times 9.8 \\times h'),
         step('Solve for h', 'h = \\frac{' + u + '^{2}}{2 \\times 9.8} = ' + hR + '\\text{ m}'),
@@ -196,6 +214,8 @@ const LINKED = [
       prompt: 'The ball has mass $' + mass + '\\text{ kg}$. Using the height from part (a), find the gain in gravitational potential energy at the greatest height. Use $g = 9.8\\text{ m s}^{-2}$ and give your answer to 2 decimal places.',
       tex: 'm = ' + mass + '\\text{ kg}, \\qquad g = 9.8\\text{ m s}^{-2}',
       answerTex: '\\Delta PE = ' + pe.toFixed(2) + '\\text{ J}', calc: true, difficulty: 2,
+      hint: 'Use the gravitational potential energy formula $\\Delta PE = mgh$ with the mass $' + mass + '\\text{ kg}$ and the height from part (a).',
+      hintStrong: 'Substitute $m = ' + mass + '$, $g = 9.8$ and the height you found in part (a) into $\\Delta PE = mgh$, then round to 2 decimal places.',
       steps: [
         step('Use the potential energy formula', '\\Delta PE = mgh'),
         step('Substitute m = ' + mass + ', g = 9.8 and the height from part (a)', '\\Delta PE = ' + mass + ' \\times 9.8 \\times ' + hR + ' = ' + pe.toFixed(2) + '\\text{ J}'),
@@ -223,6 +243,8 @@ const LINKED = [
       prompt: 'A circle has equation $' + circleTex + '$. Write down the coordinates of its centre and its radius.',
       tex: circleTex,
       answerTex: '\\text{centre } ' + centre + ', \\quad \\text{radius } ' + rad, calc: false, difficulty: 1,
+      hint: 'Compare $' + circleTex + '$ with the standard form $(x - a)^2 + (y - b)^2 = r^2$. The centre is $(a, b)$ and the right-hand side is $r^2$.',
+      hintStrong: 'Read the centre from the brackets: $a = ' + a + '$ and $b = ' + b + '$. The radius is $\\sqrt{' + (rad * rad) + '}$.',
       steps: [
         step('Compare with (x - a)^2 + (y - b)^2 = r^2', circleTex),
         step('Read off the centre and radius', '\\text{centre } ' + centre + ', \\quad r = \\sqrt{' + (rad * rad) + '} = ' + rad),
@@ -232,6 +254,8 @@ const LINKED = [
       prompt: 'The point $P(' + px + ', ' + py + ')$ lies on the circle from part (a). Find the equation of the tangent to the circle at $P$ in the form $y = mx + c$.',
       tex: 'P(' + px + ', ' + py + ')',
       answerTex: eq, calc: false, difficulty: 2,
+      hint: 'Find the gradient of the radius from the centre (part (a)) to $P$. The tangent is perpendicular to the radius, so take the negative reciprocal of that gradient.',
+      hintStrong: 'Use $m_{\\text{radius}} = \\frac{' + py + ' - (' + b + ')}{' + px + ' - (' + a + ')}$ with centre $' + centre + '$, then $m_{\\text{tangent}} = -\\frac{1}{m_{\\text{radius}}}$ and $y - y_1 = m(x - x_1)$ at $P$.',
       steps: [
         step('The radius goes from the centre to P, so its gradient is', 'm_{\\text{radius}} = \\frac{' + py + (b === 0 ? '' : b < 0 ? ' + ' + (-b) : ' - ' + b) + '}{' + px + (a === 0 ? '' : a < 0 ? ' + ' + (-a) : ' - ' + a) + '} = ' + U.ratTex(grad)),
         step('The tangent is perpendicular to the radius', 'm_{\\text{tangent}} = -\\frac{1}{' + U.ratTex(grad) + '} = ' + U.ratTex(mt)),
@@ -260,10 +284,11 @@ function genMultipart() {
 function maskText(tex) {
   return String(tex || '')
     .replace(/\\text\s*\{[^{}]*\}/g, m => ' '.repeat(m.length))
-    .replace(/\\mathrm\s*\{[^{}]*\}/g, m => ' '.repeat(m.length));
+    .replace(/\\mathrm\s*\{[^{}]*\}/g, m => ' '.repeat(m.length))
+    .replace(/\\operatorname\s*\{[^{}]*\}/g, m => ' '.repeat(m.length));
 }
 
-// true when the character position sits inside an ^{...} or _{...} group
+// true when the character position sits inside a ^{...}, _{...}, ^x or _x group
 function inScript(masked, index) {
   let depth = 0;
   for (let i = index - 1; i >= 0; i--) {
@@ -271,11 +296,14 @@ function inScript(masked, index) {
     if (ch === '}') depth++;
     else if (ch === '{') {
       if (depth === 0) {
-        const prev = masked.slice(Math.max(0, i - 2), i);
-        return prev === '^{' || prev === '_{';
+        const prev = masked[i - 1];
+        return prev === '^' || prev === '_';
       }
       depth--;
-    } else if (depth === 0 && ch !== ' ' && ch !== '-' && ch !== '+') return false;
+    } else if (depth === 0) {
+      if (ch === '^' || ch === '_') return true;
+      if (ch !== ' ' && ch !== '-' && ch !== '+') return false;
+    }
   }
   return false;
 }
