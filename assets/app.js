@@ -10,7 +10,7 @@ const AREA_BY_ID = Object.fromEntries(AREAS.map(a => [a.id, a]));
 const TOPIC_BY_ID = Object.fromEntries(TOPICS.map(t => [t.id, t]));
 const ROUTE_NAME = { quotient: 'Quotient rule', product: 'Product rule', default: 'Method' };
 const MIXED = { 'mixed-all': 1, 'mixed-pure': 1, 'mixed-stats': 1, 'mixed-mechanics': 1 };
-const EXTRA_VIEWS = { home: 1, revisit: 1, test: 1, progress: 1, custom: 1, problem: 1 };
+const EXTRA_VIEWS = { home: 1, revisit: 1, test: 1, progress: 1, custom: 1, problem: 1, tmua: 1 };
 const DIFF_NAME = { 1: 'Warm up', 2: 'Standard', 3: 'Challenge' };
 const SORT_OPTIONS = [
   ['syllabus', 'Syllabus order'],
@@ -447,6 +447,7 @@ function viewInfo() {
   const v = state.view;
   if (v === 'home') return { crumb: 'Quickfire revision', title: 'Home' };
   if (v === 'problem') return { crumb: 'Mixed thinking', title: 'Problem solving' };
+  if (v === 'tmua') return { crumb: 'Admissions test', title: 'TMUA preparation' };
   if (v === 'revisit') {
     return state.current && state.current.fromRevisit ? { crumb: 'Review list', title: 'Try again' } : { crumb: 'Saved questions', title: 'Review list' };
   }
@@ -512,6 +513,7 @@ function renderSidebar() {
   h += sideMain('custom', 'grid', 'Topic mix', state.customTopics.length ? '<span class="side-tag">' + state.customTopics.length + '</span>' : '');
   h += sideMain('test', 'pen', 'Test maker', '');
   h += sideMain('problem', 'puzzle', 'Problem solving', '');
+  h += sideMain('tmua', 'pen', 'TMUA prep', '<span class="side-tag">' + (MC.tmua ? MC.tmua.total : 320) + '</span>');
   h += sideMain('revisit', 'review', 'Review list', state.revisit.length ? '<span class="side-badge">' + state.revisit.length + '</span>' : '');
   h += sideMain('progress', 'chart', 'Progress', '');
   h += '</div>';
@@ -675,8 +677,8 @@ function afterFilterChange() {
 function lockedAreas() { return (state.view === 'revisit' || state.view === 'test' || state.view === 'progress'); }
 function renderView() {
   updateHeader(); renderSidebar(); renderStats();
-  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost'), homeHost = $('#homeHost'), problemHost = $('#problemHost');
-  [practice, revisit, testHost, pickHost, progressHost, homeHost, problemHost].forEach(el => { if (el) el.hidden = true; });
+  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost'), homeHost = $('#homeHost'), problemHost = $('#problemHost'), tmuaHost = $('#tmuaHost');
+  [practice, revisit, testHost, pickHost, progressHost, homeHost, problemHost, tmuaHost].forEach(el => { if (el) el.hidden = true; });
   if (state.view === 'home') {
     homeHost.hidden = false; renderHome(); return;
   }
@@ -691,6 +693,9 @@ function renderView() {
   }
   if (state.view === 'problem') {
     problemHost.hidden = false; renderProblem(); return;
+  }
+  if (state.view === 'tmua') {
+    tmuaHost.hidden = false; if (MC.tmua) MC.tmua.render(); return;
   }
   if (state.view === 'custom' && (state.customEditing || !state.customTopics.length)) {
     pickHost.hidden = false; renderPicker('custom'); return;
@@ -2112,6 +2117,7 @@ function renderHome() {
       '<p class="home-lead">SigmaMath is a free revision site for A Level Maths. Pick a topic, warm up, answer, then check the full working. Every question is generated fresh, so you can keep going for as long as you like.</p>' +
       '<div class="home-cta"><button type="button" class="btn primary lg" data-view="mixed-all">Start mixed practice ' + svgIcon('arrow') + '</button>' +
       '<button type="button" class="btn ghost lg" data-view="test">Make a test paper</button>' +
+      '<button type="button" class="btn ghost lg" data-view="tmua">TMUA prep</button>' +
       '<button type="button" class="btn ghost lg" data-scroll="home-topics">Browse topics</button></div>' +
       '<div class="home-stats"><span class="home-stat"><b>' + TOPICS.length + '</b> topics</span><span class="home-stat"><b>' + total + '</b> answers checked</span><span class="home-stat"><b>' + acc + '%</b> accuracy</span><span class="home-stat"><b>' + state.stats.streak + '</b> current streak</span></div>' +
       '</div>' +
@@ -2125,6 +2131,7 @@ function renderHome() {
         '<article class="feature-card"><div class="feature-ico area-mechanics">' + svgIcon('check') + '</div><h4>Exact answers</h4><p>Answers are in their simplest form. Where the working simplifies a fraction or surd, the unsimplified form is listed as an alternative too.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('calc') + '</div><h4>Calculator or no calculator</h4><p>Each question tells you whether a calculator is allowed. Non-calculator questions have exact answers you can get by hand. A calculator button opens the NumWorks simulator when you need it.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('puzzle') + '</div><h4>Problem solving</h4><p>Linked problems that join two topics, spot the mistake challenges, and which answer is wrong puzzles. They test your reasoning, not just the final number.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('pen') + '</div><h4>TMUA preparation</h4><p>Try multiple-choice questions in the style of the TMUA admissions test. A 320-question bank sorted by topic, plus fresh generated questions with worked solutions.<br><button type="button" class="btn ghost small" data-view="tmua" style="margin-top:10px">Open TMUA prep</button></p></article>' +
         '<article class="feature-card"><div class="feature-ico area-mechanics">' + svgIcon('pen') + '</div><h4>Test maker</h4><p>Build a paper from any mix of topics. Pick 5, 10, 15 or 20 questions, or choose Infinite to keep getting new questions until you stop.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('grid') + '</div><h4>Topic mix</h4><p>Choose exactly the topics you want to practise and switch between them in one set.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('review') + '</div><h4>Learn from mistakes</h4><p>After a wrong answer, Explain my mistake points to the likely misunderstanding. Step up moves you to a harder level as you improve, and a wrong answer steps back down. Progress is saved in this browser.</p></article>' +
