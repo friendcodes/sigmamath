@@ -1357,7 +1357,7 @@ geometryTemplates.push(function (r) {
   };
 });
 
-function addHard(list, fn) { fn.weight = 3; list.push(fn); }
+function addHard(list, fn) { fn.weight = 8; list.push(fn); }
 function wrongList(correct, list) {
   const seen = new Set([String(correct)]), out = [];
   (list || []).forEach(v => { if (v === null || v === undefined) return; const s = String(v); if (!seen.has(s)) { seen.add(s); out.push(s); } });
@@ -3295,9 +3295,11 @@ function buildBank() {
   bank = [];
   TOPICS.forEach(t => {
     const types = typesFor(t);
-    const used = types.map(() => 0), fails = types.map(() => 0), weights = types.map(x => x.w || 1);
+    const used = types.map(() => 0), weights = types.map(x => x.w || 1);
     const seen = new Set();
     const base = hashStr(t.id);
+    const warmQuota = Math.max(1, Math.round(t.count * 0.15));
+    const examTarget = t.count - warmQuota;
     let made = 0, attempt = 0;
     REAL_QUESTIONS.forEach((entry, i) => {
       if (entry.topicId !== t.id) return;
@@ -3307,30 +3309,69 @@ function buildBank() {
       seen.add(q.prompt + '|' + q.options[q.answer]);
       bank.push(q); made++;
     });
-    const cap = t.count * 600 + 500;
-    while (made < t.count && attempt < cap) {
-      let ti = 0;
-      for (let i = 1; i < types.length; i++) {
+    const cap = t.count * 900 + 1000;
+    const allIdx = types.map((x, i) => i);
+    const subCount = {};
+    types.forEach(x => { subCount[x.sub.id] = 0; });
+    REAL_QUESTIONS.forEach(entry => { if (entry.topicId === t.id && subCount[entry.subtopicId] !== undefined) subCount[entry.subtopicId]++; });
+    const step = (pool, wantExam) => {
+      const F = wantExam ? examFail : warmFail;
+      const dead = wantExam ? examDead : warmDead;
+      let ti = -1;
+      for (let k = 0; k < pool.length; k++) {
+        const i = pool[k];
+        if (dead[i]) continue;
+        if (ti === -1) { ti = i; continue; }
+        if (!wantExam) {
+          // Warmup fill: give empty subtopics a question first, then balance.
+          const ci = subCount[types[i].sub.id], ct = subCount[types[ti].sub.id];
+          if (ci !== ct) { if (ci < ct) ti = i; continue; }
+        }
         const li = used[i] / weights[i], lt = used[ti] / weights[ti];
         if (li < lt - 1e-9 || (Math.abs(li - lt) <= 1e-9 && weights[i] > weights[ti])) ti = i;
       }
-      if (used[ti] > 1e8) break;
+      if (ti === -1) return false;
       const type = types[ti];
       const seed = ((base + Math.imul(attempt + 1, 2654435761) + Math.imul(ti + 1, 40503)) >>> 0) || (attempt + 1);
       const r = U.rng(seed);
       attempt++;
       let def = null;
       try { def = type.tpl(r); } catch (e) { def = null; }
-      if (!def || !def.prompt) { fails[ti]++; if (fails[ti] >= 40) used[ti] = 1e9; continue; }
+      if (!def || !def.prompt) { if (++F[ti] >= 40) dead[ti] = true; return true; }
+      const d = def.difficulty || 2;
+      if (wantExam ? d < 4 : d > 3) { if (++F[ti] >= 40) dead[ti] = true; return true; }
       const key = def.prompt + '|' + def.correct;
-      if (seen.has(key)) { fails[ti]++; if (fails[ti] >= 40) used[ti] = 1e9; continue; }
+      if (seen.has(key)) { if (++F[ti] >= 40) dead[ti] = true; return true; }
+      F[ti] = 0;
       seen.add(key);
-      fails[ti] = 0;
       const q = build(t.id, type.sub, def, r);
       q.id = t.id + '-bank-' + (made + 1);
       q.source = 'bank';
       bank.push(q);
-      used[ti]++; made++;
+      used[ti]++; made++; subCount[type.sub.id] = (subCount[type.sub.id] || 0) + 1;
+      return true;
+    };
+    // 1. Fill most of the topic with exam-style questions (level 4-5).
+    let examFail = types.map(() => 0), examDead = types.map(() => false);
+    let warmFail = types.map(() => 0), warmDead = types.map(() => false);
+    let guard = 0;
+    while (made < examTarget && attempt < cap && guard++ < 400000) {
+      if (!step(allIdx, true)) break;
+    }
+    // 2. Fill the small warmup share (level 1-3), preferring the original warmup templates.
+    const warmIdx = allIdx.filter(i => weights[i] <= 1);
+    const warmPool = warmIdx.length ? warmIdx : allIdx;
+    warmFail = types.map(() => 0); warmDead = types.map(() => false);
+    guard = 0;
+    while (made < t.count && attempt < cap && guard++ < 200000) {
+      if (!step(warmPool, false)) break;
+    }
+    // 3. Safety fill: any question if a slot is still empty.
+    warmFail = types.map(() => 0); warmDead = types.map(() => false);
+    guard = 0;
+    while (made < t.count && attempt < cap && guard++ < 200000) {
+      if (!step(allIdx, false)) break;
+      if (!step(allIdx, true)) break;
     }
   });
   return bank;
@@ -3347,8 +3388,14 @@ function freshPool() {
 }
 function makeFresh() {
   const prevKey = state.current ? state.current.prompt + '|' + state.current.options[state.current.answer] : '';
-  const pool = freshPool();
-  for (let i = 0; i < 80 && pool.length; i++) {
+  let pool = freshPool();
+  if (state.diff !== 'all') {
+    const hard = pool.filter(x => (x.tpl.weight || 1) > 1);
+    const easy = pool.filter(x => (x.tpl.weight || 1) === 1);
+    if (state.diff !== 'warm' && hard.length) pool = hard;
+    else if (state.diff === 'warm' && easy.length) pool = easy;
+  }
+  for (let i = 0; i < 120 && pool.length; i++) {
     const type = pool[Math.floor(Math.random() * pool.length)];
     const r = U.rng(randomSeed());
     let def = null;
@@ -3359,6 +3406,7 @@ function makeFresh() {
     q.id = 'fresh-' + randomSeed();
     q.source = 'fresh';
     q.difficulty = def.difficulty || 2;
+    if (!inDiff(q)) continue;
     return q;
   }
   return null;
@@ -3400,7 +3448,7 @@ function fixCount(topicId, subtopicId) {
 
 /* ---------- view state and rendering ---------- */
 const state = {
-  topic: 'all', subtopic: 'all', mode: 'bank',
+  topic: 'all', subtopic: 'all', mode: 'bank', diff: 'all',
   current: null, bankPos: 0,
   wrongPicks: [], solved: false, correctNow: false,
   hintsShown: 0, solutionOpen: false, revealed: 1,
@@ -3416,8 +3464,9 @@ function subtopicName(topicId, subId) {
   const s = t.subtopics.filter(x => x.id === subId)[0];
   return s ? s.name : '';
 }
+function inDiff(q) { const d = q.difficulty || 2; return state.diff === 'all' || (state.diff === 'warm' ? d <= 3 : d === Number(state.diff)); }
 function bankList() {
-  const all = buildBank();
+  const all = buildBank().filter(inDiff);
   if (state.topic === 'all') return all;
   return all.filter(q => q.topicId === state.topic && (state.subtopic === 'all' || q.subtopicId === state.subtopic));
 }
@@ -3450,8 +3499,7 @@ function heroHtml() {
   const acc = progress.answered ? Math.round(100 * progress.firstTry / progress.answered) : 0;
   return '<header class="tmua-hero">' +
     '<div class="tmua-hero-copy"><span class="tmua-eyebrow">Admissions test</span>' +
-    '<h2>TMUA preparation</h2>' +
-    '<p>Practice the Test of Mathematics for University Admission. The bank has ' + REAL_QUESTIONS.length + ' real practice questions from the uploaded sheet and harder original multi-step questions. Each one is multiple choice and calculator-free, with hints and a worked solution.</p></div>' +
+    '<h2>TMUA preparation</h2></div>' +
     '<div class="tmua-hero-stats">' +
       '<div class="tmua-stat"><b>' + progress.answered + '</b><span>Answered</span></div>' +
       '<div class="tmua-stat"><b>' + acc + '%</b><span>First try</span></div>' +
@@ -3462,7 +3510,7 @@ function noteHtml() {
   return '<div class="tmua-note-card"><span class="tmua-note-tag">About the questions</span><p>' +
     '<b>Real questions:</b> <b>' + REAL_QUESTIONS.length + ' questions</b> come from the uploaded TMUA Practice Questions sheet. That sheet does not give the year or paper for them, so none is shown. We wrote our own hints and worked solutions for each one. ' +
     '<b>Original questions:</b> the other <b>' + (TOTAL - REAL_QUESTIONS.length) + ' questions</b> are written in the style of TMUA Paper 1 (Applications of Mathematical Knowledge) and Paper 2 (Mathematical Reasoning), using the 2026–27 content specification and the topic list of the 2016–2023 past papers. ' +
-    'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>. Many need two or more steps. Each question here uses 5 options, with one correct option; real TMUA questions can have 5 to 8.' +
+    'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>. Most are exam style (levels 4–5) and need two or more steps; the rest are warmup (levels 1–3). Each question here uses 5 options, with one correct option; real TMUA questions can have 5 to 8.' +
     '</p></div>';
 }
 function topicCardHtml(id, name, count, meta, fixes) {
@@ -3474,16 +3522,25 @@ function topicCardHtml(id, name, count, meta, fixes) {
     '</button>';
 }
 function setupHtml() {
-  const all = buildBank();
+  const full = buildBank();
+  const all = full.filter(inDiff);
   let h = '<section class="tmua-setup">';
   h += '<div class="tmua-field"><span class="tmua-field-label">Question source</span><div class="tmua-seg" role="radiogroup" aria-label="Question source">' +
-    '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'bank' ? ' on' : '') + '" data-tmua-mode="bank" aria-checked="' + (state.mode === 'bank') + '"><b>Question bank</b><span>' + all.length + ' original questions, sorted by subtopic</span></button>' +
+    '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'bank' ? ' on' : '') + '" data-tmua-mode="bank" aria-checked="' + (state.mode === 'bank') + '"><b>Question bank</b><span>' + all.length + ' questions, sorted by subtopic</span></button>' +
     '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'fresh' ? ' on' : '') + '" data-tmua-mode="fresh" aria-checked="' + (state.mode === 'fresh') + '"><b>New question</b><span>Fresh numbers every time, same question types</span></button>' +
     '</div></div>';
+  h += '<div class="tmua-field"><span class="tmua-field-label">Difficulty</span><div class="tmua-diff-picks" role="group" aria-label="Difficulty">';
+  const diffs = [['all', 'All levels', 'Mixed'], ['warm', 'Warmup', 'Level 1–3'], ['4', 'Level 4', 'Exam style'], ['5', 'Level 5', 'Exam style']];
+  diffs.forEach(d => {
+    const on = state.diff === d[0];
+    const n = d[0] === 'all' ? full.length : d[0] === 'warm' ? full.filter(q => (q.difficulty || 2) <= 3).length : full.filter(q => (q.difficulty || 2) === Number(d[0])).length;
+    h += '<button type="button" class="tmua-seg-btn tmua-diff-btn' + (on ? ' on' : '') + '" data-tmua-diff="' + d[0] + '" aria-pressed="' + on + '"><b>' + d[1] + '</b><span>' + d[2] + ' · ' + n + '</span></button>';
+  });
+  h += '</div></div>';
   h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><div class="tmua-topic-grid">';
-  h += topicCardHtml('all', 'Mixed practice', TOTAL, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
+  h += topicCardHtml('all', 'Mixed practice', all.length, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
   TOPICS.forEach(t => {
-    h += topicCardHtml(t.id, t.name, t.count, t.subtopics.length + ' subtopics', fixCount(t.id, null));
+    h += topicCardHtml(t.id, t.name, all.filter(q => q.topicId === t.id).length, t.subtopics.length + ' subtopics', fixCount(t.id, null));
   });
   h += '</div></div>';
   if (state.topic !== 'all') {
@@ -3592,7 +3649,7 @@ function actionsHtml(q) {
 }
 function cardHtml() {
   const q = state.current;
-  if (!q) return '<article class="tmua-card"><div class="empty-card inline"><h2>No question yet</h2><p>Pick a topic or subtopic above, then start again.</p></div></article>';
+  if (!q) return '<article class="tmua-card"><div class="empty-card inline"><h2>No question yet</h2><p>No question matches this topic and difficulty. Pick another topic or difficulty above.</p></div></article>';
   const t = TOPIC_BY_ID[q.topicId];
   let h = '<article class="tmua-card" id="tmuaCard">';
   h += '<div class="tmua-card-top"><div class="tmua-tags">' +
@@ -3602,7 +3659,7 @@ function cardHtml() {
       ? '<span class="pill tmua-source-pill tmua-real-pill" title="Real question from the uploaded TMUA Practice Questions sheet. The sheet does not state the year or paper.">Real TMUA question</span>'
       : '<span class="pill tmua-source-pill" title="Original question, written in the style of ' + (q.paper === 'Paper 2' ? 'TMUA Paper 2 (Mathematical Reasoning)' : 'TMUA Paper 1 (Applications of Mathematical Knowledge)') + ' from the 2016–2023 past papers and the content specification.">Original · ' + esc(q.paper) + ' style</span>') +
     '<span class="qstat-chip nocalc-chip">No calculator</span>' +
-    '<span class="qstat-chip tmua-diff-chip" title="Difficulty (decision load): 1 = routine, 5 = needs a new idea or a long chain of steps.">Level ' + (q.difficulty || 2) + '/5</span>' +
+    '<span class="qstat-chip tmua-diff-chip ' + ((q.difficulty || 2) >= 4 ? 'is-exam' : 'is-warmup') + '" title="Difficulty (decision load): 1 = routine, 5 = needs a new idea or a long chain of steps.">' + ((q.difficulty || 2) >= 4 ? 'Exam style' : 'Warmup') + ' · Level ' + (q.difficulty || 2) + '/5</span>' +
     (state.review ? '<span class="qstat-chip time-chip">Review</span>' : '') +
     '</div>' +
     '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Bank question' : q.source === 'real' ? 'Real question' : 'New question') + '</span></div>';
@@ -3652,6 +3709,12 @@ function setSubtopic(subId) {
   const t = TOPIC_BY_ID[state.topic];
   if (subId !== 'all' && !t.subtopics.some(s => s.id === subId)) return;
   state.subtopic = subId; state.review = false; state.current = null; state.bankPos = 0;
+  resetQuestionState(); ensureCurrent(); render();
+}
+function setDiff(diff) {
+  if (['all', 'warm', '4', '5'].indexOf(diff) === -1) return;
+  if (state.diff === diff) return;
+  state.diff = diff; state.review = false; state.current = null; state.bankPos = 0;
   resetQuestionState(); ensureCurrent(); render();
 }
 function setMode(mode) {
@@ -3731,6 +3794,8 @@ document.addEventListener('click', function (e) {
   if (subBtn) { setSubtopic(subBtn.getAttribute('data-tmua-subtopic')); return; }
   const modeBtn = t.closest('[data-tmua-mode]');
   if (modeBtn) { setMode(modeBtn.getAttribute('data-tmua-mode')); return; }
+  const diffBtn = t.closest('[data-tmua-diff]');
+  if (diffBtn) { setDiff(diffBtn.getAttribute('data-tmua-diff')); return; }
   const optBtn = t.closest('[data-tmua-opt]');
   if (optBtn) { pickOption(Number(optBtn.getAttribute('data-tmua-opt'))); return; }
   if (t.closest('[data-tmua-hint]')) {

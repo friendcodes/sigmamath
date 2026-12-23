@@ -1516,6 +1516,9 @@ body.report-open { overflow: hidden; }
 
 /* TMUA: difficulty chip, real-question pill and graph options */
 .tmua-diff-chip { background: var(--pure-soft); color: var(--pure-ink); border-color: var(--pure-mid); }
+.tmua-diff-chip.is-exam { background: var(--y1-soft); color: var(--y1-ink); border-color: var(--y1-mid); }
+.tmua-diff-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.tmua-diff-btn { padding: 8px 12px; border-radius: 13px; }
 .tmua-real-pill { background: var(--good-soft); color: var(--ink); border-color: var(--good); }
 .mc-options.is-graphic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mc-options.is-graphic .mc-option { align-items: flex-start; }
