@@ -67,21 +67,38 @@ function numWrongs(correct, extras) {
   for (let d = 1; out.length < 6 && d < 40; d++) { add(correct + d); add(correct - d); }
   return out.slice(0, 4);
 }
-function build(topicId, def, r) {
+function hintsFor(def) {
+  if (Array.isArray(def.hints) && def.hints.length) return def.hints;
+  const s0 = (def.steps || [])[0] || {};
+  const s1 = (def.steps || [])[1] || {};
+  const out = [];
+  if (s0.lead) out.push({ text: s0.lead });
+  if (s0.tex) out.push({ text: 'Start your working like this:', tex: s0.tex });
+  else if (s1.lead) out.push({ text: s1.lead });
+  if (!out.length) out.push({ text: 'Write down the information in the question, then choose the formula that links it to the answer.' });
+  if (out.length < 2) out.push({ text: 'Try a quick estimate or test a simple value to rule out some options.' });
+  return out.slice(0, 3);
+}
+function build(topicId, sub, def, r) {
   const correct = String(def.correct);
   const seen = new Set([correct]), wrongs = [];
   (def.wrongs || []).forEach(w => { const s = String(w); if (!seen.has(s)) { seen.add(s); wrongs.push(s); } });
   let d = 1;
   while (wrongs.length < 4) {
-    const s = correct + ' ' + (d % 2 ? '+' : '-') + ' ' + Math.ceil(d / 2);
+    let s;
+    if (/^-?\d+$/.test(correct)) s = String(Number(correct) + (wrongs.length % 2 === 0 ? 1 : -1) * Math.ceil((wrongs.length + 1) / 2));
+    else s = wrongs.length === 0 ? '\\text{None of these}' : String(d);
     if (!seen.has(s)) { seen.add(s); wrongs.push(s); }
     d++;
   }
   const opts = [{ tex: correct, ok: true }].concat(wrongs.slice(0, 4).map(tex => ({ tex, ok: false })));
   for (let i = opts.length - 1; i > 0; i--) { const j = r.int(0, i), t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
+  const paper = (topicId === 'logic' || (topicId === 'number' && sub.id === 'num-proof')) ? 'Paper 2' : 'Paper 1';
   return {
-    topicId, prompt: def.prompt, tex: def.tex || '', options: opts.map(o => o.tex),
-    answer: opts.findIndex(o => o.ok), steps: def.steps || [], difficulty: def.difficulty || 2,
+    topicId, subtopicId: sub.id, subtopic: sub.name,
+    prompt: def.prompt, tex: def.tex || '', options: opts.map(o => o.tex),
+    answer: opts.findIndex(o => o.ok), steps: def.steps || [], hints: hintsFor(def),
+    difficulty: def.difficulty || 2, paper,
   };
 }
 function isPrime(n) { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; }
@@ -252,7 +269,7 @@ const diffTemplates = [
     return {
       prompt: 'Find the gradient of $y = ' + f + '$ at the point where $x = ' + x0 + '$.',
       tex: 'y = ' + f, correct: fracTex(num, den),
-      wrongs: [fracTex(-num, den), fracTex(a - b, x0 + b), fracTex(num, x0 + b + 1), fracTex(2 * num, den), fracTex(a - b, x0 + b + 1)],
+      wrongs: [fracTex(-num, den), fracTex(a - b, x0 + b), fracTex(num, x0 + b + 1), fracTex(2 * num, den), fracTex(a - b, x0 + b + 1), fracTex(-num, den * 2), fracTex(num, den * 2)],
       steps: [
         { lead: 'Use the quotient rule with $u = x + ' + a + '$ and $v = x + ' + b + '$', tex: '\\frac{dy}{dx} = \\frac{v \\cdot 1 - u \\cdot 1}{v^{2}} = \\frac{' + num + '}{(x ' + (b >= 0 ? '+ ' + b : '- ' + (-b)) + ')^{2}}' },
         { lead: 'Substitute $x = ' + x0 + '$', tex: '\\frac{dy}{dx} = \\frac{' + num + '}{' + den + '} = ' + fracTex(num, den) },
@@ -336,7 +353,7 @@ const integrationTemplates = [
     };
   },
   function (r) {
-    const k = r.int(2, 6), ans = fracTex(k * k * k, 3);
+    const k = r.int(2, 8), ans = fracTex(k * k * k, 3);
     return {
       prompt: 'Find the area of the region bounded by the curve $y = x^{2}$, the $x$-axis, and the lines $x = 0$ and $x = ' + k + '$.',
       tex: '\\int_{0}^{' + k + '} x^{2}\\,dx', correct: ans,
@@ -363,11 +380,11 @@ const integrationTemplates = [
     };
   },
   function (r) {
-    const q = r.int(1, 2), num = Math.pow(q + 1, 3) - Math.pow(q, 3), ans = fracTex(num, 3);
+    const q = r.int(1, 8), num = Math.pow(q + 1, 3) - Math.pow(q, 3), ans = fracTex(num, 3);
     return {
       prompt: 'Evaluate $\\int_{0}^{1} (x + ' + q + ')^{2}\\,dx$.',
       tex: '\\int_{0}^{1} (x + ' + q + ')^{2}\\,dx', correct: ans,
-      wrongs: [fracTex(Math.pow(q + 1, 3), 3), fracTex(num, 2), String(num), fracTex(2 * num, 3), fracTex(q + 1, 3)],
+      wrongs: [fracTex(Math.pow(q + 1, 3), 3), fracTex(num, 2), String(num), fracTex(2 * num, 3), fracTex(q * q, 3)],
       steps: [
         { lead: 'Integrate using the chain rule in reverse', tex: '\\int (x + ' + q + ')^{2}\\,dx = \\frac{(x + ' + q + ')^{3}}{3}' },
         { lead: 'Substitute the limits', tex: '\\frac{' + (q + 1) + '^{3} - ' + q + '^{3}}{3} = ' + ans },
@@ -427,7 +444,7 @@ const trigTemplates = [
     };
   },
   function (r) {
-    const tri = r.pick(TRIPLES), p = tri[0], hyp = tri[2];
+    const tri = r.pick([[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [20, 21, 29], [9, 40, 41]]), p = tri[0], hyp = tri[2];
     const num = hyp * hyp - 2 * p * p, den = hyp * hyp, ans = fracTex(num, den);
     return {
       prompt: 'Given that $\\sin\\theta = ' + fracTex(p, hyp) + '$, find the exact value of $\\cos 2\\theta$.',
@@ -440,7 +457,7 @@ const trigTemplates = [
     };
   },
   function (r) {
-    const tri = r.pick([[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15]]);
+    const tri = r.pick([[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15], [7, 24, 25], [20, 21, 29]]);
     const a = tri[0], b = tri[1], R = tri[2];
     return {
       prompt: 'Find the maximum value of $' + a + '\\sin x + ' + b + '\\cos x$ as $x$ varies.',
@@ -468,7 +485,8 @@ const inequalityTemplates = [
     };
   },
   function (r) {
-    const a = r.int(-2, 4), b = r.int(1, 4), c = a - b, d = a + b;
+    const a = r.int(1, 4); let b = r.int(1, 4); if (b === a) b = a + 1;
+    const c = a - b, d = a + b;
     return {
       prompt: 'Solve the inequality $|x - ' + a + '| < ' + b + '$.',
       tex: '|x - ' + a + '| < ' + b, correct: c + ' < x < ' + d,
@@ -1033,24 +1051,387 @@ const probTemplates = [
   },
 ];
 
-/* ---------- topics, sorted alphabetically by name ---------- */
+/* ---------- extra templates for question-type variety ---------- */
+
+/* Coordinate geometry: centre of a circle from its equation */
+coordTemplates.push(function (r) {
+  const p = r.int(-4, 4), q = r.int(-4, 4), rad = r.int(2, 6);
+  const D = -2 * p, E = -2 * q, C = p * p + q * q - rad * rad;
+  const eq = 'x^{2} + y^{2}' + term(D, 1, 'x') + term(E, 1, 'y') + term(C, 0) + ' = 0';
+  const px = p >= 0 ? '- ' + p : '+ ' + (-p), qy = q >= 0 ? '- ' + q : '+ ' + (-q);
+  return {
+    prompt: 'The circle with equation $' + eq + '$ has centre $(a, b)$. Find $a + b$.',
+    tex: eq, correct: String(p + q),
+    wrongs: numWrongs(p + q, [-(p + q), 2 * (p + q), p * q, p + q + 1, -p + q]),
+    steps: [
+      { lead: 'Complete the square in $x$ and $y$ to write the circle as $(x - a)^{2} + (y - b)^{2} = r^{2}$.', tex: '(x ' + px + ')^{2} + (y ' + qy + ')^{2} = ' + (rad * rad) },
+      { lead: 'Read off the centre, then add its coordinates.', tex: 'a = ' + p + ', \\quad b = ' + q + ' \\Rightarrow a + b = ' + (p + q) },
+    ],
+  };
+});
+
+/* Sequences: GP nth term, sum to infinity, periodic recurrence */
+sequenceTemplates.push(function (r) {
+  const a = r.int(1, 5), ratio = r.pick([2, 3]), n = r.int(4, 6);
+  const un = a * Math.pow(ratio, n - 1);
+  return {
+    prompt: 'A geometric sequence has first term $' + a + '$ and common ratio $' + ratio + '$. Find the $' + n + '$th term.',
+    tex: 'u_n = ar^{n-1}', correct: String(un),
+    wrongs: numWrongs(un, [a * Math.pow(ratio, n), a * ratio * (n - 1), un / ratio, un + ratio, a + (n - 1) * ratio]),
+    steps: [
+      { lead: 'Use $u_n = ar^{n-1}$', tex: 'u_{' + n + '} = ' + a + ' \\times ' + ratio + '^{' + (n - 1) + '} = ' + un },
+    ],
+  };
+});
+sequenceTemplates.push(function (r) {
+  const a = r.int(2, 12), ratio = r.pick([[1, 2], [1, 3], [2, 3], [1, 4], [3, 4]]);
+  const rn = ratio[0], rd = ratio[1], ans = fracTex(a * rd, rd - rn);
+  return {
+    prompt: 'A geometric sequence has first term $' + a + '$ and common ratio $\\frac{' + rn + '}{' + rd + '}$. Find the sum to infinity.',
+    tex: 'S_\\infty = \\frac{a}{1 - r}', correct: ans,
+    wrongs: [fracTex(a * rd, rd + rn), fracTex(a * rn, rd - rn), fracTex(a, rd - rn), fracTex(2 * a * rd, rd - rn), fracTex(a * rn, rd + rn), String(a)],
+    steps: [
+      { lead: 'The sum to infinity exists because $|r| < 1$. Use $S_\\infty = \\frac{a}{1 - r}$.', tex: 'S_\\infty = \\frac{' + a + '}{1 - \\frac{' + rn + '}{' + rd + '}} = ' + ans },
+    ],
+  };
+});
+sequenceTemplates.push(function (r) {
+  const a = r.int(1, 6), b = r.int(1, 6), n = r.pick([22, 24, 26, 30, 32, 36]);
+  const per = [a, b, b - a, -a, -b, a - b];
+  const val = per[(n - 1) % 6];
+  return {
+    prompt: 'A sequence is defined by $u_1 = ' + a + '$, $u_2 = ' + b + '$, and $u_{n+2} = u_{n+1} - u_n$. Find $u_{' + n + '}$.',
+    tex: 'u_{n+2} = u_{n+1} - u_n', correct: String(val),
+    wrongs: numWrongs(val, [a, b, -val, per[((n - 1) % 6 + 1) % 6], val + 1, b - a]),
+    steps: [
+      { lead: 'Write out the first few terms and look for a pattern.', tex: 'u_1 = ' + a + ', \\; u_2 = ' + b + ', \\; u_3 = ' + (b - a) + ', \\; u_4 = ' + (-a) + ', \\; u_5 = ' + (-b) + ', \\; u_6 = ' + (a - b) + ', \\; u_7 = ' + a },
+      { lead: 'The sequence repeats every 6 terms.', tex: 'u_{' + n + '} = u_{' + (((n - 1) % 6) + 1) + '} = ' + val },
+    ],
+  };
+});
+
+/* Differentiation: product rule and normal gradient */
+diffTemplates.push(function (r) {
+  const a = r.int(-3, 3), b = r.int(-4, 4), x0 = r.pick([1, 2, 3, -1, -2]);
+  const y0 = x0 * x0 + b, y1 = 2 * x0, val = y0 + (x0 + a) * y1;
+  const u = 'x ' + (a >= 0 ? '+ ' + a : '- ' + (-a)), v = 'x^{2} ' + (b >= 0 ? '+ ' + b : '- ' + (-b));
+  return {
+    prompt: 'Given $y = (' + u + ')(' + v + ')$, find $\\frac{dy}{dx}$ at $x = ' + x0 + '$.',
+    tex: 'y = (' + u + ')(' + v + ')', correct: String(val),
+    wrongs: numWrongs(val, [y1, y0, y0 * y1, (x0 + a) * y1, -val]),
+    steps: [
+      { lead: 'Use the product rule: if $y = uv$ then $\\frac{dy}{dx} = u\\frac{dv}{dx} + v\\frac{du}{dx}$.', tex: '\\frac{dy}{dx} = ' + y1 + '(' + u + ') + (' + v + ')' },
+      { lead: 'Substitute $x = ' + x0 + '$', tex: '\\frac{dy}{dx} = ' + y1 + '\\times (' + (x0 + a) + ') + ' + y0 + ' = ' + val },
+    ],
+  };
+});
+diffTemplates.push(function (r) {
+  const a = r.int(1, 4), x0 = r.pick([-2, -1, 1, 2]);
+  const g = 2 * a * x0, m = fracTex(-1, g);
+  return {
+    prompt: 'The curve $y = ' + a + 'x^{2}$ has a tangent at the point where $x = ' + x0 + '$. Find the gradient of the normal at this point.',
+    tex: 'y = ' + a + 'x^{2}', correct: m,
+    wrongs: [fracTex(1, g), String(g), fracTex(-1, a * x0 * x0), String(-g), fracTex(-2, a * x0), fracTex(1, g * 2), fracTex(-1, g * 2)],
+    steps: [
+      { lead: 'Differentiate to get the gradient of the tangent.', tex: '\\frac{dy}{dx} = ' + (2 * a) + 'x \\;\\Rightarrow\\; m_{\\text{tangent}} = ' + (2 * a) + '(' + x0 + ') = ' + g },
+      { lead: 'The normal is perpendicular to the tangent, so its gradient is $-\\frac{1}{m}$.', tex: 'm_{\\text{normal}} = -\\frac{1}{(' + g + ')} = ' + m },
+    ],
+  };
+});
+
+/* Integration: reverse chain rule with a linear inner function */
+integrationTemplates.push(function (r) {
+  const k = r.int(1, 7), num = Math.pow(2 * k + 1, 3) - 1, ans = fracTex(num, 6);
+  return {
+    prompt: 'Evaluate $\\int_{0}^{' + k + '} (2x + 1)^{2}\\,dx$.',
+    tex: '\\int_{0}^{' + k + '} (2x + 1)^{2}\\,dx', correct: ans,
+    wrongs: [fracTex(num, 3), fracTex(num, 2), fracTex(num, 12), fracTex(Math.pow(2 * k + 1, 3), 6), fracTex(2 * k + 1, 6)],
+    steps: [
+      { lead: 'Reverse the chain rule. The inner function $2x + 1$ has derivative 2, so divide by 2 as well as by 3.', tex: '\\int (2x + 1)^{2}\\,dx = \\frac{(2x + 1)^{3}}{6}' },
+      { lead: 'Substitute the limits', tex: '\\left[\\frac{(2x + 1)^{3}}{6}\\right]_{0}^{' + k + '} = \\frac{' + (2 * k + 1) + '^{3} - 1^{3}}{6} = ' + ans },
+    ],
+  };
+});
+
+/* Trigonometry: trig equation with two solutions in 0 to 360 */
+trigTemplates.push(function (r) {
+  const cases = [
+    { fn: '\\sin', val: '\\frac{1}{2}', a: 30, a2: 150 },
+    { fn: '\\cos', val: '\\frac{1}{2}', a: 60, a2: 300 },
+    { fn: '\\sin', val: '\\frac{\\sqrt{3}}{2}', a: 60, a2: 120 },
+    { fn: '\\cos', val: '-\\frac{1}{2}', a: 120, a2: 240 },
+    { fn: '\\sin', val: '-\\frac{1}{2}', a: 210, a2: 330 },
+    { fn: '\\cos', val: '\\frac{\\sqrt{3}}{2}', a: 30, a2: 330 },
+  ];
+  const c = r.pick(cases);
+  return {
+    prompt: 'Solve $' + c.fn + ' x = ' + c.val + '$ for $0^\\circ \\le x < 360^\\circ$. Find the sum of all solutions, in degrees.',
+    tex: c.fn + ' x = ' + c.val, correct: String(c.a + c.a2),
+    wrongs: numWrongs(c.a + c.a2, [c.a, c.a2, c.a + c.a2 + 30, 180, Math.abs(c.a2 - c.a) * 2]),
+    steps: [
+      { lead: 'Find the first solution, then use the symmetry of the trig graph to find the second solution in the range.', tex: 'x = ' + c.a + '^\\circ \\quad \\text{and} \\quad x = ' + c.a2 + '^\\circ' },
+      { lead: 'Add the two solutions', tex: c.a + ' + ' + c.a2 + ' = ' + (c.a + c.a2) },
+    ],
+  };
+});
+
+/* Inequalities: quadratic already expanded, answer outside the roots */
+inequalityTemplates.push(function (r) {
+  const a = r.int(-3, 2), b = a + r.int(2, 5);
+  const poly = quadTex(1, -(a + b), a * b);
+  return {
+    prompt: 'Solve the inequality $' + poly + ' > 0$.',
+    tex: poly + ' > 0', correct: 'x < ' + a + ' \\text{ or } x > ' + b,
+    wrongs: [a + ' < x < ' + b, 'x < ' + b + ' \\text{ or } x > ' + a, a + ' \\le x \\le ' + b, 'x > ' + b, 'x < ' + a],
+    steps: [
+      { lead: 'Factorise to find the critical values.', tex: factorTex(a) + factorTex(b) + ' > 0' },
+      { lead: 'The parabola opens upwards, so the product is positive outside the roots.', tex: 'x < ' + a + ' \\text{ or } x > ' + b },
+    ],
+  };
+});
+
+/* Functions: reflections and horizontal stretch of a point */
+functionTemplates.push(function (r) {
+  const x0 = r.pick([-4, -3, -2, -1, 1, 2, 3, 4]), y0 = r.pick([-4, -3, -2, -1, 1, 2, 3, 4]);
+  const kind = r.pick(['reflect-y', 'reflect-x', 'stretch-x']);
+  let nx, ny, expr, rule;
+  if (kind === 'reflect-y') { nx = String(-x0); ny = String(y0); expr = 'y = f(-x)'; rule = 'Under the reflection $y = f(-x)$, each point $(x, y)$ maps to $(-x, y)$.'; }
+  else if (kind === 'reflect-x') { nx = String(x0); ny = String(-y0); expr = 'y = -f(x)'; rule = 'Under the reflection $y = -f(x)$, each point $(x, y)$ maps to $(x, -y)$.'; }
+  else { nx = fracTex(x0, 2); ny = String(y0); expr = 'y = f(2x)'; rule = 'For $y = f(2x)$, the $x$-coordinate is divided by 2 and the $y$-coordinate stays the same.'; }
+  const ans = '(' + nx + ', ' + ny + ')';
+  return {
+    prompt: 'The graph $y = f(x)$ passes through $(' + x0 + ', ' + y0 + ')$. Find the image of this point on the graph $' + expr + '$.',
+    tex: expr, correct: ans,
+    wrongs: ['(' + x0 + ', ' + y0 + ')', '(' + (-x0) + ', ' + (-y0) + ')', '(' + y0 + ', ' + x0 + ')', '(' + (x0 + 1) + ', ' + y0 + ')', '(' + x0 + ', ' + (y0 + 1) + ')'],
+    steps: [
+      { lead: rule, tex: '(' + x0 + ', ' + y0 + ') \\mapsto ' + ans },
+    ],
+  };
+});
+
+/* Exponentials and logs: log laws and solving a log equation */
+expLogTemplates.push(function (r) {
+  const p = r.int(2, 6), q = r.int(1, 5), k = r.pick([2, 3]), m = r.pick([1, 2]);
+  const ans = k * p - m * q, yName = 'y' + (m === 1 ? '' : '^{' + m + '}');
+  return {
+    prompt: 'Given that $\\log_a x = ' + p + '$ and $\\log_a y = ' + q + '$, find $\\log_a\\left(\\frac{x^{' + k + '}}{' + yName + '}\\right)$.',
+    tex: '\\log_a x = ' + p + ', \\quad \\log_a y = ' + q, correct: String(ans),
+    wrongs: numWrongs(ans, [k * p + m * q, p - q, Math.pow(p, k) - Math.pow(q, m), k * p - q, p * q]),
+    steps: [
+      { lead: 'Use the log laws: $\\log(x^{k}) = k\\log x$ and $\\log\\frac{x}{y} = \\log x - \\log y$.', tex: '\\log_a\\left(\\frac{x^{' + k + '}}{' + yName + '}\\right) = ' + k + '\\log_a x - ' + m + '\\log_a y' },
+      { lead: 'Substitute the given values', tex: '= ' + k + '(' + p + ') - ' + m + '(' + q + ') = ' + ans },
+    ],
+  };
+});
+expLogTemplates.push(function (r) {
+  const k = r.pick([2, 3]), a = r.int(2, 3), c = r.int(1, 6), val = Math.pow(k, a) - c;
+  if (val <= 0) return null;
+  return {
+    prompt: 'Solve $\\ln(x + ' + c + ') = ' + a + '\\ln ' + k + '$.',
+    tex: '\\ln(x + ' + c + ') = ' + a + '\\ln ' + k, correct: String(val),
+    wrongs: numWrongs(val, [Math.pow(k, a) + c, a * k - c, k + c, Math.pow(k, a), val - c]),
+    steps: [
+      { lead: 'Write $' + a + '\\ln ' + k + '$ as $\\ln(' + k + '^{' + a + '})$, then remove the logarithms.', tex: 'x + ' + c + ' = ' + k + '^{' + a + '} = ' + Math.pow(k, a) },
+      { lead: 'Solve for $x$', tex: 'x = ' + Math.pow(k, a) + ' - ' + c + ' = ' + val },
+    ],
+  };
+});
+
+/* Number theory: parity proof and counterexample */
+numberTemplates.push(function (r) {
+  const kinds = [
+    { expr: 'n^{2} + n', why: 'Factorise: $n^{2} + n = n(n + 1)$. These are consecutive integers, so one of them is even. The product is always even.', div: '2', wrongs: ['3', '4', '5', '6'] },
+    { expr: 'n^{3} - n', why: 'Factorise: $n^{3} - n = (n - 1)n(n + 1)$. These are three consecutive integers. One is a multiple of 3 and at least one is even, so the product is always a multiple of 6.', div: '6', wrongs: ['4', '5', '8', '9'] },
+    { expr: 'n^{2} + n + 2', why: 'Since $n(n + 1)$ is always even, adding 2 keeps the expression even. So it is always even. It is not always a multiple of 4: $n = 3$ gives $14$.', div: '2', wrongs: ['3', '4', '5', '8'] },
+  ];
+  const c = r.pick(kinds);
+  return {
+    prompt: 'For every integer $n$, the expression $' + c.expr + '$ is always divisible by which number?',
+    tex: c.expr, correct: c.div, wrongs: c.wrongs,
+    steps: [
+      { lead: c.why, tex: c.expr + ' \\equiv 0 \\pmod{' + c.div + '}' },
+    ],
+  };
+});
+const COUNTER = [
+  { stmt: 'Every prime number is odd', ans: '2', wrongs: ['3', '5', '7', '11'], why: '2 is prime and it is even. So not every prime number is odd.' },
+  { stmt: 'Every odd number is prime', ans: '1', wrongs: ['3', '5', '7', '11'], why: '1 is odd and it is not prime. So not every odd number is prime.' },
+  { stmt: 'Every multiple of 3 is odd', ans: '6', wrongs: ['3', '9', '15', '21'], why: '6 = 3 x 2 is a multiple of 3 and it is even.' },
+  { stmt: 'Every prime number is greater than 2', ans: '2', wrongs: ['3', '5', '7', '11'], why: '2 is prime, and 2 is not greater than 2.' },
+];
+numberTemplates.push(function (r) {
+  const c = r.pick(COUNTER);
+  return {
+    prompt: 'Which number is a counterexample to the statement "' + c.stmt + '"?',
+    correct: c.ans, wrongs: c.wrongs.slice(),
+    steps: [
+      { lead: c.why, tex: c.ans + ' \\text{ is a counterexample}' },
+    ],
+  };
+});
+
+/* Optimisation: fixed area, and a related rate for area */
+optTemplates.push(function (r) {
+  const s = r.int(3, 9), A = s * s;
+  return {
+    prompt: 'A rectangle has area $' + A + '$ cm$^{2}$. Find the smallest possible perimeter, in cm.',
+    tex: 'A = ' + A, correct: String(4 * s),
+    wrongs: numWrongs(4 * s, [2 * s + 2 * A, A, 2 * s, 4 * s + 2, 2 * s * 2]),
+    steps: [
+      { lead: 'For a fixed area, the perimeter is smallest when the rectangle is a square.', tex: 's = \\sqrt{' + A + '} = ' + s },
+      { lead: 'The perimeter of the square is $4s$', tex: 'P = 4 \\times ' + s + ' = ' + (4 * s) },
+    ],
+  };
+});
+optTemplates.push(function (r) {
+  const x0 = r.int(2, 6), k = r.int(2, 5), val = 2 * x0 * k, unit = ' \\text{ cm}^{2}\\text{/s}';
+  return {
+    prompt: 'The side length $x$ of a square increases at a constant rate of $' + k + '$ cm per second. Find the rate of increase of the area when $x = ' + x0 + '$ cm.',
+    tex: 'A = x^{2}, \\quad \\frac{dx}{dt} = ' + k, correct: String(val) + unit,
+    wrongs: [String(x0 * k) + unit, String(x0 * x0 * k) + unit, String(2 * x0) + unit, String(2 * k) + unit, String(4 * x0 * k) + unit],
+    steps: [
+      { lead: 'Differentiate $A = x^{2}$ with respect to $t$ using the chain rule.', tex: '\\frac{dA}{dt} = 2x\\frac{dx}{dt}' },
+      { lead: 'Substitute $x = ' + x0 + '$ and $\\frac{dx}{dt} = ' + k + '$', tex: '\\frac{dA}{dt} = 2(' + x0 + ')(' + k + ') = ' + val + unit },
+    ],
+  };
+});
+
+/* Probability and statistics: mean, and at least one */
+probTemplates.push(function (r) {
+  const arr = [];
+  let sum = 0;
+  for (let i = 0; i < 4; i++) { const v = r.int(3, 18); arr.push(v); sum += v; }
+  let fifth = (5 - (sum % 5)) % 5;
+  if (fifth === 0) fifth = 5;
+  arr.push(fifth);
+  const total = sum + fifth, m = total / 5;
+  return {
+    prompt: 'Find the mean of these numbers: $' + arr.join(', ') + '$.',
+    tex: arr.join(', \\quad '), correct: String(m),
+    wrongs: numWrongs(m, [m + 1, m - 1, total, Math.max(1, Math.round(total / 4)), m + 2]),
+    steps: [
+      { lead: 'Add the numbers', tex: arr.join(' + ') + ' = ' + total },
+      { lead: 'Divide by how many numbers there are (5)', tex: '\\text{mean} = \\frac{' + total + '}{5} = ' + m },
+    ],
+  };
+});
+probTemplates.push(function (r) {
+  const n = r.int(2, 5), p2 = Math.pow(2, n), ans = fracTex(p2 - 1, p2);
+  return {
+    prompt: 'A fair coin is flipped $' + n + '$ times. Find the probability of getting at least one head.',
+    tex: 'P(\\text{at least one head}) = 1 - P(\\text{no heads})', correct: ans,
+    wrongs: [fracTex(1, p2), fracTex(p2 - 1, p2 + 1), fracTex(1, 2), fracTex(Math.pow(2, n - 1), p2 + 1), fracTex(n, p2 + 2)],
+    steps: [
+      { lead: 'Use the complement: "at least one head" is the opposite of "no heads".', tex: 'P(\\text{no heads}) = \\left(\\frac{1}{2}\\right)^{' + n + '} = \\frac{1}{' + p2 + '}' },
+      { lead: 'Subtract from 1', tex: 'P(\\text{at least one head}) = 1 - \\frac{1}{' + p2 + '} = ' + ans },
+    ],
+  };
+});
+
+/* Polynomials: find n from a binomial coefficient */
+polyTemplates.push(function (r) {
+  const n = r.int(4, 8), val = U.nCr(n, 2);
+  return {
+    prompt: 'In the expansion of $(1 + x)^{n}$ the coefficient of $x^{2}$ is $' + val + '$. Find $n$.',
+    tex: '\\binom{n}{2} = ' + val, correct: String(n),
+    wrongs: numWrongs(n, [val, n + 1, n - 1, 2 * n, n + 2]),
+    steps: [
+      { lead: 'The coefficient of $x^{2}$ is $\\binom{n}{2} = \\frac{n(n - 1)}{2}$.', tex: '\\frac{n(n - 1)}{2} = ' + val },
+      { lead: 'Solve the quadratic $n^{2} - n - ' + (2 * val) + ' = 0$ and take the positive integer root.', tex: '(n - ' + n + ')(n + ' + (n - 1) + ') = 0 \\Rightarrow n = ' + n },
+    ],
+  };
+});
+
+/* Geometry: arc length of a sector in degrees */
+geometryTemplates.push(function (r) {
+  const rad = r.int(2, 10), deg = r.pick([90, 180, 270]), ans = piFrac(rad * deg, 180);
+  return {
+    prompt: 'A sector of a circle has radius $' + rad + '$ cm and angle $' + deg + '^\\circ$. Find the length of its arc, in terms of $\\pi$.',
+    tex: 'r = ' + rad + ', \\quad \\theta = ' + deg + '^\\circ', correct: ans,
+    wrongs: [piFrac(rad * rad * deg, 360), piFrac(rad * deg, 360), piFrac(rad * deg, 90), piFrac((rad + 1) * deg, 180), piFrac(2 * rad * rad * deg, 360)],
+    steps: [
+      { lead: 'Use arc length $= \\frac{\\theta}{360} \\times 2\\pi r$.', tex: '\\frac{' + deg + '}{360} \\times 2\\pi \\times ' + rad + ' = ' + ans },
+    ],
+  };
+});
+
+/* ---------- topics, subtopics and question types ---------- */
+
 const TOPICS = [
-  { id: 'coord', name: 'Coordinate Geometry', count: 18, templates: coordTemplates },
-  { id: 'diff', name: 'Differentiation', count: 28, templates: diffTemplates },
-  { id: 'explog', name: 'Exponentials & Logarithms', count: 22, templates: expLogTemplates },
-  { id: 'functions', name: 'Functions & Graphs', count: 20, templates: functionTemplates },
-  { id: 'geometry', name: 'Geometry', count: 18, templates: geometryTemplates },
-  { id: 'inequalities', name: 'Inequalities', count: 22, templates: inequalityTemplates },
-  { id: 'integration', name: 'Integration', count: 36, templates: integrationTemplates },
-  { id: 'logic', name: 'Logic & Proof', count: 8, templates: logicTemplates },
-  { id: 'number', name: 'Number Theory & Proof', count: 20, templates: numberTemplates },
-  { id: 'opt', name: 'Optimisation & Calculus Applications', count: 12, templates: optTemplates },
-  { id: 'poly', name: 'Polynomials & Binomial', count: 30, templates: polyTemplates },
-  { id: 'prob', name: 'Probability, Combinatorics & Statistics', count: 18, templates: probTemplates },
-  { id: 'sequences', name: 'Sequences & Series', count: 40, templates: sequenceTemplates },
-  { id: 'trig', name: 'Trigonometry', count: 28, templates: trigTemplates },
+  { id: 'coord', name: 'Coordinate Geometry', count: 18, subtopics: [
+    { id: 'coord-dist', name: 'Distance & midpoint', templates: [coordTemplates[0], coordTemplates[2]] },
+    { id: 'coord-lines', name: 'Straight lines', templates: [coordTemplates[1], coordTemplates[4]] },
+    { id: 'coord-circles', name: 'Circles', templates: [coordTemplates[3], coordTemplates[5]] },
+  ] },
+  { id: 'diff', name: 'Differentiation', count: 28, subtopics: [
+    { id: 'diff-poly', name: 'Gradients & polynomial calculus', templates: [diffTemplates[0], diffTemplates[3]] },
+    { id: 'diff-rules', name: 'Product, quotient & chain rules', templates: [diffTemplates[1], diffTemplates[4], diffTemplates[5]] },
+    { id: 'diff-stat', name: 'Stationary points, tangents & normals', templates: [diffTemplates[2], diffTemplates[6]] },
+  ] },
+  { id: 'explog', name: 'Exponentials & Logarithms', count: 22, subtopics: [
+    { id: 'exp-models', name: 'Exponential equations & models', templates: [expLogTemplates[0], expLogTemplates[3]] },
+    { id: 'exp-laws', name: 'Laws of logarithms', templates: [expLogTemplates[2], expLogTemplates[5]] },
+    { id: 'exp-solve', name: 'Solving log & ln equations', templates: [expLogTemplates[1], expLogTemplates[4], expLogTemplates[6]] },
+  ] },
+  { id: 'functions', name: 'Functions & Graphs', count: 20, subtopics: [
+    { id: 'func-comp', name: 'Functions, composites & inverses', templates: [functionTemplates[0], functionTemplates[4]] },
+    { id: 'func-quad', name: 'Quadratics & the discriminant', templates: [functionTemplates[1], functionTemplates[2]] },
+    { id: 'func-graphs', name: 'Graph transformations', templates: [functionTemplates[3], functionTemplates[5]] },
+  ] },
+  { id: 'geometry', name: 'Geometry', count: 18, subtopics: [
+    { id: 'geo-area', name: 'Area & perimeter', templates: [geometryTemplates[0], geometryTemplates[1]] },
+    { id: 'geo-angles', name: 'Angles & similarity', templates: [geometryTemplates[2], geometryTemplates[3]] },
+    { id: 'geo-sectors', name: 'Circles & sectors', templates: [geometryTemplates[4], geometryTemplates[5]] },
+  ] },
+  { id: 'inequalities', name: 'Inequalities', count: 22, subtopics: [
+    { id: 'ineq-quad', name: 'Quadratic inequalities', templates: [inequalityTemplates[0], inequalityTemplates[2], inequalityTemplates[5]] },
+    { id: 'ineq-mod', name: 'Modulus & absolute value', templates: [inequalityTemplates[1], inequalityTemplates[3]] },
+    { id: 'ineq-rat', name: 'Rational inequalities', templates: [inequalityTemplates[4]] },
+  ] },
+  { id: 'integration', name: 'Integration', count: 36, subtopics: [
+    { id: 'int-def', name: 'Definite integrals', templates: [integrationTemplates[0], integrationTemplates[1]] },
+    { id: 'int-area', name: 'Area & estimation', templates: [integrationTemplates[2], integrationTemplates[3]] },
+    { id: 'int-tech', name: 'Integration techniques', templates: [integrationTemplates[4], integrationTemplates[5]] },
+  ] },
+  { id: 'logic', name: 'Logic & Proof', count: 8, subtopics: [
+    { id: 'logic-neg', name: 'Negation', templates: [logicTemplates[0], logicTemplates[3], logicTemplates[5]] },
+    { id: 'logic-conv', name: 'Converse & contrapositive', templates: [logicTemplates[1], logicTemplates[2]] },
+    { id: 'logic-ns', name: 'Necessary & sufficient conditions', templates: [logicTemplates[4]] },
+    { id: 'logic-ded', name: 'Logical deduction', templates: [logicTemplates[6], logicTemplates[7]] },
+  ] },
+  { id: 'number', name: 'Number Theory & Proof', count: 20, subtopics: [
+    { id: 'num-primes', name: 'Primes, factors & multiples', templates: [numberTemplates[1], numberTemplates[2], numberTemplates[3]] },
+    { id: 'num-rem', name: 'Remainders & divisibility', templates: [numberTemplates[0], numberTemplates[4]] },
+    { id: 'num-proof', name: 'Proof & counterexamples', templates: [numberTemplates[5], numberTemplates[6]] },
+  ] },
+  { id: 'opt', name: 'Optimisation & Calculus Applications', count: 12, subtopics: [
+    { id: 'opt-optim', name: 'Optimisation', templates: [optTemplates[0], optTemplates[1], optTemplates[4], optTemplates[5]] },
+    { id: 'opt-rates', name: 'Rates of change', templates: [optTemplates[2], optTemplates[6]] },
+    { id: 'opt-curve', name: 'Curves from gradients', templates: [optTemplates[3]] },
+  ] },
+  { id: 'poly', name: 'Polynomials & Binomial', count: 30, subtopics: [
+    { id: 'poly-rem', name: 'Remainder & factor theorem', templates: [polyTemplates[0], polyTemplates[1]] },
+    { id: 'poly-binom', name: 'Binomial expansion', templates: [polyTemplates[2], polyTemplates[5]] },
+    { id: 'poly-roots', name: 'Roots & quadratic properties', templates: [polyTemplates[3], polyTemplates[4]] },
+  ] },
+  { id: 'prob', name: 'Probability, Combinatorics & Statistics', count: 18, subtopics: [
+    { id: 'prob-prob', name: 'Probability', templates: [probTemplates[0], probTemplates[4], probTemplates[6]] },
+    { id: 'prob-count', name: 'Counting & arrangements', templates: [probTemplates[1], probTemplates[2]] },
+    { id: 'prob-stats', name: 'Averages & spread', templates: [probTemplates[3], probTemplates[5]] },
+  ] },
+  { id: 'sequences', name: 'Sequences & Series', count: 40, subtopics: [
+    { id: 'seq-ap', name: 'Arithmetic sequences', templates: [sequenceTemplates[0], sequenceTemplates[1], sequenceTemplates[4]] },
+    { id: 'seq-gp', name: 'Geometric sequences', templates: [sequenceTemplates[2], sequenceTemplates[5], sequenceTemplates[6]] },
+    { id: 'seq-rec', name: 'Recurrence relations', templates: [sequenceTemplates[3], sequenceTemplates[7]] },
+  ] },
+  { id: 'trig', name: 'Trigonometry', count: 28, subtopics: [
+    { id: 'trig-exact', name: 'Exact values & identities', templates: [trigTemplates[0], trigTemplates[3]] },
+    { id: 'trig-tri', name: 'Triangles & sectors', templates: [trigTemplates[1], trigTemplates[2]] },
+    { id: 'trig-eq', name: 'Trig equations & forms', templates: [trigTemplates[4], trigTemplates[5]] },
+  ] },
 ];
 const TOTAL = TOPICS.reduce((s, t) => s + t.count, 0);
+const TOTAL_SUBTOPICS = TOPICS.reduce((s, t) => s + t.subtopics.length, 0);
 const TOPIC_BY_ID = {};
 TOPICS.forEach(t => { TOPIC_BY_ID[t.id] = t; });
 
@@ -1059,60 +1440,69 @@ function hashStr(str) {
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
+function typesFor(topic) {
+  const out = [];
+  topic.subtopics.forEach(sub => sub.templates.forEach(tpl => out.push({ sub, tpl })));
+  return out;
+}
 
+let bank = null;
 function buildBank() {
   if (bank) return bank;
   bank = [];
   TOPICS.forEach(t => {
+    const types = typesFor(t);
+    const used = types.map(() => 0), fails = types.map(() => 0);
     const seen = new Set();
-    let made = 0, attempt = 0;
     const base = hashStr(t.id);
-    while (made < t.count && attempt < t.count * 80) {
-      const seed = ((base + Math.imul(attempt, 2654435761)) >>> 0) || (attempt + 1);
+    let made = 0, attempt = 0;
+    const cap = t.count * 600 + 500;
+    while (made < t.count && attempt < cap) {
+      let ti = 0;
+      for (let i = 1; i < types.length; i++) if (used[i] < used[ti]) ti = i;
+      if (used[ti] > 1e8) break;
+      const type = types[ti];
+      const seed = ((base + Math.imul(attempt + 1, 2654435761) + Math.imul(ti + 1, 40503)) >>> 0) || (attempt + 1);
       const r = U.rng(seed);
-      const tpl = t.templates[r.int(0, t.templates.length - 1)];
       attempt++;
       let def = null;
-      try { def = tpl(r); } catch (e) { def = null; }
-      if (!def || !def.prompt) continue;
+      try { def = type.tpl(r); } catch (e) { def = null; }
+      if (!def || !def.prompt) { fails[ti]++; if (fails[ti] >= 40) used[ti] = 1e9; continue; }
       const key = def.prompt + '|' + def.correct;
-      if (seen.has(key)) continue;
+      if (seen.has(key)) { fails[ti]++; if (fails[ti] >= 40) used[ti] = 1e9; continue; }
       seen.add(key);
-      const q = build(t.id, def, r);
+      fails[ti] = 0;
+      const q = build(t.id, type.sub, def, r);
       q.id = t.id + '-bank-' + (made + 1);
       q.source = 'bank';
       q.difficulty = (made % 3) + 1;
       bank.push(q);
-      made++;
+      used[ti]++; made++;
     }
   });
   return bank;
 }
-let bank = null;
-function bankFor(topicId) {
-  const all = buildBank();
-  return topicId === 'all' ? all : all.filter(q => q.topicId === topicId);
-}
-function weightedTopicId() {
-  let u = Math.random() * TOTAL;
-  for (let i = 0; i < TOPICS.length; i++) { u -= TOPICS[i].count; if (u <= 0) return TOPICS[i].id; }
-  return TOPICS[TOPICS.length - 1].id;
-}
 function randomSeed() { return ((Math.random() * 0xFFFFFFFF) >>> 0) || 1; }
-
+function freshPool() {
+  const topics = state.topic === 'all' ? TOPICS : TOPICS.filter(t => t.id === state.topic);
+  const out = [];
+  topics.forEach(t => t.subtopics.forEach(sub => {
+    if (state.topic !== 'all' && state.subtopic !== 'all' && sub.id !== state.subtopic) return;
+    sub.templates.forEach(tpl => out.push({ topic: t, sub, tpl }));
+  }));
+  return out;
+}
 function makeFresh() {
   const prevKey = state.current ? state.current.prompt + '|' + state.current.options[state.current.answer] : '';
-  for (let i = 0; i < 60; i++) {
-    const tid = state.topic === 'all' ? weightedTopicId() : state.topic;
-    const t = TOPIC_BY_ID[tid];
-    if (!t) continue;
-    const tpl = t.templates[Math.floor(Math.random() * t.templates.length)];
+  const pool = freshPool();
+  for (let i = 0; i < 80 && pool.length; i++) {
+    const type = pool[Math.floor(Math.random() * pool.length)];
     const r = U.rng(randomSeed());
     let def = null;
-    try { def = tpl(r); } catch (e) { def = null; }
+    try { def = type.tpl(r); } catch (e) { def = null; }
     if (!def || !def.prompt) continue;
     if (def.prompt + '|' + String(def.correct) === prevKey) continue;
-    const q = build(tid, def, r);
+    const q = build(type.topic.id, type.sub, def, r);
     q.id = 'fresh-' + randomSeed();
     q.source = 'fresh';
     q.difficulty = 2;
@@ -1121,151 +1511,353 @@ function makeFresh() {
   return null;
 }
 
+/* ---------- saved progress and mistake tracking ---------- */
+const STORE_KEY = 'sigmamath_tmua_v1';
+function loadProgress() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (e) { p = {}; }
+  return {
+    answered: Math.max(0, Number(p.answered) || 0),
+    right: Math.max(0, Number(p.right) || 0),
+    firstTry: Math.max(0, Number(p.firstTry) || 0),
+    topics: (p.topics && typeof p.topics === 'object') ? p.topics : {},
+    subtopics: (p.subtopics && typeof p.subtopics === 'object') ? p.subtopics : {},
+    mistakes: Array.isArray(p.mistakes) ? p.mistakes.filter(m => m && m.id && m.snapshot) : [],
+  };
+}
+let progress = loadProgress();
+function saveProgress() { try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) {} }
+function bump(map, key, field) {
+  const s = map[key] || (map[key] = { answered: 0, right: 0, wrong: 0, firstTry: 0 });
+  s[field] = (s[field] || 0) + 1;
+}
+function bumpQuestion(q, field) {
+  bump(progress.topics, q.topicId, field);
+  bump(progress.subtopics, q.subtopicId, field);
+}
+function addMistake(q) {
+  if (!q || progress.mistakes.some(m => m.id === q.id)) return;
+  progress.mistakes.unshift({ id: q.id, topicId: q.topicId, subtopicId: q.subtopicId, subtopic: q.subtopic, snapshot: q, at: Date.now() });
+  if (progress.mistakes.length > 60) progress.mistakes.length = 60;
+}
+function removeMistake(id) { progress.mistakes = progress.mistakes.filter(m => m.id !== id); }
+function fixCount(topicId, subtopicId) {
+  return progress.mistakes.filter(m => m.topicId === topicId && (!subtopicId || m.subtopicId === subtopicId)).length;
+}
+
 /* ---------- view state and rendering ---------- */
-const state = { topic: 'all', mode: 'bank', current: null, selected: null, bankPos: 0, right: 0, total: 0 };
+const state = {
+  topic: 'all', subtopic: 'all', mode: 'bank',
+  current: null, bankPos: 0,
+  wrongPicks: [], solved: false, correctNow: false,
+  hintsShown: 0, solutionOpen: false, revealed: 1,
+  review: false, reviewPos: 0,
+};
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const ICON_BULB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2v.1h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function topicName(id) { const t = TOPIC_BY_ID[id]; return t ? t.name : 'All topics'; }
+function subtopicName(topicId, subId) {
+  const t = TOPIC_BY_ID[topicId];
+  if (!t) return '';
+  const s = t.subtopics.filter(x => x.id === subId)[0];
+  return s ? s.name : '';
+}
+function bankList() {
+  const all = buildBank();
+  if (state.topic === 'all') return all;
+  return all.filter(q => q.topicId === state.topic && (state.subtopic === 'all' || q.subtopicId === state.subtopic));
+}
 
-function bankListFor(topicId) { return bankFor(topicId); }
+function resetQuestionState() {
+  state.wrongPicks = []; state.solved = false; state.correctNow = false;
+  state.hintsShown = 0; state.solutionOpen = false; state.revealed = 1;
+}
+function ensureCurrent() {
+  if (state.review) {
+    if (!progress.mistakes.length) { state.review = false; state.current = null; }
+    else {
+      if (state.reviewPos >= progress.mistakes.length) state.reviewPos = 0;
+      state.current = progress.mistakes[state.reviewPos].snapshot;
+      return;
+    }
+  }
+  if (state.current) return;
+  if (state.mode === 'bank') {
+    const list = bankList();
+    if (!list.length) { state.current = null; return; }
+    if (state.bankPos >= list.length) state.bankPos = 0;
+    state.current = list[state.bankPos];
+  } else {
+    state.current = makeFresh();
+  }
+}
 
-function topicChipsHtml() {
-  let h = '<div class="tmua-topics" role="group" aria-label="Filter by topic">';
-  h += '<button type="button" class="chip tmua-topic-chip' + (state.topic === 'all' ? ' on' : '') + '" data-tmua-topic="all" aria-pressed="' + (state.topic === 'all') + '">All topics <b>' + TOTAL + '</b></button>';
+function heroHtml() {
+  const acc = progress.answered ? Math.round(100 * progress.firstTry / progress.answered) : 0;
+  return '<header class="tmua-hero">' +
+    '<div class="tmua-hero-copy"><span class="tmua-eyebrow">Admissions test</span>' +
+    '<h2>TMUA preparation</h2>' +
+    '<p>Practice the style of the Test of Mathematics for University Admission. Each question is multiple choice and calculator-free, with two hints and a worked solution.</p></div>' +
+    '<div class="tmua-hero-stats">' +
+      '<div class="tmua-stat"><b>' + progress.answered + '</b><span>Answered</span></div>' +
+      '<div class="tmua-stat"><b>' + acc + '%</b><span>First try</span></div>' +
+      '<div class="tmua-stat"><b>' + progress.mistakes.length + '</b><span>To review</span></div>' +
+    '</div></header>';
+}
+function noteHtml() {
+  return '<div class="tmua-note-card"><span class="tmua-note-tag">About the questions</span><p>' +
+    '<b>All questions here are original.</b> They are written in the style of TMUA Paper 1 (Applications of Mathematical Knowledge) and Paper 2 (Mathematical Reasoning), using the topic list of the 2016–2023 past papers and the specimen paper. ' +
+    'The question bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>. ' +
+    'The past-paper PDF provides topic tags and an answer key only, with no question text, so no real past-paper question is copied here. Real TMUA questions use 5 to 8 options; each question here uses 5, with one correct option.' +
+    '</p></div>';
+}
+function topicCardHtml(id, name, count, meta, fixes) {
+  const on = state.topic === id;
+  return '<button type="button" class="tmua-topic-card' + (on ? ' on' : '') + '" data-tmua-topic="' + id + '" aria-pressed="' + on + '">' +
+    '<span class="tmua-topic-name">' + esc(name) + '</span>' +
+    '<span class="tmua-topic-meta">' + count + ' questions · ' + esc(meta) + '</span>' +
+    (fixes ? '<span class="tmua-topic-fix">' + fixes + ' to fix</span>' : '') +
+    '</button>';
+}
+function setupHtml() {
+  const all = buildBank();
+  let h = '<section class="tmua-setup">';
+  h += '<div class="tmua-field"><span class="tmua-field-label">Question source</span><div class="tmua-seg" role="radiogroup" aria-label="Question source">' +
+    '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'bank' ? ' on' : '') + '" data-tmua-mode="bank" aria-checked="' + (state.mode === 'bank') + '"><b>Question bank</b><span>' + all.length + ' original questions, sorted by subtopic</span></button>' +
+    '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'fresh' ? ' on' : '') + '" data-tmua-mode="fresh" aria-checked="' + (state.mode === 'fresh') + '"><b>New question</b><span>Fresh numbers every time, same question types</span></button>' +
+    '</div></div>';
+  h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><div class="tmua-topic-grid">';
+  h += topicCardHtml('all', 'Mixed practice', TOTAL, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
   TOPICS.forEach(t => {
-    const on = state.topic === t.id;
-    h += '<button type="button" class="chip tmua-topic-chip' + (on ? ' on' : '') + '" data-tmua-topic="' + t.id + '" aria-pressed="' + on + '">' + esc(t.name) + ' <b>' + t.count + '</b></button>';
+    h += topicCardHtml(t.id, t.name, t.count, t.subtopics.length + ' subtopics', fixCount(t.id, null));
   });
+  h += '</div></div>';
+  if (state.topic !== 'all') {
+    const t = TOPIC_BY_ID[state.topic];
+    const list = all.filter(q => q.topicId === t.id);
+    h += '<div class="tmua-field"><span class="tmua-field-label">Subtopic in ' + esc(t.name) + '</span><div class="tmua-subtopics" role="group" aria-label="Subtopic">';
+    h += '<button type="button" class="chip tmua-subtopic-chip' + (state.subtopic === 'all' ? ' on' : '') + '" data-tmua-subtopic="all" aria-pressed="' + (state.subtopic === 'all') + '">All subtopics <b>' + list.length + '</b></button>';
+    t.subtopics.forEach(sub => {
+      const n = list.filter(q => q.subtopicId === sub.id).length;
+      const on = state.subtopic === sub.id;
+      h += '<button type="button" class="chip tmua-subtopic-chip' + (on ? ' on' : '') + '" data-tmua-subtopic="' + sub.id + '" aria-pressed="' + on + '">' + esc(sub.name) + ' <b>' + n + '</b></button>';
+    });
+    h += '</div></div>';
+  }
+  h += '</section>';
+  return h;
+}
+function barHtml() {
+  const reviewBtn = progress.mistakes.length && !state.review
+    ? '<button type="button" class="btn practice small" data-tmua-review>Review ' + progress.mistakes.length + (progress.mistakes.length === 1 ? ' mistake' : ' mistakes') + '</button>'
+    : '';
+  if (state.review) {
+    return '<div class="tmua-bar"><span class="tmua-bar-set"><b>Reviewing mistakes</b> · answer a question right to clear it from the list</span>' +
+      '<div class="tmua-bar-actions"><button type="button" class="btn ghost small" data-tmua-exit-review>Exit review</button></div></div>';
+  }
+  const t = state.topic === 'all' ? 'All topics' : topicName(state.topic);
+  const sub = state.topic !== 'all' && state.subtopic !== 'all' ? ' / ' + subtopicName(state.topic, state.subtopic) : '';
+  let where;
+  if (state.mode === 'bank') {
+    const list = bankList();
+    where = 'bank question ' + (list.length ? state.bankPos + 1 : 0) + ' of ' + list.length;
+  } else where = 'newly generated';
+  return '<div class="tmua-bar"><span class="tmua-bar-set"><b>' + esc(t) + esc(sub) + '</b> · ' + where + '</span>' +
+    (reviewBtn ? '<div class="tmua-bar-actions">' + reviewBtn + '</div>' : '') + '</div>';
+}
+function hintsHtml(q) {
+  const hints = q.hints || [];
+  if (!state.hintsShown || !hints.length) return '';
+  let h = '<div class="tmua-hint-list">';
+  for (let i = 0; i < Math.min(state.hintsShown, hints.length); i++) {
+    const hint = hints[i];
+    h += '<div class="tmua-hint"><span class="tmua-hint-ico">' + ICON_BULB + '</span><div class="tmua-hint-body">' +
+      '<span class="tmua-hint-tag">Hint ' + (i + 1) + ' of ' + hints.length + '</span>' +
+      (hint.text ? '<div>' + inline(hint.text) + '</div>' : '') +
+      (hint.tex ? '<div class="steptex">' + K(hint.tex, true) + '</div>' : '') +
+      '</div></div>';
+  }
   return h + '</div>';
 }
-function modeHtml() {
-  return '<div class="chip-row" role="radiogroup" aria-label="Question source">' +
-    '<button type="button" role="radio" class="chip tmua-mode-chip' + (state.mode === 'bank' ? ' on' : '') + '" data-tmua-mode="bank" aria-checked="' + (state.mode === 'bank') + '">320-question bank</button>' +
-    '<button type="button" role="radio" class="chip tmua-mode-chip' + (state.mode === 'fresh' ? ' on' : '') + '" data-tmua-mode="fresh" aria-checked="' + (state.mode === 'fresh') + '">Generate new</button>' +
-    '</div>';
-}
-function introHtml() {
-  return '<div class="tmua-intro">' +
-    '<h2>TMUA preparation</h2>' +
-    '<p>The Test of Mathematics for University Admission (TMUA) is a multiple-choice admissions test. Each question here has five options, A to E, and no calculator. Topics are sorted so you can target one area at a time.</p>' +
-    '<p class="tmua-note">The bank has <b>' + TOTAL + ' questions</b> in the style and topic mix of the 2016–2023 past papers and the specimen paper. Choose <b>Generate new</b> for fresh questions in the same style, with new numbers every time.</p>' +
-    '<div class="tmua-controls">' +
-      '<div class="tmua-control-block"><span class="control-label">Question source</span>' + modeHtml() + '</div>' +
-      '<div class="tmua-control-block"><span class="control-label">Sort and filter by topic</span>' + topicChipsHtml() + '</div>' +
-    '</div>' +
-    (state.total ? '<p class="tmua-score" role="status">This session: <b>' + state.right + '</b> right out of <b>' + state.total + '</b>.</p>' : '') +
-    '</div>';
-}
-function sourceLine() {
-  if (state.mode === 'bank') {
-    const list = bankListFor(state.topic);
-    return 'Bank question ' + (state.bankPos + 1) + ' of ' + list.length + (state.topic === 'all' ? ' · sorted by topic' : ' · ' + topicName(state.topic));
+function feedbackHtml(q) {
+  if (!state.solved && state.wrongPicks.length === 0) return '';
+  if (state.solved && state.correctNow) {
+    const second = state.wrongPicks.length > 0;
+    return '<div class="mc-feedback ok" role="status"><strong>' + (second ? 'Correct on the second try.' : 'Correct.') + '</strong> ' +
+      'The answer is <b>' + LETTERS[q.answer] + '</b>.' + ((second || state.review) ? ' This question is now off your review list.' : '') + '</div>';
   }
-  return 'Freshly generated' + (state.topic === 'all' ? ' · random topic' : ' · ' + topicName(state.topic));
+  if (state.solved && !state.correctNow) {
+    const letters = state.wrongPicks.map(i => LETTERS[i]).join(' and ');
+    return '<div class="mc-feedback bad" role="status"><strong>Not quite.</strong> The answer is <b>' + LETTERS[q.answer] + '</b>. ' +
+      'Options ' + letters + ' were not right. Open the worked solution to see why.</div>';
+  }
+  return '<div class="mc-feedback warn" role="status"><strong>Not quite.</strong> Option ' + LETTERS[state.wrongPicks[0]] + ' is not the answer. ' +
+    'Look again. Use a hint if you want a nudge, then pick another option. You have one more try before the answer is shown.</div>';
+}
+function solutionHtml(q) {
+  if (!state.solved) return '';
+  const steps = q.steps || [];
+  if (!steps.length) return '';
+  if (!state.solutionOpen) {
+    return '<div class="tmua-solution-gate"><button type="button" class="btn ghost" data-tmua-show-solution>Show worked solution</button></div>';
+  }
+  const shown = Math.max(1, Math.min(state.revealed || 1, steps.length));
+  const key = steps[0] && steps[0].lead ? steps[0].lead : '';
+  let h = '<div class="tmua-solution">';
+  h += '<div class="tmua-sol-head"><span class="ans-label">Worked solution</span><span class="tmua-sol-progress">Step ' + shown + ' of ' + steps.length + '</span></div>';
+  if (key) h += '<div class="tmua-keyidea"><span class="tmua-keyidea-tag">Key idea</span><div>' + inline(key) + '</div></div>';
+  h += '<ol class="steps">';
+  for (let i = 0; i < shown; i++) {
+    const st = steps[i];
+    const lead = i === 0 && key ? '' : (st.lead || '');
+    const tex = st.tex || '';
+    h += '<li class="step"><span class="step-num" aria-hidden="true">' + (i + 1) + '</span><div class="step-body">' +
+      (lead ? '<div class="step-lead">' + inline(lead) + '</div>' : '') +
+      (tex ? '<div class="steptex">' + K(tex, true) + '</div>' : '') +
+      '</div></li>';
+  }
+  h += '</ol>';
+  if (shown < steps.length) {
+    h += '<div class="tmua-sol-actions"><button type="button" class="btn ghost small" data-tmua-next-step>Next step &#8594;</button>' +
+      '<button type="button" class="btn ghost small" data-tmua-all-steps>Show all steps</button></div>';
+  }
+  h += '</div>';
+  return h;
+}
+function actionsHtml(q) {
+  const hints = q.hints || [];
+  const canHint = state.hintsShown < hints.length;
+  let h = '<div class="mc-actions"><div class="tmua-actions-left">';
+  if (hints.length) {
+    h += '<button type="button" class="btn practice" data-tmua-hint' + (canHint ? '' : ' disabled') + '>' + ICON_BULB +
+      (canHint ? 'Hint ' + (state.hintsShown + 1) + ' of ' + hints.length : 'All hints shown') + '</button>';
+  }
+  h += '<button type="button" class="btn ghost" data-tmua-next>' + (state.solved ? 'Next question' : 'Skip to next') + ' &#8594;</button>';
+  h += '</div></div>';
+  return h;
 }
 function cardHtml() {
   const q = state.current;
-  if (!q) return '<article class="qcard"><div class="empty-card inline"><h2>No question yet</h2><p>Pick a topic or press Next question.</p></div></article>';
+  if (!q) return '<article class="tmua-card"><div class="empty-card inline"><h2>No question yet</h2><p>Pick a topic or subtopic above, then start again.</p></div></article>';
   const t = TOPIC_BY_ID[q.topicId];
-  const answered = state.selected !== null;
-  const right = answered && state.selected === q.answer;
-  let h = '<article class="qcard tmua-card area-pure" id="tmuaCard">';
-  h += '<div class="qcard-head"><div class="qmeta">' +
-    '<span class="pill pill-topic"><i class="rag-dot rag-new"></i>' + esc(t ? t.name : 'TMUA') + '</span>' +
-    '<span class="pill tmua-source-pill">' + (q.source === 'bank' ? 'Past-paper style bank' : 'Generated question') + '</span>' +
+  let h = '<article class="tmua-card" id="tmuaCard">';
+  h += '<div class="tmua-card-top"><div class="tmua-tags">' +
+    '<span class="pill pill-topic">' + esc(t ? t.name : 'TMUA') + '</span>' +
+    (q.subtopic ? '<span class="pill tmua-sub-pill">' + esc(q.subtopic) + '</span>' : '') +
+    '<span class="pill tmua-source-pill" title="Original question, written in the style of ' + (q.paper === 'Paper 2' ? 'TMUA Paper 2 (Mathematical Reasoning)' : 'TMUA Paper 1 (Applications of Mathematical Knowledge)') + ' from the 2016–2023 past papers and the specimen paper.">Original · ' + esc(q.paper) + ' style</span>' +
     '<span class="qstat-chip nocalc-chip">No calculator</span>' +
-    (answered ? '<span class="qstat-chip ' + (right ? 'marks-chip' : 'time-chip') + '">' + (right ? 'Correct' : 'Incorrect') + '</span>' : '') +
-    '</div></div>';
+    (state.review ? '<span class="qstat-chip time-chip">Review</span>' : '') +
+    '</div>' +
+    '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Bank question' : 'New question') + '</span></div>';
   h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
   if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
   h += '<div class="mc-options" role="group" aria-label="Answer options">';
   q.options.forEach((opt, i) => {
+    const pickedWrong = state.wrongPicks.indexOf(i) !== -1;
     let cls = 'mc-option';
-    if (answered) {
+    if (pickedWrong) cls += ' is-wrong locked';
+    if (state.solved) {
       cls += ' locked';
       if (i === q.answer) cls += ' is-correct';
-      else if (i === state.selected) cls += ' is-wrong';
+      else if (!pickedWrong) cls += ' faded';
     }
-    h += '<button type="button" class="' + cls + '" data-tmua-opt="' + i + '"' + (answered ? ' disabled' : '') + ' aria-pressed="' + (state.selected === i) + '">' +
+    const disabled = state.solved || pickedWrong;
+    h += '<button type="button" class="' + cls + '" data-tmua-opt="' + i + '"' + (disabled ? ' disabled' : '') + ' aria-pressed="' + (pickedWrong || (state.solved && i === q.answer)) + '">' +
       '<span class="mc-letter" aria-hidden="true">' + LETTERS[i] + '</span><span class="mc-opt-tex">' + K(opt, false) + '</span></button>';
   });
   h += '</div>';
-  if (answered) {
-    h += '<div class="mc-feedback ' + (right ? 'ok' : 'bad') + '" role="status"><strong>' + (right ? 'Correct.' : 'Not quite.') + '</strong> ' +
-      (right ? 'The answer is <b>' + LETTERS[q.answer] + '</b>.' : 'The correct answer is <b>' + LETTERS[q.answer] + '</b>.') + '</div>';
-    if (q.steps && q.steps.length) {
-      h += '<div class="mc-solution"><div class="ans-label">Worked solution</div><ol class="steps">' +
-        q.steps.map((st, i) => '<li class="step"><span class="step-num" aria-hidden="true">' + (i + 1) + '</span><div class="step-body">' +
-          (st.lead ? '<div class="step-lead">' + inline(st.lead) + '</div>' : '') +
-          (st.tex ? '<div class="steptex">' + K(st.tex, true) + '</div>' : '') + '</div></li>').join('') + '</ol></div>';
-    }
-  }
-  h += '<div class="qactions mc-actions"><button type="button" class="btn primary lg" data-tmua-next>' + (answered ? 'Next question ' : 'Skip to next ') + '&#8594;</button></div></article>';
+  h += hintsHtml(q);
+  h += feedbackHtml(q);
+  h += solutionHtml(q);
+  h += actionsHtml(q);
+  h += '</article>';
   return h;
 }
 
 function render() {
   const host = document.getElementById('tmuaHost');
   if (!host) return;
-  if (!state.current) {
-    if (state.mode === 'bank') {
-      const list = bankListFor(state.topic);
-      state.bankPos = 0;
-      state.current = list[0] || null;
-    } else {
-      state.current = makeFresh();
-    }
-  }
-  host.innerHTML = '<div class="problem-page tmua-page">' + introHtml() +
-    '<div class="tmua-source-line">' + esc(sourceLine()) + '</div>' + cardHtml() + '</div>';
+  ensureCurrent();
+  host.innerHTML = '<div class="tmua-page">' +
+    '<section class="tmua-panel">' + heroHtml() + noteHtml() + setupHtml() + '</section>' +
+    barHtml() + cardHtml() + '</div>';
 }
 
 function setTopic(topicId) {
   if (topicId !== 'all' && !TOPIC_BY_ID[topicId]) return;
-  state.topic = topicId;
-  state.selected = null;
-  state.current = null;
-  state.bankPos = 0;
-  if (state.mode === 'bank') {
-    const list = bankListFor(topicId);
-    state.current = list[0] || null;
-  } else {
-    state.current = makeFresh();
-  }
-  render();
+  state.topic = topicId; state.subtopic = 'all';
+  state.review = false; state.current = null; state.bankPos = 0;
+  resetQuestionState(); ensureCurrent(); render();
+}
+function setSubtopic(subId) {
+  if (state.topic === 'all') return;
+  const t = TOPIC_BY_ID[state.topic];
+  if (subId !== 'all' && !t.subtopics.some(s => s.id === subId)) return;
+  state.subtopic = subId; state.review = false; state.current = null; state.bankPos = 0;
+  resetQuestionState(); ensureCurrent(); render();
 }
 function setMode(mode) {
   if (mode !== 'bank' && mode !== 'fresh') return;
   if (state.mode === mode) return;
-  state.mode = mode;
-  state.selected = null;
-  state.current = null;
-  if (mode === 'bank') {
-    state.bankPos = 0;
-    const list = bankListFor(state.topic);
-    state.current = list[0] || null;
-  } else {
-    state.current = makeFresh();
-  }
-  render();
+  state.mode = mode; state.review = false; state.current = null; state.bankPos = 0;
+  resetQuestionState(); ensureCurrent(); render();
+}
+function startReview() {
+  if (!progress.mistakes.length) return;
+  state.review = true; state.reviewPos = 0; state.current = progress.mistakes[0].snapshot;
+  resetQuestionState(); render();
+}
+function exitReview() {
+  state.review = false; state.current = null; resetQuestionState(); ensureCurrent(); render();
 }
 function pickOption(idx) {
   const q = state.current;
-  if (!q || state.selected !== null || idx < 0 || idx >= q.options.length) return;
-  state.selected = idx;
-  state.total++;
-  if (idx === q.answer) state.right++;
+  if (!q || state.solved || idx < 0 || idx >= q.options.length) return;
+  if (state.wrongPicks.indexOf(idx) !== -1) return;
+  if (idx === q.answer) {
+    const firstTry = state.wrongPicks.length === 0;
+    state.solved = true; state.correctNow = true;
+    if (firstTry) {
+      progress.answered++; progress.right++; progress.firstTry++;
+      bumpQuestion(q, 'answered'); bumpQuestion(q, 'right'); bumpQuestion(q, 'firstTry');
+    } else {
+      progress.right++; bumpQuestion(q, 'right');
+    }
+    if (state.review || !firstTry) removeMistake(q.id);
+    saveProgress();
+    state.solutionOpen = true; state.revealed = 1;
+    render();
+    return;
+  }
+  if (state.wrongPicks.length === 0) {
+    state.wrongPicks.push(idx);
+    progress.answered++; bumpQuestion(q, 'answered'); bumpQuestion(q, 'wrong');
+    addMistake(q);
+    saveProgress();
+  } else {
+    state.wrongPicks.push(idx);
+    state.solved = true; state.correctNow = false;
+    bumpQuestion(q, 'wrong');
+    saveProgress();
+    state.solutionOpen = false; state.revealed = 0;
+  }
   render();
 }
 function nextQuestion() {
-  state.selected = null;
-  if (state.mode === 'bank') {
-    const list = bankListFor(state.topic);
-    if (!list.length) return;
-    state.bankPos = (state.bankPos + 1) % list.length;
-    state.current = list[state.bankPos];
+  resetQuestionState();
+  if (state.review) {
+    const list = progress.mistakes;
+    if (!list.length) { state.review = false; state.current = null; ensureCurrent(); }
+    else {
+      state.reviewPos = (state.reviewPos + 1) % list.length;
+      state.current = list[state.reviewPos].snapshot;
+    }
+  } else if (state.mode === 'bank') {
+    const list = bankList();
+    if (list.length) { state.bankPos = (state.bankPos + 1) % list.length; state.current = list[state.bankPos]; }
+    else state.current = null;
   } else {
-    state.current = null;
     state.current = makeFresh();
   }
   render();
@@ -1278,12 +1870,30 @@ document.addEventListener('click', function (e) {
   if (!t || !t.closest('#tmuaHost')) return;
   const topicBtn = t.closest('[data-tmua-topic]');
   if (topicBtn) { setTopic(topicBtn.getAttribute('data-tmua-topic')); return; }
+  const subBtn = t.closest('[data-tmua-subtopic]');
+  if (subBtn) { setSubtopic(subBtn.getAttribute('data-tmua-subtopic')); return; }
   const modeBtn = t.closest('[data-tmua-mode]');
   if (modeBtn) { setMode(modeBtn.getAttribute('data-tmua-mode')); return; }
   const optBtn = t.closest('[data-tmua-opt]');
   if (optBtn) { pickOption(Number(optBtn.getAttribute('data-tmua-opt'))); return; }
+  if (t.closest('[data-tmua-hint]')) {
+    const hints = state.current && state.current.hints ? state.current.hints : [];
+    state.hintsShown = Math.min(hints.length, state.hintsShown + 1);
+    render(); return;
+  }
+  if (t.closest('[data-tmua-show-solution]')) { state.solutionOpen = true; state.revealed = 1; render(); return; }
+  if (t.closest('[data-tmua-next-step]')) {
+    const n = state.current && state.current.steps ? state.current.steps.length : 1;
+    state.revealed = Math.min(n, (state.revealed || 1) + 1); render(); return;
+  }
+  if (t.closest('[data-tmua-all-steps]')) {
+    const n = state.current && state.current.steps ? state.current.steps.length : 1;
+    state.revealed = n; render(); return;
+  }
+  if (t.closest('[data-tmua-review]')) { startReview(); return; }
+  if (t.closest('[data-tmua-exit-review]')) { exitReview(); return; }
   if (t.closest('[data-tmua-next]')) { nextQuestion(); return; }
 });
 
-MC.tmua = { render, topics: TOPICS, total: TOTAL, bank: buildBank };
+MC.tmua = { render, topics: TOPICS, total: TOTAL, subtopics: TOTAL_SUBTOPICS, bank: buildBank };
 })(typeof window !== 'undefined' ? window : globalThis);
