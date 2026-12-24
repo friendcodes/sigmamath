@@ -961,7 +961,7 @@ const numberTemplates = [
   },
   function () {
     return {
-      prompt: 'For any integer $n$, the product $n(n+1)(n+2)$ is always divisible by which number?',
+      prompt: 'For any integer $n$, what is the largest number that always divides the product $n(n+1)(n+2)$?',
       tex: 'n(n+1)(n+2)', correct: '6', wrongs: ['2', '3', '4', '5'],
       steps: [
         { lead: 'The product contains three consecutive integers, so one is a multiple of 3 and at least one is even.', tex: '3 \\text{ and } 2 \\mid n(n+1)(n+2)' },
@@ -1471,10 +1471,11 @@ optTemplates.push(function (r) {
 });
 optTemplates.push(function (r) {
   const x0 = r.int(2, 6), k = r.int(2, 5), val = 2 * x0 * k, unit = ' \\text{ cm}^{2}\\text{/s}';
+  const ans = String(val) + unit;
   return {
     prompt: 'The side length $x$ of a square increases at a constant rate of $' + k + '$ cm per second. Find the rate of increase of the area when $x = ' + x0 + '$ cm.',
-    tex: 'A = x^{2}, \\quad \\frac{dx}{dt} = ' + k, correct: String(val) + unit,
-    wrongs: [String(x0 * k) + unit, String(x0 * x0 * k) + unit, String(2 * x0) + unit, String(2 * k) + unit, String(4 * x0 * k) + unit],
+    tex: 'A = x^{2}, \\quad \\frac{dx}{dt} = ' + k, correct: ans,
+    wrongs: cleanWrongs(ans, [String(x0 * k) + unit, String(x0 * x0 * k) + unit, String(2 * x0) + unit, String(2 * k) + unit, String(4 * x0 * k) + unit, String(val + 1) + unit, String(val * 2) + unit], i => String(val + i + 2) + unit),
     steps: [
       { lead: 'Differentiate $A = x^{2}$ with respect to $t$ using the chain rule.', tex: '\\frac{dA}{dt} = 2x\\frac{dx}{dt}' },
       { lead: 'Substitute $x = ' + x0 + '$ and $\\frac{dx}{dt} = ' + k + '$', tex: '\\frac{dA}{dt} = 2(' + x0 + ')(' + k + ') = ' + val + unit },
@@ -2646,8 +2647,8 @@ addHard(numberTemplates, function (r) {
 addHard(numberTemplates, function (r) {
   const items = [
     { expr: '2^{2n+1} + 3^{2n+1}', ans: '5', wrongs: ['3', '7', '11', '13', '17'], why: 'Modulo 5: $4 \\equiv -1$ and $9 \\equiv -1$, so $2 \\cdot 4^{n} + 3 \\cdot 9^{n} \\equiv (2 + 3)(-1)^{n} \\equiv 0 \\pmod{5}$.' },
-    { expr: '3^{n+2} - 3^{n}', ans: '8', wrongs: ['2', '4', '16', '24', '27'], why: 'Factor out $3^{n}$: $3^{n+2} - 3^{n} = 3^{n}(9 - 1) = 8 \\cdot 3^{n}$, which is divisible by 8. It is not always divisible by 16 because $3^{n}$ is odd.' },
-    { expr: '7^{n} - 1', ans: '6', wrongs: ['2', '3', '7', '12', '14'], why: 'Modulo 6: $7 \\equiv 1$, so $7^{n} \\equiv 1^{n} = 1$ and $7^{n} - 1 \\equiv 0 \\pmod{6}$. It is not always divisible by 12: $n = 1$ gives 6.' },
+    { expr: '3^{n+2} - 3^{n}', ans: '8', wrongs: ['16', '24', '27', '32', '48'], why: 'Factor out $3^{n}$: $3^{n+2} - 3^{n} = 3^{n}(9 - 1) = 8 \\cdot 3^{n}$, which is divisible by 8. It is not always divisible by 16 because $3^{n}$ is odd.' },
+    { expr: '7^{n} - 1', ans: '6', wrongs: ['12', '14', '18', '21', '28'], why: 'Modulo 6: $7 \\equiv 1$, so $7^{n} \\equiv 1^{n} = 1$ and $7^{n} - 1 \\equiv 0 \\pmod{6}$. It is not always divisible by 12: $n = 1$ gives 6.' },
     { expr: '4^{n} + 2', ans: '3', wrongs: ['2', '4', '5', '6', '8'], why: 'Modulo 3: $4 \\equiv 1$, so $4^{n} + 2 \\equiv 1 + 2 = 3 \\equiv 0 \\pmod{3}$.' },
   ];
   const it = r.pick(items);
@@ -2877,7 +2878,7 @@ addHard(probTemplates, function (r) {
   return {
     prompt: 'In a class of $' + N + '$ students, $' + f + '$ study French, $' + s + '$ study Spanish and $' + b + '$ study both. A student is chosen at random from the students who study Spanish. Find the probability that this student also studies French.',
     tex: '|F| = ' + f + ', \\quad |S| = ' + s + ', \\quad |F \\cap S| = ' + b, correct: ans,
-    wrongs: wrongList(ans, [fracTex(b, N), fracTex(b, f), fracTex(f, s), fracTex(f + s - b, N), fracTex(b, f + s - b)]), difficulty: 3,
+    wrongs: cleanWrongs(ans, [fracTex(b, N), fracTex(b, f), fracTex(f, s), fracTex(f + s - b, N), fracTex(b, f + s - b), fracTex(s - b, s), fracTex(b, s + 1), fracTex(b, s * 2), fracTex(b + 1, s), fracTex(Math.max(1, b - 1), s)], i => fracTex(Math.max(1, b + i), s + i)), difficulty: 3,
     hints: [
       { text: 'The condition "chosen from the students who study Spanish" restricts you to those $' + s + '$ students. They are the whole sample space now.' },
       { text: 'How many of those $' + s + '$ students study French too? That is the number who study both.' },
@@ -3961,12 +3962,16 @@ function pickOption(idx) {
   render();
 }
 function nextQuestion() {
+  const currentId = state.current ? state.current.id : null;
   resetQuestionState();
   if (state.review) {
     const list = progress.mistakes;
     if (!list.length) { state.review = false; state.current = null; ensureCurrent(); }
     else {
-      state.reviewPos = (state.reviewPos + 1) % list.length;
+      // If the current question was just cleared from the list, the next one has moved into its slot.
+      const at = currentId === null ? -1 : list.findIndex(m => m.id === currentId);
+      if (at >= 0) state.reviewPos = (at + 1) % list.length;
+      else if (state.reviewPos >= list.length) state.reviewPos = 0;
       state.current = list[state.reviewPos].snapshot;
     }
   } else if (state.mode === 'bank') {

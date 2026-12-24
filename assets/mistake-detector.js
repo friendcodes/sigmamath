@@ -18,7 +18,6 @@ function makeMul(a, b) { return { t: 'mul', a: a, b: b, implicit: true }; }
 function makeAdd(a, b) { return { t: 'add', a: a, b: b }; }
 function makeSub(a, b) { return { t: 'sub', a: a, b: b }; }
 function makePow(a, b) { return { t: 'pow', a: a, b: b }; }
-function isNumNode(n) { n = unwrap(n); return !!n && n.t === 'num' && isFinite(n.v); }
 function constValue(n) {
   n = unwrap(n);
   if (!n) return null;
@@ -179,7 +178,6 @@ function negateMapTerm(map, key) {
 
 // ---- small symbolic derivative for product/quotient wrong-answer patterns --
 function callNode(f, arg) { return { t: 'call', f: f, a: arg }; }
-function isConstNum(n) { const v = constValue(n); return v === null ? null : v; }
 function simplifyAst(n) {
   n = unwrap(n);
   if (!n) return n;
@@ -341,9 +339,6 @@ function xPowerFactor(node) {
     if (b && b.t === 'var' && b.name === 'x' && e !== null && isFinite(e)) return { coef: sp.coef, exp: e };
   }
   return null;
-}
-function samePowerBase(a, b) {
-  return Math.abs(a - b) < 1e-9;
 }
 
 // ---- find the question's mathematical expression and kind ----------------
@@ -792,12 +787,14 @@ function antiderivativeCandidate(ctx) {
   if (base.t === 'var' && base.name === 'x') {
     const n = p + 1;
     if (n <= 0) return null;
-    const coef = k / n;
+    const origCoef = k / n;
+    const coef = origCoef / (n + 1);
     return makeMul(makeNum(coef), makePow(base, makeNum(p + 2)));
   }
   const lin = linearInX(base);
   if (lin && Math.abs(lin.a) > 1e-9) {
     const n = p + 1;
+    if (n <= 0) return null;
     const origCoef = k / (lin.a * n);
     const coef = origCoef / (lin.a * (n + 1));
     return makeMul(makeNum(coef), makePow(base, makeNum(p + 2)));

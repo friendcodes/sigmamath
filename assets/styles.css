@@ -1538,3 +1538,40 @@ body.report-open { overflow: hidden; }
 .mc-options.is-graphic .mc-opt-tex { flex: 1 1 auto; min-width: 0; }
 .tmua-graph-opt { display: block; width: 100%; max-width: 150px; height: auto; margin: 2px auto 0; color: var(--ink); }
 .mc-options.is-graphic .mc-option { padding: 10px 10px; gap: 8px; }
+
+/* long inline maths can be wider than the card: scroll it inside its own box instead of clipping */
+.qprompt, .qpart-prompt, .hint-text, .mistake-lead, .mistake-trap, .mistake-fix, .step-lead, .prob-lead, .example-sub {
+  overflow-x: auto; overflow-y: hidden; overflow-wrap: break-word;
+  scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.qprompt::-webkit-scrollbar, .qpart-prompt::-webkit-scrollbar, .hint-text::-webkit-scrollbar,
+.mistake-lead::-webkit-scrollbar, .mistake-trap::-webkit-scrollbar, .mistake-fix::-webkit-scrollbar,
+.step-lead::-webkit-scrollbar, .prob-lead::-webkit-scrollbar, .example-sub::-webkit-scrollbar { height: 6px; }
+.qprompt::-webkit-scrollbar-thumb, .qpart-prompt::-webkit-scrollbar-thumb, .hint-text::-webkit-scrollbar-thumb,
+.mistake-lead::-webkit-scrollbar-thumb, .mistake-trap::-webkit-scrollbar-thumb, .mistake-fix::-webkit-scrollbar-thumb,
+.step-lead::-webkit-scrollbar-thumb, .prob-lead::-webkit-scrollbar-thumb, .example-sub::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
+
+/* phone layout polish */
+@media (max-width: 760px) {
+  /* 16px inputs and selects stop mobile browsers zooming the page on focus */
+  .answer-input, .report-textarea, .sort-select { font-size: 16px; }
+  .qhead-tools { width: 100%; justify-content: flex-start; }
+  .qstat-chip { white-space: normal; max-width: 100%; }
+  .pill { white-space: normal; max-width: 100%; }
+  .prob-part-head .pill { white-space: normal; }
+  .home-cta-band .btn { flex: 1 1 100%; }
+  .next-row .btn { flex: 1 1 100%; }
+  .summary-score { margin: 0 auto; }
+  .mark-actions .btn { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .mc-options.is-graphic { grid-template-columns: 1fr; }
+  .tmua-sol-actions .btn, .mc-actions .btn { flex: 1 1 auto; }
+  .qstat-chip.time-chip { display: none; }
+}
+@media (pointer: coarse) {
+  .btn, .icon-btn.subtle, .report-open-btn, .copy-open-btn, .calc-open-btn { min-height: 44px; }
+  .answer-tool { min-height: 40px; min-width: 40px; }
+  .foot-link { padding: 10px 4px; }
+}

@@ -23,18 +23,21 @@ function prettyLabel(s) {
   s = s.replace(/\\left|\\right/g, '');
   s = s.replace(/\\[,;! ]/g, ' ');
   s = s.replace(/\\text\{([^{}]*)\}/g, '$1').replace(/\\operatorname\{([^{}]*)\}/g, '$1');
-  s = s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1/$2');
+  s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1/$2');
   s = s.replace(/\\sqrt\{([^{}]*)\}/g, '√($1)').replace(/\\sqrt\s*([a-zA-Z0-9])/g, '√$1');
   s = s.replace(/\^\{2\}/g, '²').replace(/\^\{3\}/g, '³').replace(/\^\{4\}/g, '⁴').replace(/\^\{5\}/g, '⁵').replace(/\^\{-1\}/g, '⁻¹');
   s = s.replace(/\^\{([^{}]*)\}/g, '^($1)');
-  s = s.replace(/\\pi/g, 'π').replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\ne/g, '≠').replace(/\\approx/g, '≈').replace(/\\pm/g, '±').replace(/\\times/g, '×').replace(/\\cdot/g, '·');
+  s = s.replace(/\\leq?\b/g, '≤').replace(/\\geq?\b/g, '≥').replace(/\\neq\b|\\ne\b/g, '≠').replace(/\\approx/g, '≈').replace(/\\pm/g, '±').replace(/\\times/g, '×').replace(/\\cdot/g, '·');
+  s = s.replace(/\\pi/g, 'π');
   s = s.replace(/\\(sin|cos|tan|ln|log|sec|cot|cosec)/g, '$1');
   s = s.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
   return s;
 }
-function legend(entries, xRight, yTop) {
+function legend(entries, xRight, yTop, maxW) {
   if (!entries.length) return '';
-  const w = 158, h = 14 + entries.length * 19, x = xRight - w, y = yTop;
+  const longest = entries.reduce((n, e) => Math.max(n, prettyLabel(e.label).length), 0);
+  const w = Math.min(maxW || 400, Math.max(158, 56 + longest * 6.4));
+  const h = 14 + entries.length * 19, x = xRight - w, y = yTop;
   let s = '<g class="g-legend"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="8"/>';
   entries.forEach((e, i) => {
     const yy = y + 17 + i * 19;
@@ -46,6 +49,8 @@ function legend(entries, xRight, yTop) {
 function renderPlot(sp) {
   const W = 720, H = 430, m = { l: 54, r: 26, t: 28, b: 46 };
   let xmin = sp.xmin, xmax = sp.xmax, ymin = sp.ymin, ymax = sp.ymax;
+  if (!(xmax > xmin)) { const c = Number(xmin) || 0; xmin = c - 1; xmax = c + 1; }
+  if (!(ymax > ymin)) { const c = Number(ymin) || 0; ymin = c - 1; ymax = c + 1; }
   const pw = W - m.l - m.r, ph = H - m.t - m.b, id = 'gclip' + (++uid);
   if ((sp.circles && sp.circles.length) || (sp.ellipses && sp.ellipses.length)) {
     const wantX = (ymax - ymin) * pw / ph;
@@ -146,7 +151,7 @@ function renderPlot(sp) {
   s += '</g>';
   s += '<rect class="g-frame" x="' + m.l + '" y="' + m.t + '" width="' + pw + '" height="' + ph + '" fill="none"/>';
   const leg = (sp.curves || []).filter(c => c.label).map(c => ({ label: c.label, cls: 'c' + (c.cls || 1), dash: c.dash }));
-  s += legend(leg.slice(0, 4), m.l + pw - 8, m.t + 8);
+  s += legend(leg.slice(0, 4), m.l + pw - 8, m.t + 8, pw - 16);
   s += '</svg>';
   return s;
 }
@@ -156,6 +161,7 @@ function renderBox(sp) {
   let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
   const pad = Math.max(1, (hi - lo) * 0.12); lo -= pad; hi += pad;
   if (sp.xmin !== undefined) lo = sp.xmin; if (sp.xmax !== undefined) hi = sp.xmax;
+  if (!(hi > lo)) { const c = Number(lo) || 0; lo = c - 1; hi = c + 1; }
   const pw = W - m.l - m.r, cy = m.t + 58;
   const X = v => m.l + (v - lo) / (hi - lo) * pw;
   const t = tickList(lo, hi, 8);
@@ -187,9 +193,9 @@ function renderHist(sp) {
   const W = 720, H = 400, m = { l: 58, r: 26, t: 26, b: 50 };
   const bars = sp.bars, xmin = bars[0].lo, xmax = bars[bars.length - 1].hi;
   const maxFd = Math.max.apply(null, bars.map(b => b.fd));
-  const ymax = niceStep(maxFd * 1.15, 5) * Math.ceil(maxFd * 1.15 / niceStep(maxFd * 1.15, 5));
-  const pw = W - m.l - m.r, ph = H - m.t - m.b;
-  const X = x => m.l + (x - xmin) / (xmax - xmin) * pw, Y = y => m.t + (ymax - y) / ymax * ph;
+  const ymax = maxFd > 0 ? niceStep(maxFd * 1.15, 5) * Math.ceil(maxFd * 1.15 / niceStep(maxFd * 1.15, 5)) : 1;
+  const pw = W - m.l - m.r, ph = H - m.t - m.b, xSpan = (xmax > xmin) ? (xmax - xmin) : 1;
+  const X = x => m.l + (x - xmin) / xSpan * pw, Y = y => m.t + (ymax - y) / ymax * ph;
   const xt = tickList(xmin, xmax, 8), yt = tickList(0, ymax, 5);
   let s = '<svg class="graph-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.aria || 'Histogram') + '" xmlns="http://www.w3.org/2000/svg">';
   s += '<rect class="g-bg" x="0" y="0" width="' + W + '" height="' + H + '" rx="14"/><g class="g-grid">';
@@ -239,5 +245,5 @@ function render(spec) {
     return renderPlot(spec);
   } catch (e) { return ''; }
 }
-root.MCGraph = { render, renderPlot, renderBox, renderHist };
+root.MCGraph = { render, renderPlot, renderBox, renderHist, renderTree };
 })(typeof window !== 'undefined' ? window : globalThis);

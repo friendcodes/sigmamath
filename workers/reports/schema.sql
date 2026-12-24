@@ -29,19 +29,3 @@ CREATE TABLE IF NOT EXISTS report_rate_limits (
   window_start INTEGER NOT NULL,
   hits INTEGER NOT NULL
 );
-
-CREATE TABLE IF NOT EXISTS cap_nonces (
-  signature TEXT PRIMARY KEY,
-  expires_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS cap_tokens (
-  token_key TEXT PRIMARY KEY,
-  expires_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS report_rate_limits (
-  ip_hash TEXT PRIMARY KEY,
-  window_start INTEGER NOT NULL,
-  hits INTEGER NOT NULL
-);

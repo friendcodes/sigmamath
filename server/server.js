@@ -120,8 +120,8 @@ function readJson(req, limit) {
       size += chunk.length;
       if (size > limit) {
         failed = true;
+        // Stop reading but keep the socket open so the client still gets a 413 response.
         reject(Object.assign(new Error('Request body is too large.'), { status: 413, expose: true }));
-        req.destroy();
         return;
       }
       chunks.push(chunk);
