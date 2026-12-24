@@ -85,7 +85,7 @@ topic({
             step('Differentiate', '\\frac{dy}{dx} = ' + polyTex([[3 * a, 2], [2 * b, 1], [c, 0]])),
             step('Find the gradient at x = ' + x0, 'm = ' + m),
             step('Find the y-coordinate', 'y = ' + fx.replace(/x/g, '(' + x0 + ')') + ' = ' + y0),
-            step('Use y − y₁ = m(x − x₁)', (y0 === 0 ? 'y' : 'y ' + signedTex(-y0)) + ' = ' + m + '(' + (x0 === 0 ? 'x' : 'x ' + signedTex(-x0)) + ')'),
+            step('Use y − y₁ = m(x − x₁)', (y0 === 0 ? 'y' : 'y ' + signedTex(-y0)) + ' = ' + (x0 === 0 ? (m === 1 ? 'x' : m === -1 ? '-x' : m + 'x') : (m === 1 ? '' : m === -1 ? '-' : m) + '(x ' + signedTex(-x0) + ')')),
             step('Expand and simplify', eq),
           ],
         });
@@ -142,18 +142,19 @@ topic({
     const y0 = k * k * k + a * k * k, fx = polyTex([[1, 3], [a, 2], [b, 1], [0, 0]]);
     const f = x => x * x * x + a * x * x + b * x;
     const m0 = 3 * k * k + 2 * a * k + b;
+    const tanLine = m0 === 1 ? 'y = x' : m0 === -1 ? 'y = -x' : 'y = ' + m0 + 'x';
     return mk({
       hint: "A tangent at $x = k$ passes through the origin when $y(k) = k f'(k)$. Form that equation and cancel the common factor $k$.",
       hintStrong: 'With $k$ not zero, the equation simplifies to $2k^2(k + ' + (a / 2) + ') = 0$, so $k = ' + k + '$. Then evaluate the gradient at $k$.',
       prompt: 'The tangent to the curve $y = ' + fx + '$ at the point where $x = k$ ($k \\ne 0$) passes through the origin. Find the value of $k$, and the equation of this tangent.',
-      tex: '', answerTex: 'k = ' + k + ', \\qquad y = ' + m0 + 'x', difficulty: 3,
+      tex: '', answerTex: 'k = ' + k + ', \\qquad ' + tanLine, difficulty: 3,
       steps: [
         step('Write the condition for the tangent at x = k to pass through (0, 0)', "y(k) = k\\,f'(k)"),
-        step('Differentiate and substitute the curve', 'k^{3} + ' + a + 'k^{2}' + (b === 0 ? '' : (b > 0 ? ' + ' + b + 'k' : ' - ' + (-b) + 'k')) + ' = k\\left(3k^{2} + ' + (2 * a) + 'k' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '\\right)'),
+        step('Differentiate and substitute the curve', 'k^{3} + ' + a + 'k^{2}' + (b === 0 ? '' : (b > 0 ? ' + ' + (b === 1 ? '' : b) + 'k' : ' - ' + (b === -1 ? '' : (-b)) + 'k')) + ' = k\\left(3k^{2} + ' + (2 * a) + 'k' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '\\right)'),
         step('Expand and cancel the bk terms from both sides', 'k^{3} + ' + a + 'k^{2} = 3k^{3} + ' + (2 * a) + 'k^{2} \\;\\Rightarrow\\; 2k^{2}(k + ' + (a / 2) + ') = 0'),
         step('Since k ≠ 0, solve for k', 'k = ' + k),
         step('Substitute k into the gradient', 'm = 3(' + k + ')^{2} + ' + (2 * a) + '(' + k + ')' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + ' = ' + m0),
-        step('The tangent through the origin has equation y = mx', 'y = ' + m0 + 'x'),
+        step('The tangent through the origin has equation y = mx', tanLine),
       ],
       solutionGraph: { type: 'plot', xmin: k - 3, xmax: k + 3, ymin: Math.min(y0, f(k + 2), f(k - 2), 0) - 4, ymax: Math.max(y0, f(k + 2), f(k - 2), 0) + 4, aria: 'Curve with tangent through the origin', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }, { fn: x => m0 * x, cls: 2, dash: true, label: 'tangent' }], points: [{ x: k, y: y0, cls: 2, label: 'P' }, { x: 0, y: 0, cls: 3, label: 'O' }] },
     });
@@ -231,13 +232,14 @@ topic({
         });
       }
       const a = pick(r, [1, 2, 3, 4]), f = x => x + a * a / x, fx = 'x + \\frac{' + (a * a) + '}{x}';
+      const a2c = a * a === 1 ? '' : String(a * a);
       return mk({
         hint: 'Rewrite the fraction as a power, differentiate, and set $dy/dx = 0$ to solve for $x$. Remember to check both signs of $x$.',
-        hintStrong: '$y = x + ' + (a * a) + 'x^{-1}$, so $dy/dx = 1 - ' + (a * a) + '/x^2$. This is zero when $x^2 = ' + (a * a) + '$, i.e. $x = ' + a + '$ or $x = -' + a + '$. Use the second derivative.',
+        hintStrong: '$y = x + ' + a2c + 'x^{-1}$, so $dy/dx = 1 - ' + (a * a) + '/x^2$. This is zero when $x^2 = ' + (a * a) + '$, i.e. $x = ' + a + '$ or $x = -' + a + '$. Use the second derivative.',
         prompt: 'The curve $y = ' + fx + '$ is defined for $x \\ne 0$. Find the coordinates of its two stationary points and determine their nature.',
         tex: '', answerTex: '(' + a + ', ' + (2 * a) + ') \\text{ is a local minimum}; \\quad (-' + a + ', -' + (2 * a) + ') \\text{ is a local maximum}', difficulty: 2,
         steps: [
-          step('Rewrite and differentiate', 'y = x + ' + (a * a) + 'x^{-1} \\;\\Rightarrow\\; \\frac{dy}{dx} = 1 - \\frac{' + (a * a) + '}{x^{2}}'),
+          step('Rewrite and differentiate', 'y = x + ' + a2c + 'x^{-1} \\;\\Rightarrow\\; \\frac{dy}{dx} = 1 - \\frac{' + (a * a) + '}{x^{2}}'),
           step('Set dy/dx = 0', 'x^{2} = ' + (a * a) + ' \\;\\Rightarrow\\; x = \\pm ' + a),
           step('Find the y-coordinates', 'x = ' + a + ': y = ' + (2 * a) + '; \\qquad x = -' + a + ': y = -' + (2 * a)),
           step('Use the second derivative', '\\frac{d^{2}y}{dx^{2}} = \\frac{' + (2 * a * a) + '}{x^{3}}; \\quad x = ' + a + ' \\Rightarrow > 0 \\text{ (minimum)}; \\quad x = -' + a + ' \\Rightarrow < 0 \\text{ (maximum)}'),
@@ -275,8 +277,8 @@ topic({
     const f = x => x * x * x + a * x * x + b * x + c, fx = polyTex([[1, 3], [a, 2], [b, 1], [c, 0]]);
     const yP = f(p), yQ = f(q), nP = 6 * p + 2 * a > 0 ? 'minimum' : 'maximum', nQ = 6 * q + 2 * a > 0 ? 'minimum' : 'maximum';
     return mk({
-      hint: 'Differentiate and write $dy/dx$ as a constant times $(x - ' + p + ')(x - ' + q + ')$. Compare coefficients to find $a$ and $b$.',
-      hintStrong: 'Expanding $3(x - ' + p + ')(x - ' + q + ')$ gives the coefficients of $3x^2 + 2ax + b$. The constant $c$ is the $y$-intercept; use the second derivative for the nature of each point.',
+      hint: 'Differentiate and write $dy/dx$ as a constant times $' + linFactor(p) + linFactor(q) + '$. Compare coefficients to find $a$ and $b$.',
+      hintStrong: 'Expanding $3' + linFactor(p) + linFactor(q) + '$ gives the coefficients of $3x^2 + 2ax + b$. The constant $c$ is the $y$-intercept; use the second derivative for the nature of each point.',
       prompt: 'The curve $y = x^{3} + ax^{2} + bx + c$ has stationary points at $x = ' + p + '$ and $x = ' + q + '$, and passes through the point $(0, ' + c + ')$. Find the constants $a$, $b$ and $c$, and determine the nature of each stationary point.',
       tex: '', answerTex: 'a = ' + a + ', \\; b = ' + b + ', \\; c = ' + c + '; \\quad x = ' + p + ' \\text{ is a ' + nP + '}, \\; x = ' + q + ' \\text{ is a ' + nQ + '}', difficulty: 3,
       steps: [
@@ -412,10 +414,11 @@ topic({
       if (r() < 0.5) {
         const a = pick(r, [1, 2, 3]), b = nz(r, -4, 4), x0 = int(r, 1, 4), k = pick(r, [2, 3, 4]);
         const grad = (3 * x0 * x0 + a) * k;
+        const axTerm = a === 1 ? 'x' : a + 'x';
         return mk({
           hint: 'Write $dy/dx$, evaluate it at $x = ' + x0 + '$, then multiply by $dx/dt$ using the chain rule.',
           hintStrong: '$dy/dx = 3x^2 + ' + a + '$, which is ' + (3 * x0 * x0 + a) + ' at $x = ' + x0 + '$. Now multiply by $dx/dt = ' + k + '$.',
-          prompt: 'A curve has equation $y = x^{3} + ' + a + 'x' + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '$. Given that $x$ is increasing at ' + k + ' units per second, find the rate of increase of $y$ when $x = ' + x0 + '$.',
+          prompt: 'A curve has equation $y = x^{3} + ' + axTerm + (b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + (-b))) + '$. Given that $x$ is increasing at ' + k + ' units per second, find the rate of increase of $y$ when $x = ' + x0 + '$.',
           tex: '', answerTex: '\\frac{dy}{dt} = ' + grad + ' \\text{ units s}^{-1}', difficulty: 1,
           steps: [
             step('Differentiate y with respect to x', '\\frac{dy}{dx} = 3x^{2} + ' + a),
@@ -757,7 +760,7 @@ topic({
         const val = intPoly(terms, hi) - intPoly(terms, lo);
         const rv = rat(Math.round(val * 12), 12);
         return mk({
-          hint: 'Integrate the cubic polynomial term by term, then evaluate the antiderivative at the upper limit and subtract its value at the lower limit.',
+          hint: 'Integrate the quadratic polynomial term by term, then evaluate the antiderivative at the upper limit and subtract its value at the lower limit.',
           hintStrong: 'An antiderivative is $' + primTex(terms) + '$. Substitute $x = ' + hi + '$ and $x = ' + lo + '$ and subtract carefully.',
           prompt: 'Evaluate $\\displaystyle\\int_{' + lo + '}^{' + hi + '} \\left(' + polyTex(terms) + '\\right) dx$, giving your answer as an exact fraction or integer.',
           tex: '', answerTex: ratTex(rv), difficulty: 1,
@@ -771,6 +774,7 @@ topic({
       const a = pick(r, [1, 2, 3]), f = x => x * x - a * a, fx = polyTex([[1, 2], [0, 1], [-a * a, 0]]);
       const area = (a ** 3 - a ** 3 / 3) + ((a + 1) ** 3 / 3 - a * a * (a + 1) - (a ** 3 / 3 - a ** 3));
       const rv = rat(Math.round(area * 6), 6);
+      const a2x = a * a === 1 ? 'x' : (a * a) + 'x';
       return mk({
         hint: 'The curve is below the axis between $0$ and $' + a + '$ and above it after $' + a + '$. Integrate each piece and take the positive area of each.',
         hintStrong: 'Split the area at $x = ' + a + '$: integrate $' + (a * a) + ' - x^2$ from $0$ to $' + a + '$, then $x^2 - ' + (a * a) + '$ from $' + a + '$ to $' + (a + 1) + '$.',
@@ -778,7 +782,7 @@ topic({
         tex: '', answerTex: '\\text{Area} = ' + ratTex(rv) + ' \\text{ square units}', difficulty: 1,
         steps: [
           step('The curve is below the x-axis on 0 ≤ x ≤ ' + a + ' and above it on ' + a + ' ≤ x ≤ ' + (a + 1), 'A = \\int_{0}^{' + a + '} (' + a * a + ' - x^{2})\\,dx + \\int_{' + a + '}^{' + (a + 1) + '} (x^{2} - ' + a * a + ')\\,dx'),
-          step('Integrate each part', '\\left[' + a * a + 'x - \\frac{x^{3}}{3}\\right]_{0}^{' + a + '} + \\left[\\frac{x^{3}}{3} - ' + a * a + 'x\\right]_{' + a + '}^{' + (a + 1) + '}'),
+          step('Integrate each part', '\\left[' + a2x + ' - \\frac{x^{3}}{3}\\right]_{0}^{' + a + '} + \\left[\\frac{x^{3}}{3} - ' + a2x + '\\right]_{' + a + '}^{' + (a + 1) + '}'),
           step('Evaluate', ratTex(rv) + ' \\text{ square units}'),
         ],
                   solutionGraph: { type: 'plot', xmin: -0.2, xmax: a + 1.4, ymin: -a * a - 1, ymax: 2 * a + 2, aria: 'Area between the curve and the x-axis', xlabel: 'x', ylabel: 'y', curves: [{ fn: f, cls: 1, label: 'y = ' + fx }], shaded: [{ fn: f, a: 0, b: a, cls: 's1', label: 'below axis' }, { fn: f, a: a, b: a + 1, cls: 's2', label: 'above axis' }], points: [{ x: a, y: 0, cls: 2, label: 'x = ' + a }, { x: a + 1, y: 0, cls: 2, label: 'x = ' + (a + 1) }] },
@@ -809,16 +813,16 @@ topic({
       const rv = rat(Math.round(value * 2), 2);
       const cTerm = c > 0 ? '- \\frac{' + c + '}{\\sqrt{x}}' : '+ \\frac{' + (-c) + '}{\\sqrt{x}}';
       const primC = c > 0 ? '- ' + (2 * c) : '+ ' + (2 * (-c));
-      const at4 = 4 * c, at1 = 2 * c;
+      const halfA = a === 2 ? '' : ratTex(rat(a, 2));
       return mk({
         hint: 'Rewrite the second term as a power of $x$, integrate both terms, then evaluate at $x = 4$ and $x = 1$ and subtract.',
-        hintStrong: 'The antiderivative is $' + ratTex(rat(a, 2)) + 'x^2 - ' + (2 * c) + 'sqrt(x)$. Evaluate at $x = 4$, subtract the value at $x = 1$, then simplify.',
+        hintStrong: 'The antiderivative is $' + halfA + 'x^2 ' + primC + 'sqrt(x)$. Evaluate at $x = 4$, subtract the value at $x = 1$, then simplify.',
         prompt: 'Evaluate $\\displaystyle\\int_{1}^{4} \\left(' + a + 'x ' + cTerm + '\\right) dx$, giving your answer as an exact fraction or integer.',
         tex: '', answerTex: ratTex(rv), difficulty: 2,
         steps: [
-          step('Rewrite the integrand using x^(−1/2)', a + 'x ' + (c > 0 ? '- ' : '+ ') + Math.abs(c) + 'x^{-1/2}'),
-          step('Integrate term by term', '\\left[' + ratTex(rat(a, 2)) + 'x^{2} ' + primC + 'x^{1/2}\\right]_{1}^{4}'),
-          step('Substitute the limits', '\\left(' + ratTex(rat(a, 2)) + '(16) ' + signedTex(c > 0 ? -at4 : at4) + '\\right) - \\left(' + ratTex(rat(a, 2)) + ' ' + signedTex(c > 0 ? -at1 : at1) + '\\right)'),
+          step('Rewrite the integrand using x^(−1/2)', a + 'x ' + (c > 0 ? '- ' : '+ ') + (Math.abs(c) === 1 ? '' : Math.abs(c)) + 'x^{-1/2}'),
+          step('Integrate term by term', '\\left[' + halfA + 'x^{2} ' + primC + 'x^{1/2}\\right]_{1}^{4}'),
+          step('Substitute the limits', 'F(4) - F(1) = ' + ratTex(rat(8 * a - 4 * c, 1)) + ' - ' + (function () { const f1 = rat(a - 4 * c, 2); return (f1.n < 0 || f1.d !== 1) ? '\\left(' + ratTex(f1) + '\\right)' : ratTex(f1); })()),
           step('Simplify', ratTex(rv)),
         ],
       });
@@ -1071,13 +1075,14 @@ topic({
     if (level === 1) {
       const a = pick(r, [-3, -2, -1, 1, 2, 3]);
       const at = a === 1 ? '' : a === -1 ? '-' : String(a);
+      const dxTerm = a === 1 ? 'dx' : a === -1 ? '-dx' : a + ' dx';
       return mk({
         hint: 'Separate the variables so all $y$ terms are on one side and all $x$ terms on the other, then integrate both sides.',
-        hintStrong: 'This gives $∫ (1/y) dy = ∫ (' + at + ') dx$, so $ln|y| = ' + at + 'x + c$. Take exponentials to get $y = A e^{' + at + 'x}$.',
+        hintStrong: 'This gives $∫ (1/y) dy = ∫ ' + a + ' dx$, so $ln|y| = ' + at + 'x + c$. Take exponentials to get $y = A e^{' + at + 'x}$.',
         prompt: 'Find the general solution of the differential equation.',
         tex: '\\frac{dy}{dx} = ' + at + 'y', answerTex: 'y = A e^{' + at + 'x}', difficulty: 1,
         steps: [
-          step('Separate the variables', '\\frac{1}{y}\\,dy = ' + at + '\\,dx'),
+          step('Separate the variables', '\\frac{1}{y}\\,dy = ' + dxTerm),
           step('Integrate both sides', '\\ln|y| = ' + at + 'x + c'),
           step('Take exponentials to write the general solution', 'y = A e^{' + at + 'x}'),
         ],
@@ -1086,6 +1091,7 @@ topic({
     const y0 = pick(r, [2, 3, 4, 5, 8, 10]);
     if (level === 2) {
       const a = pick(r, [-3, -2, -1, 1, 2, 3]), at = a === 1 ? '' : a === -1 ? '-' : String(a);
+      const dxTerm = a === 1 ? 'dx' : a === -1 ? '-dx' : a + ' dx';
       const ans = 'y = ' + (y0 === 1 ? '' : y0) + 'e^{' + at + 'x}';
       const span = Math.min(3, 1.8 / Math.abs(a));
       const xminG = a > 0 ? -0.5 : -span, xmaxG = a > 0 ? span : 0.5;
@@ -1096,7 +1102,7 @@ topic({
         prompt: 'Solve the differential equation, given that $y = ' + y0 + '$ when $x = 0$. Give your answer in the form $y = f(x)$.',
         tex: '\\frac{dy}{dx} = ' + at + 'y', answerTex: ans, difficulty: 2,
         steps: [
-          step('Separate the variables', '\\frac{1}{y}\\,dy = ' + at + '\\,dx'),
+          step('Separate the variables', '\\frac{1}{y}\\,dy = ' + dxTerm),
           step('Integrate both sides', '\\ln|y| = ' + at + 'x + c'),
           step('Take exponentials of both sides', 'y = A e^{' + at + 'x}'),
           step('Use y = ' + y0 + ' when x = 0', y0 + ' = A e^{0} \\;\\Rightarrow\\; A = ' + y0),
@@ -1169,7 +1175,7 @@ topic({
     }
     return mk({
       hint: 'Work out the strip width $h$, tabulate the $y$-values at each grid point, then apply the trapezium rule with the first and last values counted once and the middle values doubled.',
-      hintStrong: 'Here $h = (' + b + ' - ' + a + ')/' + n + ' = ' + fmt(h, 3) + '$. The formula is $T = (h/2)[y_0 + y_' + n + ' + 2(y_1 + ... + y_{' + (n - 1) + '})]$. Round the final answer to 3 decimal places.',
+      hintStrong: 'Here $h = (' + b + ' - ' + a + ')/' + n + ' = ' + fmt(h, 3) + '$. The formula is $T = (h/2)[y_0 + y_' + n + ' + 2(' + inner + ')]$. Round the final answer to 3 decimal places.',
       prompt: 'Use the trapezium rule with ' + n + ' strips to estimate the integral. Give your answer to 3 decimal places.',
       tex: v.tex, answerTex: '\\approx ' + ansS, difficulty: level, calc: calcFlag, steps,
       solutionGraph: {
@@ -1227,7 +1233,7 @@ topic({
     };
     return mk({
       hint: 'Use $V = π ∫ y^2 dx$, square the curve, integrate the power of $x$, then substitute the limits $0$ and $' + b + '$.',
-      hintStrong: '$y^2 = ' + (k2 === 1 ? '' : k2) + 'x^{' + power + '}$, so the integral is $' + (k2 === 1 ? '' : k2) + 'x^{' + q + '}/' + q + '$. Multiply by $π$ and evaluate from $0$ to $' + b + '$.',
+      hintStrong: '$y^2 = ' + (k2 === 1 ? '' : k2) + (power === 1 ? 'x' : 'x^{' + power + '}') + '$, so the integral is $' + (k2 === 1 ? '' : k2) + 'x^{' + q + '}/' + q + '$. Multiply by $π$ and evaluate from $0$ to $' + b + '$.',
       prompt: 'The region bounded by the curve, the $x$-axis and the line $x = ' + b + '$ is rotated through $360^\\circ$ about the $x$-axis. Find the exact volume of the solid generated.',
       tex: tex, answerTex: 'V = ' + ratTex(V) + '\\pi \\text{ cubic units}', difficulty: level, steps,
       solutionGraph: graph,
@@ -1292,15 +1298,16 @@ topic({
     } while (prod === 0 || prod % a2 !== 0);
     const k = -prod / a2;
     const kAbs = Math.abs(a2) === 1 ? 'k' : Math.abs(a2) + 'k';
+    const kTerm = a2 > 0 ? (a2 === 1 ? 'k' : a2 + 'k') : '(' + a2 + ')k';
     return mk({
       hint: 'Perpendicular vectors have scalar product zero. Form the equation in $k$ from the dot product and solve it.',
-      hintStrong: 'The dot product equation is $(' + a1 + ')(' + b1 + ') + (' + a2 + ')k = 0$, which gives $' + prod + ' + (' + a2 + ')k = 0$. Solve for $k$.',
+      hintStrong: 'The dot product equation is $(' + a1 + ')(' + b1 + ') + ' + kTerm + ' = 0$, which gives $' + prod + (a2 > 0 ? ' + ' : ' - ') + kAbs + ' = 0$. Solve for $k$.',
       prompt: 'The vectors $\\mathbf{a}$ and $\\mathbf{b}$ are perpendicular. Find the value of $k$.',
       tex: '\\mathbf{a} = ' + colVec([a1, a2]) + ', \\qquad \\mathbf{b} = ' + colVec([b1, 'k']), answerTex: 'k = ' + k, difficulty: 3,
       steps: [
         step('Perpendicular vectors have scalar product zero', '\\mathbf{a}\\cdot\\mathbf{b} = 0'),
-        step('Expand the scalar product', '(' + a1 + ')(' + b1 + ') + (' + a2 + ')k = ' + prod + (a2 > 0 ? ' + ' : ' - ') + kAbs + ' = 0'),
-        step('Solve for k', (a2 < 0 ? '-' : '') + kAbs + ' = ' + (-prod) + ' \\;\\Rightarrow\\; k = ' + k),
+        step('Expand the scalar product', '(' + a1 + ')(' + b1 + ') + ' + kTerm + ' = ' + prod + (a2 > 0 ? ' + ' : ' - ') + kAbs + ' = 0'),
+        step('Solve for k', a2 === 1 ? 'k = ' + k : (a2 < 0 ? '-' : '') + kAbs + ' = ' + (-prod) + ' \\;\\Rightarrow\\; k = ' + k),
       ],
     });
   },
@@ -1357,15 +1364,16 @@ topic({
         num = a1 * b1 + a2 * b2;
       } while (num === 0 || Math.abs(num) < Math.abs(a3) || num % a3 !== 0);
       const k = -num / a3;
+      const kTerm3 = a3 === 1 ? 'k' : a3 + 'k';
       return mk({
         hint: 'Set the scalar product of the two 3D vectors equal to zero, then solve the resulting linear equation for $k$.',
-        hintStrong: 'The dot product is $(' + a1 + ')(' + b1 + ') + (' + a2 + ')(' + b2 + ') + (' + a3 + ')k = 0$, so $' + num + ' + ' + a3 + 'k = 0$. Solve for $k$.',
+        hintStrong: 'The dot product is $(' + a1 + ')(' + b1 + ') + (' + a2 + ')(' + b2 + ') + (' + a3 + ')k = 0$, so $' + num + ' + ' + kTerm3 + ' = 0$. Solve for $k$.',
         prompt: 'The vectors $\\mathbf{a}$ and $\\mathbf{b}$ are perpendicular. Find the value of $k$.',
         tex: '\\mathbf{a} = ' + colVec([a1, a2, a3]) + ', \\qquad \\mathbf{b} = ' + colVec([b1, b2, 'k']), answerTex: 'k = ' + k, difficulty: 2,
         steps: [
           step('Perpendicular vectors have scalar product zero', '\\mathbf{a}\\cdot\\mathbf{b} = 0'),
-          step('Expand the scalar product', '(' + a1 + ')(' + b1 + ') + (' + a2 + ')(' + b2 + ') + (' + a3 + ')k = ' + num + ' + ' + a3 + 'k = 0'),
-          step('Solve for k', a3 + 'k = ' + (-num) + ' \\;\\Rightarrow\\; k = ' + k),
+          step('Expand the scalar product', '(' + a1 + ')(' + b1 + ') + (' + a2 + ')(' + b2 + ') + (' + a3 + ')k = ' + num + ' + ' + kTerm3 + ' = 0'),
+          step('Solve for k', a3 === 1 ? 'k = ' + k : kTerm3 + ' = ' + (-num) + ' \\;\\Rightarrow\\; k = ' + k),
         ],
       });
     }
@@ -1400,14 +1408,16 @@ topic({
     if (level === 1) {
       const a = int(r, 1, 3), b = int(r, 1, 6), x0 = int(r, 1, 3);
       const x1 = Math.sqrt(a * x0 + b), x1d = Number(fixed(x1, 5)), x2 = Math.sqrt(a * x1d + b);
+      const term0 = a === 1 ? String(x0) : a + '(' + x0 + ')';
+      const term1 = a === 1 ? fixed(x1d, 5) : a + '(' + fixed(x1d, 5) + ')';
       return mk({
         hint: 'Substitute $x_0$ into the iteration to get $x_1$, then substitute $x_1$ into the iteration again to get $x_2$. Keep extra decimals during the working.',
-        hintStrong: '$x_1 = sqrt(' + a + '(' + x0 + ') + ' + b + ') = ' + fixed(x1, 5) + '$. Use this value, without rounding early, in the formula a second time.',
+        hintStrong: '$x_1 = sqrt(' + term0 + ' + ' + b + ') = ' + fixed(x1, 5) + '$. Use this value, rounded to 5 decimal places, in the formula a second time.',
         prompt: 'Using the iteration with $x_0 = ' + x0 + '$, find $x_2$. Give your answer to 4 decimal places.',
-        tex: 'x_{n+1} = \\sqrt{' + a + 'x_n + ' + b + '}', answerTex: 'x_2 = ' + fixed(x2, 4), difficulty: 1, calc: true,
+        tex: 'x_{n+1} = \\sqrt{' + (a === 1 ? '' : a) + 'x_n + ' + b + '}', answerTex: 'x_2 = ' + fixed(x2, 4), difficulty: 1, calc: true,
         steps: [
-          step('Substitute n = 0 to find x₁', 'x_1 = \\sqrt{' + a + '(' + x0 + ') + ' + b + '} = \\sqrt{' + (a * x0 + b) + '} = ' + fixed(x1, 5)),
-          step('Substitute n = 1 to find x₂', 'x_2 = \\sqrt{' + a + '(' + fixed(x1d, 5) + ') + ' + b + '} = ' + fixed(x2, 5)),
+          step('Substitute n = 0 to find x₁', 'x_1 = \\sqrt{' + term0 + ' + ' + b + '} = \\sqrt{' + (a * x0 + b) + '} = ' + fixed(x1, 5)),
+          step('Substitute n = 1 to find x₂', 'x_2 = \\sqrt{' + term1 + ' + ' + b + '} = ' + fixed(x2, 5)),
           step('Round to 4 decimal places', 'x_2 \\approx ' + fixed(x2, 4)),
         ],
       });

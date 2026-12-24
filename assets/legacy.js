@@ -146,7 +146,8 @@ function tex(n, opts = {}) {
     case 'exp': {
       const b = n.base === 'e' ? 'e' : String(n.base);
       const k = kPrefix(n.k);
-      return k + (k && /^\d/.test(b) ? ' \\times ' : '') + b + '^{' + tex(n.a) + '}'; }
+      // only put a multiplication sign after a real coefficient, not after a bare minus sign
+      return k + (k && k !== '-' && k !== '+' ? ' \\times ' : '') + b + '^{' + tex(n.a) + '}'; }
     case 'log': {
       const L = n.base === 'e' ? '\\ln' : '\\log_{' + n.base + '}';
       return kPrefix(n.k) + L + argTex(n.a, opts.bracketArg); }
@@ -697,12 +698,12 @@ function hintFor(type, q) {
     if (q.base === 'e') {
       return {
         hint: 'Use $\\frac{d}{dx}(e^{kx}) = ke^{kx}$ with the inner power $kx$.',
-        hintStrong: 'Here $k = ' + Fr.tex(k) + '$, so differentiating $e^{' + tex(q.a) + '}$ gives $' + Fr.tex(k) + 'e^{' + tex(q.a) + '}$. Multiply by the constant multiplier in front.',
+        hintStrong: 'Here $k = ' + Fr.tex(k) + '$, so differentiating $e^{' + tex(q.a) + '}$ gives $' + kPrefix(k) + 'e^{' + tex(q.a) + '}$. Multiply by the constant multiplier in front.',
       };
     }
     return {
       hint: 'Use $\\frac{d}{dx}(a^{kx}) = ka^{kx}\\ln a$. Do not forget the $\\ln a$ factor.',
-      hintStrong: 'Here $a = ' + q.base + '$ and $k = ' + Fr.tex(k) + '$, so the derivative keeps $' + q.base + '^{' + tex(q.a) + '}$ and multiplies by $' + Fr.tex(k) + '\\ln ' + q.base + '$.',
+      hintStrong: 'Here $a = ' + q.base + '$ and $k = ' + Fr.tex(k) + '$, so the derivative keeps $' + q.base + '^{' + tex(q.a) + '}$ and multiplies by $' + kPrefix(k) + '\\ln ' + q.base + '$.',
     };
   }
   if (type === 'ess_log' || type === 'ess_ln' || type === 'ess_log_a') {
@@ -1092,7 +1093,8 @@ function essentialSolve(q) {
     pat = 'linpow'; here = 'a = ' + Fr.tex(aa) + ', \\quad n = ' + Fr.tex(q.e);
     const e1 = Fr.sub(q.e, ONE);
     const inner = Fr.eq(e1, ONE) ? q.b : Object.assign(N.pow(q.b, e1), { idx: true });
-    core = N.times([N.num(aa), Fr.eq(e1, ZERO) ? N.num(q.e) : N.mul([N.num(q.e), inner])]);
+    const powerPart = Fr.eq(e1, ZERO) ? N.num(q.e) : N.mul([N.num(q.e), inner]);
+    core = Fr.eq(aa, ONE) ? powerPart : N.mul([N.num(aa), powerPart]);
   } else if (q.t === 'exp') {
     const k = kOf(q.a);
     pat = q.base === 'e' ? 'expe' : 'expa';
@@ -1110,7 +1112,7 @@ function essentialSolve(q) {
   }
   steps.push(line('Pattern', PATTERNS[pat]));
   steps.push(line('Here', here));
-  const asm = Fr.eq(c, ONE) ? core : N.times([N.num(c), core]);
+  const asm = Fr.eq(c, ONE) ? core : scaleMul(core, c);
   const fin = tidy(asm);
   const a = tex(asm), f = tex(fin);
   steps.push(line('', '\\begin{aligned}\\frac{dy}{dx} &= ' + a + (sameT(a, f) ? '' : ' \\\\ &= ' + f) + '\\end{aligned}', { assembly: true }));
@@ -1513,14 +1515,14 @@ function hintPair(item) {
   const q = item.q;
   const all = q.L.concat(q.R);
   const ySample = all.find(t => t.f.length === 1 && isYf(t.f[0]));
-  const yTex = ySample ? termBody(ySample) : 'y';
+  const yTex = ySample ? sideTex([ySample]) : 'y';
   const prod = all.find(t => t.f.length === 2);
   const ey = all.find(t => t.f.some(f => f.k === 'ey'));
   let hint = 'Differentiate both sides of $' + qTex(q) + '$ with respect to $x$. For every $y$ term (such as $' + yTex + '$), multiply its derivative by $\\frac{dy}{dx}$';
-  if (prod) hint += ', and use the product rule on $' + termBody(prod) + '$';
+  if (prod) hint += ', and use the product rule on $' + sideTex([prod]) + '$';
   hint += '.';
   let strong = 'Treat $y$ as a function of $x$';
-  if (prod) strong += '; for the product $' + termBody(prod) + '$, differentiate the $x$ factor and the $y$ factor separately, remembering that differentiating the $y$ factor produces $\\frac{dy}{dx}$';
+  if (prod) strong += '; for the product $' + sideTex([prod]) + '$, differentiate the $x$ factor and the $y$ factor separately, remembering that differentiating the $y$ factor produces $\\frac{dy}{dx}$';
   if (ey) strong += '; for $e^{ky}$ the chain rule adds a factor $\\frac{dy}{dx}$';
   strong += '. Then move all $\\frac{dy}{dx}$ terms to one side, factorise, and divide.';
   return { hint: hint, hintStrong: strong };
@@ -1610,7 +1612,11 @@ function solve(item) {
     if (i > 0) Dn = [Dn[i]].concat(Dn.slice(0, i), Dn.slice(i + 1));
   }
   const unit = Cn.length === 1 && Fr.eq(Cn[0].c, ONE) && monoBody(Cn[0]) === '1';
-  const fin = unit ? mSum(Dn) : '\\frac{' + mSum(Dn) + '}{' + mSum(Cn) + '}';
+  let fin;
+  if (unit) fin = mSum(Dn);
+  // put a common minus sign in front of the fraction instead of inside the numerator
+  else if (Dn.length && Dn.every(m => m.c.n < 0)) fin = '-\\frac{' + mSum(Dn.map(mneg)) + '}{' + mSum(Cn) + '}';
+  else fin = '\\frac{' + mSum(Dn) + '}{' + mSum(Cn) + '}';
   push('\\frac{dy}{dx}', fin);
   const aligned = '\\begin{aligned}' + lines.map(l => l.lhs + ' &= ' + l.rhs).join(' \\\\[6pt] ') + '\\end{aligned}';
   return { lines, aligned, finTex: fin, L6, R6, C, D, Cn, Dn };
@@ -1776,13 +1782,16 @@ function genOnce(type, r) {
 const qTex = (q) => FN[q.fn].tex + argTex(q.p);
 function hintPair(item) {
   const { fn, p } = item.q, S = FN[fn], fT = polyTex(p), fsq = sq(p);
-  const dpTex = polyTex(pder(p));
+  const dp = pder(p);
+  // when the whole derivative f'(x) is negative, show one leading minus sign rather than a negative numerator
+  const dpNeg = dp.every(c => c <= 0) && dp.some(c => c < 0);
+  const dpTex = polyTex(dpNeg ? pscale(dp, -1) : dp);
   const hint = 'Let $y = ' + qTex(item.q) + '$. Then $' + fT + ' = ' + S.trig + ' y$. Differentiate both sides with respect to $y$, invert to get $\\frac{dy}{dx}$, then write the trig function of $y$ back in terms of $x$ using ' +
     (fn === 'arctan' ? '$\\sec^{2} y = 1 + \\tan^{2} y$' : '$\\sin^{2} y + \\cos^{2} y = 1$') + '.';
   let strong;
-  if (fn === 'arcsin') strong = 'After differentiating, $\\frac{dy}{dx} = \\frac{' + dpTex + '}{\\cos y}$. Since $-\\frac{\\pi}{2} \\le y \\le \\frac{\\pi}{2}$, $\\cos y \\ge 0$, so $\\cos y = \\sqrt{1 - ' + fsq + '}$.';
-  else if (fn === 'arccos') strong = 'After differentiating, $\\frac{dy}{dx} = -\\frac{' + dpTex + '}{\\sin y}$. Since $0 \\le y \\le \\pi$, $\\sin y \\ge 0$, so $\\sin y = \\sqrt{1 - ' + fsq + '}$.';
-  else strong = 'After differentiating, $\\frac{dy}{dx} = \\frac{' + dpTex + '}{\\sec^{2} y} = \\frac{' + dpTex + '}{1 + ' + fsq + '}$.';
+  if (fn === 'arcsin') strong = 'After differentiating, $\\frac{dy}{dx} = ' + (dpNeg ? '-' : '') + '\\frac{' + dpTex + '}{\\cos y}$. Since $-\\frac{\\pi}{2} \\le y \\le \\frac{\\pi}{2}$, $\\cos y \\ge 0$, so $\\cos y = \\sqrt{1 - ' + fsq + '}$.';
+  else if (fn === 'arccos') strong = 'After differentiating, $\\frac{dy}{dx} = ' + (dpNeg ? '' : '-') + '\\frac{' + dpTex + '}{\\sin y}$. Since $0 \\le y \\le \\pi$, $\\sin y \\ge 0$, so $\\sin y = \\sqrt{1 - ' + fsq + '}$.';
+  else strong = 'After differentiating, $\\frac{dy}{dx} = ' + (dpNeg ? '-' : '') + '\\frac{' + dpTex + '}{\\sec^{2} y} = ' + (dpNeg ? '-' : '') + '\\frac{' + dpTex + '}{1 + ' + fsq + '}$.';
   return { hint: hint, hintStrong: strong };
 }
 
