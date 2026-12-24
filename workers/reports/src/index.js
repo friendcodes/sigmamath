@@ -41,19 +41,28 @@ function json(data, status = 200, origin = null) {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
       ...corsHeaders(origin),
     },
   });
 }
 
+function requestError(message, status) {
+  return Object.assign(new Error(message), { status });
+}
+
 async function readJson(request) {
   const length = Number(request.headers.get("content-length") || 0);
-  if (length > MAX_BODY) throw new Error("Request too large");
+  if (length > MAX_BODY) throw requestError("Request too large", 413);
 
   const raw = await request.text();
-  if (raw.length > MAX_BODY) throw new Error("Request too large");
+  if (new TextEncoder().encode(raw).length > MAX_BODY) throw requestError("Request too large", 413);
+  if (!raw.trim()) return {};
 
-  return JSON.parse(raw);
+  let obj;
+  try { obj = JSON.parse(raw); } catch (e) { throw requestError("Request body is not valid JSON", 400); }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) throw requestError("Request body is not valid JSON", 400);
+  return obj;
 }
 
 function cleanLine(value, max = 300) {
@@ -66,6 +75,7 @@ function cleanLine(value, max = 300) {
 
 function cleanDetails(value) {
   return String(value ?? "")
+    .replace(/\r\n/g, "\n")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .trim()
     .slice(0, 1500);
@@ -80,15 +90,18 @@ async function sha256(value) {
 }
 
 async function consumeNonce(db, signature, ttlMs) {
+  const now = Date.now();
+  // drop expired rows so old signatures do not block new challenges or pile up
+  await db.prepare("DELETE FROM cap_nonces WHERE expires_at <= ?").bind(now).run();
   const result = await db.prepare(
     "INSERT OR IGNORE INTO cap_nonces (signature, expires_at) VALUES (?, ?)"
-  ).bind(signature, Date.now() + Math.max(1, ttlMs)).run();
+  ).bind(signature, now + Math.max(1, ttlMs)).run();
 
   return result.meta.changes === 1;
 }
 
 async function consumeCapToken(db, token) {
-  if (typeof token !== "string") return false;
+  if (typeof token !== "string" || token.length > 512) return false;
 
   const separator = token.indexOf(":");
   if (separator < 1) return false;
@@ -190,6 +203,9 @@ async function handleChallenge(request, env, origin) {
 }
 
 async function handleRedeem(request, env, origin) {
+  if (!env.CAP_SECRET || env.CAP_SECRET.length < 16) {
+    return json({ success: false, error: "The human check is not set up on this server yet." }, 503, origin);
+  }
   try {
     const body = await readJson(request);
     const result = await validateChallenge(env.CAP_SECRET, body, {
@@ -198,8 +214,16 @@ async function handleRedeem(request, env, origin) {
         consumeNonce(env.sigmamath_reports, signature, ttlMs),
     });
 
-    if (!result?.success || !result.token || !result.tokenKey) {
-      return json({ success: false }, 400, origin);
+    if (!result || !result.success) {
+      return json({
+        success: false,
+        reason: (result && result.reason) || "invalid_solution",
+        error: "Human check failed. Try again.",
+        ...(result && result.instr_error ? { instr_error: true } : {}),
+      }, 403, origin);
+    }
+    if (!result.tokenKey || !result.token || !result.expires) {
+      return json({ success: false, reason: "server_error", error: "Human check failed. Try again." }, 500, origin);
     }
 
     await env.sigmamath_reports.prepare(`
@@ -214,7 +238,10 @@ async function handleRedeem(request, env, origin) {
     }, 200, origin);
   } catch (error) {
     console.error("CAPTCHA redemption failed:", error);
-    return json({ success: false, error: "CAPTCHA verification failed" }, 400, origin);
+    if (error && (error.status === 413 || error.status === 400)) {
+      return json({ success: false, error: error.message }, error.status, origin);
+    }
+    return json({ success: false, reason: "server_error", error: "Human check failed. Try again." }, 500, origin);
   }
 }
 
@@ -243,20 +270,22 @@ async function handleReport(request, env, origin) {
       return json({ error: "CAPTCHA is not configured" }, 503, origin);
     }
 
-    if (!(await consumeCapToken(db, body["cap-token"]))) {
-      return json({ error: "CAPTCHA verification expired. Please try again." }, 400, origin);
+    const token = body["cap-token"] || body.capToken || "";
+    if (!(await consumeCapToken(db, token))) {
+      return json({ error: "The human check was not accepted. Complete it again, then send your report.", code: "captcha" }, 403, origin);
     }
 
+    const difficultyNum = Number(body.difficulty);
     const report = {
       id: crypto.randomUUID(),
       receivedAt: new Date().toISOString(),
       type,
       typeLabel: REPORT_TYPES[type],
       details,
-      code: cleanLine(body.code, 200),
-      topic: cleanLine(body.topic, 200),
-      difficulty: cleanLine(body.difficulty, 100),
-      page: cleanLine(body.page, 1000),
+      code: cleanLine(body.code, 300).replace(/`/g, ""),
+      topic: cleanLine(body.topic, 120).replace(/`/g, ""),
+      difficulty: [1, 2, 3].includes(difficultyNum) ? difficultyNum : null,
+      page: cleanLine(body.page, 500).replace(/`/g, ""),
     };
 
     const description = [
@@ -282,8 +311,10 @@ async function handleReport(request, env, origin) {
     return json({ ok: true, id: report.id }, 200, origin);
   } catch (error) {
     console.error("Report submission failed:", error);
-    const status = error.message === "Request too large" ? 413 : 400;
-    return json({ error: "Could not submit report" }, status, origin);
+    if (error && (error.status === 413 || error.status === 400)) {
+      return json({ error: error.message }, error.status, origin);
+    }
+    return json({ error: "Could not submit report" }, 500, origin);
   }
 }
 

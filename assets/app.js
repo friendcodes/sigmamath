@@ -335,10 +335,8 @@ function saveAdaptiveForView() {
   if (!view || view === 'test' || view === 'revisit' || view === 'progress' || view === 'home' || view === 'problem') return;
   state.adaptiveMap[view] = { level: state.adaptiveLevel, streak: state.sessionStreak };
 }
-let loadToken = 0;
 function nextQuestion(scroll) {
   if (state.view === 'test') return;
-  loadToken++;
   const prev = state.current && state.current.q && !state.current.fromRevisit ? signature(state.current.q) : null;
   const q = generateFromPool(poolFor(state.view), prev);
   state.current = q ? newCurrentState(q) : null;
@@ -389,7 +387,7 @@ function updateHeader() {
   titleEl.textContent = info.title;
   document.title = info.title + ' / SigmaMath';
   const t = TOPIC_BY_ID[state.view];
-  if (t && !state.customEditing) {
+  if (t) {
     titleEl.dataset.rag = ragFor(t.id);
     titleEl.dataset.area = t.area;
   } else {
@@ -564,14 +562,15 @@ function renderControls() {
 function toggleDiff(d) {
   d = Number(d);
   if (![1, 2, 3].includes(d)) return;
+  const cur = state.current;
   state.filters.diff = [d];
   state.adaptiveLevel = d;
   state.sessionStreak = 0;
   saveAdaptiveForView();
-  save(); afterFilterChange();
+  save();
+  const replaced = afterFilterChange();
   // Changing the chosen level always starts from that level, even if Step up had moved higher.
-  const cur = state.current;
-  if (cur && cur.q && !cur.fromRevisit && cur.q.difficulty !== d && state.view !== 'test' && state.view !== 'revisit' && state.view !== 'progress') nextQuestion(false);
+  if (!replaced && cur && cur.q && !cur.fromRevisit && cur.q.difficulty !== d && state.view !== 'test' && state.view !== 'revisit' && state.view !== 'progress') nextQuestion(false);
 }
 function toggleYear(y) {
   y = Number(y);
@@ -582,17 +581,17 @@ function toggleYear(y) {
   save(); afterFilterChange();
 }
 function afterFilterChange() {
-  if (state.view === 'test') { renderTest(); return; }
-  if (state.view === 'revisit' || state.view === 'progress') return;
-  if (state.view === 'custom' && (state.customEditing || !state.customTopics.length)) { renderPicker('custom'); return; }
+  if (state.view === 'test') { renderTest(); return false; }
+  if (state.view === 'revisit' || state.view === 'progress') return false;
+  if (state.view === 'custom' && (state.customEditing || !state.customTopics.length)) { renderPicker('custom'); return false; }
   renderControls(); renderSidebar(); updateHeader();
   // get a new question if the old one no longer fits the filters
   const c = state.current;
   if (c && c.q && !c.fromRevisit && !c.fromTest) {
-    const t = TOPIC_BY_ID[c.q.topicId];
     const pool = poolFor(state.view);
-    if (!pool.includes(c.q.topicId) || !difficultyLadder().includes(c.q.difficulty)) nextQuestion(false);
+    if (!pool.includes(c.q.topicId) || !difficultyLadder().includes(c.q.difficulty)) { nextQuestion(false); return true; }
   }
+  return false;
 }
 function lockedAreas() { return (state.view === 'revisit' || state.view === 'test' || state.view === 'progress'); }
 function renderView() {
@@ -632,7 +631,6 @@ function selectView(view) {
     state.customEditing = true;
     if (!state.customPick) state.customPick = new Set(state.customTopics);
   }
-  loadToken++; probToken++;
   state.view = view; state.current = null;
   loadAdaptiveForView(view);
   if (view === 'problem') state.problem = null;
@@ -2077,7 +2075,6 @@ function renderHome() {
 }
 
 // problem solving
-let probToken = 0;
 function problemTopicsOf(p) {
   const seen = new Set(), out = [];
   (p.topics || []).forEach(t => { if (t && t.id && !seen.has(t.id)) { seen.add(t.id); out.push(t.id); } });
@@ -2089,7 +2086,7 @@ function problemNeedsCalc(p) {
   return (p.options || []).some(o => o.q.needsCalc);
 }
 function probCalcChip() { return '<span class="qstat-chip">' + svgIcon('calc') + ' Calculator allowed</span>'; }
-function newProblem() { probToken++; state.problem = null; renderProblem(); }
+function newProblem() { state.problem = null; renderProblem(); }
 function renderProblem() {
   const host = $('#problemHost');
   if (!host) return;
@@ -2102,16 +2099,13 @@ function renderProblem() {
     (curFmt && curFmt.id !== 'all' ? '<p class="problem-format-note">' + esc(curFmt.blurb) + '</p>' : '') + fmtChips + '</div>';
   let s = state.problem;
   if (!s) {
-    probToken++;
     const fmt = state.problemFormat === 'all' ? null : state.problemFormat;
     let p = null;
     for (let k = 0; k < 6 && !p; k++) { try { p = MC.problem.generate(fmt); } catch (e) { p = null; } }
     s = state.problem = p ? { p, revealed: false, marked: null, choice: null, hints: {} } : null;
   }
   let body;
-  if (!s) {
-    body = '<article class="qcard"><div class="empty-card inline"><div class="empty-ico">?</div><h2>Could not make a problem</h2><p>Press New problem to try again.</p><button type="button" class="btn primary" data-act="probnext">New problem</button></div></article>';
-  } else if (!s.p) {
+  if (!s || !s.p) {
     body = '<article class="qcard"><div class="empty-card inline"><div class="empty-ico">?</div><h2>Could not make a problem</h2><p>Press New problem to try again.</p><button type="button" class="btn primary" data-act="probnext">New problem</button></div></article>';
   } else if (s.p.format === 'multipart') body = problemMultipartHtml(s);
   else if (s.p.format === 'spot') body = problemSpotHtml(s);
@@ -2234,8 +2228,8 @@ function problemSpotHtml(s) {
   });
   h += '</ol>';
   if (s.revealed) {
-    h += '<div class="answer-panel"><div class="ans-label">The wrong line was line ' + (p.wrongIndex + 1) + '</div><div class="answer">' + K(p.correctTex, true) + '</div><div class="prob-correct-note">Correct version: ' + K(p.correctTex, false) + '</div></div>';
-        h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }, { full: true }) + '</div>';
+    h += '<div class="answer-panel"><div class="ans-label">The wrong line was line ' + (p.wrongIndex + 1) + '. Here is the correct version:</div><div class="answer">' + K(p.correctTex, true) + '</div></div>';
+        h +=     h += '<div class="prob-solution">' + solutionHtml({ q, route: 0 }, { full: true }) + '</div>';
     h += problemMarkPanel(s);
   } else {
     const hintOn = !!(s.hints && s.hints.q);
@@ -2654,7 +2648,7 @@ document.addEventListener('click', e => {
   if (!(t instanceof Element)) return;
   if (t.closest('#menuBtn')) { toggleSidebar(); return; }
   if (t.closest('#sidebarClose')) { closeSidebar(true); return; }
-  if (t.closest('#scrim')) { closeOverlay(); return; }
+  if (t.closest('#scrim')) { closeSidebar(true); return; }
   if (t.closest('#themeBtn')) { toggleTheme(); return; }
   if (t.closest('#brandLink')) { e.preventDefault(); selectView('home'); return; }
   const scrollBtn = t.closest('[data-scroll]');
@@ -2674,7 +2668,7 @@ document.addEventListener('click', e => {
   const countBtn = t.closest('[data-count]');
   if (countBtn) { setTestCount(countBtn.getAttribute('data-count')); return; }
   const probFmtBtn = t.closest('[data-probformat]');
-  if (probFmtBtn) { state.problemFormat = probFmtBtn.getAttribute('data-probformat'); state.problem = null; probToken++; renderProblem(); return; }
+  if (probFmtBtn) { state.problemFormat = probFmtBtn.getAttribute('data-probformat'); state.problem = null; renderProblem(); return; }
   const routeBtn = t.closest('[data-route]');
   if (routeBtn && state.current) { state.current.route = Number(routeBtn.getAttribute('data-route')) || 0; state.current.stage = 0; renderCurrentQuestion(); return; }
   const insertBtn = t.closest('[data-insert]');
@@ -2801,15 +2795,18 @@ document.addEventListener('keydown', e => {
     }
     return;
   }
-  if (document.body.classList.contains('calc-open') && e.key === 'Tab') {
-    // keep keyboard focus inside the calculator modal
-    const modal = $('#calcModal');
-    const items = modal ? Array.from(modal.querySelectorAll('button, a[href], iframe, [tabindex]:not([tabindex="-1"])')).filter(el => !el.disabled) : [];
-    if (items.length) {
-      const first = items[0], last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); return; }
-      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
+  if (document.body.classList.contains('calc-open')) {
+    // keep keyboard focus inside the calculator modal and block page shortcuts
+    if (e.key === 'Tab') {
+      const modal = $('#calcModal');
+      const items = modal ? Array.from(modal.querySelectorAll('button, a[href], iframe, [tabindex]:not([tabindex="-1"])')).filter(el => !el.disabled) : [];
+      if (items.length) {
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); return; }
+        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
+      }
     }
+    return;
   }
   if (target && target.classList && target.classList.contains('answer-input') && e.key === 'Enter') {
     e.preventDefault();

@@ -35,8 +35,9 @@ function trimNum(x) {
 }
 function fmt(x, dp = 2) {
   if (!isFinite(x)) return String(x);
-  const p = Math.pow(10, dp);
-  const v = Math.round((x + Number.EPSILON) * p) / p;
+  // round half away from zero, and avoid binary drift such as 1.005 * 100 = 100.4999...
+  const shifted = Number(Math.abs(x) + 'e' + dp);
+  const v = isFinite(shifted) ? (x < 0 ? -1 : 1) * Math.round(shifted) / Math.pow(10, dp) : x;
   return String(Number(v.toFixed(dp)));
 }
 function fixed(x, dp) {
@@ -120,17 +121,16 @@ function linFactor(p, v = 'x') {
 }
 function linearFactor(a, b, v = 'x') {
   v = v || 'x';
-  if (b === 0) return a === 1 ? v : (a === -1 ? '-' + v : a + v);
-  // try to keep the leading term positive
-  if (b > 0) {
-    if (a === 0) return String(b);
-    const at = a === 1 ? v : a === -1 ? '-' + v : a + v;
-    return '(' + at + ' + ' + b + ')';
-  }
-  const bt = -b === 1 ? v : (-b) + v;
-  if (a === 0) return '-' + bt;
-  const at = Math.abs(a) + (v);
-  return a < 0 ? '-(' + bt + ' + ' + at + ')' : '(' + at + ' - ' + bt + ')';
+  if (a === 0) return String(b);
+  const lead = (c) => {
+    const m = Math.abs(c);
+    return (c < 0 ? '-' : '') + (m === 1 ? '' : String(m)) + v;
+  };
+  if (b === 0) return lead(a);
+  // keep the leading term positive inside the bracket
+  if (b > 0) return '(' + lead(a) + ' + ' + b + ')';
+  if (a < 0) return '-(' + lead(Math.abs(a)) + ' + ' + (-b) + ')';
+  return '(' + lead(a) + ' - ' + (-b) + ')';
 }
 function paren(s) { return '\\left(' + s + '\\right)'; }
 function txt(s) {

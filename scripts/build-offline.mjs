@@ -358,7 +358,7 @@ const offlineTools = String.raw`
     if (navigator.onLine === false) setStatus(updateStatus, 'You are offline. The app and whiteboard work fully offline.', '');
   });
 })();
-</script>`.replace('__VERSION__', sourceSha);
+</script>`.replaceAll('__VERSION__', () => sourceSha);
 
 const whiteboard = fs.readFileSync(path.join(root, 'scripts/ipad-whiteboard.html'), 'utf8');
 html = html.replace('</body>', offlineTools + '\n' + whiteboard + '\n</body>');
@@ -386,7 +386,7 @@ if (!html.includes('data-tool="highlighter"') || !html.includes('data-bg="graph"
 }
 if (!html.includes('id="sm-settings-modal"') || !html.includes('sm-settings-dialog')) throw new Error('Offline settings dialog is missing.');
 function isHtmlWhitespace(character) {
-  return character === ' ' || character === '\\t' || character === '\\n' || character === '\\r' || character === '\\f';
+  return character === ' ' || character === '\t' || character === '\n' || character === '\r' || character === '\f';
 }
 
 function isTagNameBoundary(character, allowSlash) {

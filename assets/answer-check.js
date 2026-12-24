@@ -148,19 +148,6 @@ function texToExpr(tex) {
   return out;
 }
 function ctxHas(arr, v) { return arr.indexOf(v) >= 0; }
-function plainToExpr(text) {
-  let s = String(text || '');
-  s = s.replace(/\$/g, ' ').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/')
-    .replace(/π/g, ' pi ').replace(/θ/g, ' theta ').replace(/√/g, 'sqrt')
-    .replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/°/g, ' ').replace(/²/g, '^2').replace(/³/g, '^3')
-    .replace(/⁻¹/g, '^(-1)').replace(/\*\*/g, '^');
-  for (let g = 0; g < 6; g++) {
-    const next = s.replace(/\|([^|]+)\|/g, 'abs($1)');
-    if (next === s) break;
-    s = next;
-  }
-  return s;
-}
 function textToExpr(text) {
   return texToExpr(String(text || ''));
 }
@@ -517,8 +504,15 @@ function splitTop(s, opts) {
           const g = readGroup(s, j);
           if (g) {
             const inner = g.content.trim();
-            if (b === 0 && p === 0 && k === 0 && cmd === 'text' && opts.words && /^(or|and)$/i.test(inner)) {
-              push(inner.toLowerCase()); i = g.end; continue;
+            if (b === 0 && p === 0 && k === 0 && cmd === 'text' && opts.words) {
+              if (/^(or|and)$/i.test(inner)) { push(inner.toLowerCase()); i = g.end; continue; }
+              // join written inside a text block: 6\text{ cm and }2\text{ cm}
+              const jm = /^(.*\S)\s+(or|and)$/i.exec(inner);
+              if (jm && jm[1]) {
+                buf += '\\text{' + jm[1] + '}';
+                push(jm[2].toLowerCase());
+                i = g.end; continue;
+              }
             }
             buf += s.slice(i, g.end); i = g.end; continue;
           }
@@ -1399,6 +1393,7 @@ function parseUserValue(raw) {
       }
       return { kind: 'tuple', items: items, tex: clean };
     }
+    if (parts.length === 1) return parseUserValue(parts[0].text);
   }
   const eq = splitTopOps(mstr, ['=']);
   if (eq.ops.length === 1) {
@@ -1509,6 +1504,19 @@ function labelName(f) {
   return String(f.label.text || 'answer').replace(/^part/, '');
 }
 function grade(q, values) {
+  try { return gradeSafe(q, values); }
+  catch (e) {
+    return {
+      status: 'wrong', message: 'Not quite. Check your working and try again, or reveal the answer.',
+      mistake: {
+        ruleId: 'unreadable', confidence: 0.45, title: 'Check the notation',
+        message: 'That answer could not be read as a single mathematical expression.',
+        hint: 'Check brackets and operators. Use * for multiplication, ^ for powers and / for fractions.',
+      },
+    };
+  }
+}
+function gradeSafe(q, values) {
   const spec = analyze(q);
   if (!spec.checkable) return { status: 'unchecked', message: 'This answer is not checked automatically.' };
   const vals = normalizeValues(spec, values);

@@ -916,4 +916,30 @@ test('ambiguous chain coefficient stays low confidence', () => {
   assert.match(r.mistake.title, /chain rule/i);
 });
 
+// ---- regression tests for answer-check and mistake-detector fixes -------
+test('integration instead of differentiation on x^n uses the divided antiderivative', () => {
+  const q = { topicId: 'diff-essentials', prompt: 'Differentiate $x^4$.', answerTex: '4x^3' };
+  const r = grade(q, 'x^5/5');
+  assert.equal(r.status, 'wrong');
+  assert.ok(r.mistake);
+  assert.equal(r.mistake.ruleId, 'confused-differentiation-integration');
+  assert.equal(r.mistake.confidence >= 0.9, true);
+});
+test('wrapped equation and expression answers are parsed', () => {
+  assert.equal(grade({ prompt: 'Find x.', answerTex: 'x = 5' }, '(x=5)').status, 'right');
+  assert.equal(grade({ prompt: 'Find x.', answerTex: '2x + 1' }, '(2x+1)').status, 'right');
+});
+test('unit text join is split into separate values', () => {
+  const q = { prompt: 'Find the lengths of the two sides.', answerTex: '6\\text{ cm and } 2\\text{ cm}' };
+  assert.equal(grade(q, '6 and 2').status, 'right');
+  assert.equal(grade(q, '2, 6').status, 'right');
+  assert.notEqual(grade(q, '12').status, 'right');
+});
+test('deeply nested input is handled without throwing', () => {
+  let deep = 'x';
+  for (let i = 0; i < 3000; i++) deep = '(' + deep + ')';
+  const r = grade({ prompt: 'Find x.', answerTex: 'x = 5' }, deep);
+  assert.equal(r.status, 'wrong');
+});
+
 console.log('\n' + passed + ' tests passed' + (process.exitCode ? ' with failures' : '.'));
