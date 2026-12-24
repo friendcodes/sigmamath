@@ -183,7 +183,7 @@ B.facts = function (r) {
   return mk({
     prompt: 'Name the three locations in the large data set that are not in the UK. State one variable that is not recorded for these locations.',
     answerTex: txt('Beijing, Jacksonville and Perth; for example Daily Mean Visibility (also sunshine, gust, humidity, cloud and wind direction)'), difficulty: 1, calc: false,
-    hint: 'Name the two overseas cities and the Australian city. The overseas data only include temperature, rainfall and pressure, so pick any other variable such as visibility or sunshine.',    steps: [
+        hint: 'Name the two overseas cities and the Australian city. The overseas data only include temperature, rainfall, pressure and windspeed, so pick a variable such as visibility, sunshine or humidity.', steps: [
       step('Name the overseas locations', txt('Beijing (China), Jacksonville (USA) and Perth (Australia).')),
       step('State a missing variable', txt('Daily Mean Visibility (and the other detailed weather variables) is not recorded for these locations.')),
     ],
@@ -221,13 +221,16 @@ B.sdSummary = function (r) {
   ];
   const c = pick(r, cases);
   const mean = c.S1 / c.n;
-  const sd = c.Sxx ? Math.sqrt(c.Sxx / c.n) : Math.sqrt(c.S2 / c.n - mean * mean);
+  // work from the mean as printed, so the displayed arithmetic is exactly consistent
+  const meanShown = Number(fmt(mean, 4));
+  const variance = c.Sxx ? c.Sxx / c.n : c.S2 / c.n - meanShown * meanShown;
+  const sd = Math.sqrt(variance);
   const dataTex = 'n = ' + c.n + ', \\quad \\sum ' + c.sym + ' = ' + c.S1 + ', \\quad ' + (c.Sxx ? 'S_{' + c.sym + c.sym + '} = ' + c.Sxx : '\\sum ' + c.sym + '^{2} = ' + c.S2);
   const steps = [
     step('Find the mean', '\\bar ' + c.sym + ' = \\frac{\\sum ' + c.sym + '}{n} = \\frac{' + c.S1 + '}{' + c.n + '} = ' + fmt(mean, 4)),
     c.Sxx
-      ? step('Use Sxx and n to find the variance', '\\sigma^{2} = \\frac{S_{' + c.sym + c.sym + '}}{n} = \\frac{' + c.Sxx + '}{' + c.n + '} = ' + fmt(c.Sxx / c.n, 4))
-      : step('Use the variance formula', '\\sigma^{2} = \\frac{\\sum ' + c.sym + '^{2}}{n} - \\bar ' + c.sym + '^{2} = \\frac{' + c.S2 + '}{' + c.n + '} - ' + fmt(mean, 4) + '^{2} = ' + fmt(c.S2 / c.n - mean * mean, 4)),
+      ? step('Use Sxx and n to find the variance', '\\sigma^{2} = \\frac{S_{' + c.sym + c.sym + '}}{n} = \\frac{' + c.Sxx + '}{' + c.n + '} = ' + fmt(variance, 4))
+      : step('Use the variance formula', '\\sigma^{2} = \\frac{\\sum ' + c.sym + '^{2}}{n} - \\bar ' + c.sym + '^{2} = \\frac{' + c.S2 + '}{' + c.n + '} - ' + fmt(mean, 4) + '^{2} = ' + fmt(variance, 4)),
     step('Take the square root and round to 3 significant figures', '\\sigma = ' + fmt(sd, 4) + ' \\approx ' + sig(sd, 3)),
   ];
   return mk({
@@ -271,21 +274,22 @@ B.outlierIQR = function (r) {
 B.outlierMean3sd = function (r) {
   if (r() < 0.5) {
     const n = 184, S1 = 2876.7, S2 = 46797.3;
-    const mean = S1 / n, sd = Math.sqrt(S2 / n - mean * mean);
+    const mean = S1 / n, meanShown = Number(fmt(mean, 4));
+    const sd = Math.sqrt(S2 / n - meanShown * meanShown);
     const lower = mean - 3 * sd, upper = mean + 3 * sd;
     return mk({
       prompt: 'Kathleen defines outliers as values more than 3 standard deviations from the mean. For the daily mean temperature at Heathrow in 2015, n = 184, Σt = 2876.7 and Σt² = 46797.3. The maximum value is 28.7 °C. (a) Calculate the outlier limits. (b) Show that 28.7 °C is an outlier.',
       tex: 'n = 184, \\quad \\sum t = 2876.7, \\quad \\sum t^{2} = 46797.3',
-      answerTex: '\\bar t = 15.6^{\\circ}\\text{C},\\quad \\sigma = 3.15^{\\circ}\\text{C};\\quad \\text{limits } 6.19^{\\circ}\\text{C}\\text{ to }25.1^{\\circ}\\text{C};\\quad 28.7 > 25.1',
+      answerTex: '\\bar t = ' + sig(mean, 3) + '^{\\circ}\\text{C},\\quad \\sigma = ' + sig(sd, 3) + '^{\\circ}\\text{C};\\quad \\text{limits } ' + sig(lower, 3) + '^{\\circ}\\text{C}\\text{ to }' + sig(upper, 3) + '^{\\circ}\\text{C};\\quad 28.7 > ' + sig(upper, 3),
       parts: [
-        { hint: 'Find the mean $\\bar t = \\frac{\\sum t}{n}$ and $\\sigma = \\sqrt{\\frac{\\sum t^{2}}{n} - \\bar t^{2}}$. The limits are $\\bar t \\pm 3\\sigma$.', answerTex: '\\text{lower limit} = ' + fmt(lower, 3) + '^\\circ\\text{C}, \\; \\text{upper limit} = ' + fmt(upper, 3) + '^\\circ\\text{C}' },
-        { hint: 'Compare 28.7 °C with your upper limit.', answerTex: '28.7 > ' + fmt(upper, 3) + '\\text{, so } 28.7^\\circ\\text{C is an outlier}' },
+        { hint: 'Find the mean $\\bar t = \\frac{\\sum t}{n}$ and $\\sigma = \\sqrt{\\frac{\\sum t^{2}}{n} - \\bar t^{2}}$. The limits are $\\bar t \\pm 3\\sigma$.', answerTex: '\\text{lower limit} = ' + sig(lower, 3) + '^\\circ\\text{C}, \\; \\text{upper limit} = ' + sig(upper, 3) + '^\\circ\\text{C}' },
+        { hint: 'Compare 28.7 °C with your upper limit.', answerTex: '28.7 > ' + sig(upper, 3) + '\\text{, so } 28.7^\\circ\\text{C is an outlier}' },
       ],
       difficulty: 2, calc: true,
       steps: [
         step('Find the mean', '\\bar t = \\frac{2876.7}{184} = ' + fmt(mean, 4)),
         step('Find the standard deviation', '\\sigma = \\sqrt{\\frac{46797.3}{184} - ' + fmt(mean, 4) + '^{2}} = ' + fmt(sd, 4)),
-        step('Find the limits mean ± 3σ', fmt(mean, 4) + ' \\pm 3 \\times ' + fmt(sd, 4) + '\\ \\Rightarrow\\ ' + fmt(lower, 3) + '\\text{ to }' + fmt(upper, 3)),
+        step('Find the limits mean ± 3σ', fmt(mean, 4) + ' \\pm 3 \\times ' + fmt(sd, 4) + '\\ \\Rightarrow\\ ' + sig(lower, 3) + '\\text{ to }' + sig(upper, 3)),
         step('Compare with the maximum', txt('28.7 °C is above the upper limit, so it is an outlier.')),
       ],
     });
@@ -295,12 +299,12 @@ B.outlierMean3sd = function (r) {
   return mk({
     prompt: 'The mean and standard deviation of the daily mean temperature at Perth in June 2015 are 14.8 °C and 2.37 °C. The minimum is 8.8 °C and the maximum is 18.5 °C. Using the limits mean ± 3 × standard deviation, show that there are no outliers.',
     tex: '\\text{mean} = 14.8^{\\circ}\\text{C}, \\quad \\sigma = 2.37^{\\circ}\\text{C}, \\quad \\text{range } 8.8^{\\circ}\\text{C} \\text{ to } 18.5^{\\circ}\\text{C}',
-    answerTex: '\\text{limits } 7.69^{\\circ}\\text{C} \\text{ to } 21.9^{\\circ}\\text{C};\\quad 8.8 \\text{ and } 18.5 \\text{ lie inside}',
+    answerTex: '\\text{limits } ' + sig(lower, 3) + '^{\\circ}\\text{C} \\text{ to } ' + sig(upper, 3) + '^{\\circ}\\text{C};\\quad 8.8 \\text{ and } 18.5 \\text{ lie inside}',
     difficulty: 2, calc: true,
     hint: 'Calculate $14.8 - 3 \\times 2.37$ and $14.8 + 3 \\times 2.37$ to get the two limits. Then check that both 8.8 and 18.5 lie between them.',
     steps: [
-      step('Find the lower limit', '14.8 - 3 \\times 2.37 = ' + fmt(lower, 3)),
-      step('Find the upper limit', '14.8 + 3 \\times 2.37 = ' + fmt(upper, 3)),
+      step('Find the lower limit', '14.8 - 3 \\times 2.37 = ' + sig(lower, 3)),
+      step('Find the upper limit', '14.8 + 3 \\times 2.37 = ' + sig(upper, 3)),
       step('Compare with the data', txt('The minimum 8.8 °C and the maximum 18.5 °C both lie between the limits, so there are no outliers.')),
     ],
   });

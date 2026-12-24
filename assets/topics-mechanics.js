@@ -5,6 +5,14 @@ const MC = root.MC, U = MC.U, topic = MC.topic, mk = U.q, step = U.step;
 const { rng, fmt, fixed, sig, polyTex, ratSum, int, pick } = U;
 const G = 9.8;
 const S = (x, n) => sig(x, n || 3);
+// exactly 3 significant figures, keeping trailing zeros (e.g. 43 -> 43.0)
+function sf3(x) {
+  if (!isFinite(x)) return String(x);
+  if (x === 0) return '0.00';
+  const s = Number(x).toPrecision(3);
+  if (/e/i.test(s)) return String(Number(s));
+  return s.indexOf('.') < 0 ? s + '.0' : s;
+}
 const rad = deg => deg * Math.PI / 180;
 function vline(x, label) { return { x, label }; }
 function pts(list) { return list.map(p => ({ x: p[0], y: p[1], cls: p[2] || 2, label: p[3] || '' })); }
@@ -113,13 +121,13 @@ topic({
         const t = (-B + Math.sqrt(disc)) / (2 * A), D = u2 * (t - delay), v1 = u1 + a1 * t;
         if (t > delay && D > 0) {
           return mk({
-            hint: 'Let $T$ be the time after P passes $O$. At the meeting point the distances are equal: $' + u1 + 'T + ' + fmt(A, 2) + 'T^2 = ' + u2 + '(T - ' + delay + ')$. Rearrange into a quadratic and keep the root with $T > ' + delay + '$.',
+            hint: 'Let $T$ be the time after P passes $O$. At the meeting point the distances are equal: $' + u1 + 'T + ' + fmt(A, 2) + 'T^2 = ' + u2 + '(T - ' + delay + ')$. Rearrange into a quadratic and take the larger root, where P is moving faster than Q.',
             prompt: 'A car P passes point $O$ with speed $' + u1 + '$ m s⁻¹ and accelerates uniformly at $' + a1 + '$ m s⁻². A second car Q passes $O$ ' + delay + ' s later, moving in the same direction at a constant speed of $' + u2 + '$ m s⁻¹. Find the time after P passes $O$, and the distance from $O$, at which P catches Q.',
             answerTex: 'T = ' + S(t, 3) + '\\text{ s}, \\qquad D = ' + S(D, 3) + '\\text{ m}', difficulty: 3, calc: true,
             steps: [
               step('Let $T$ be the time after P passes $O$. P has travelled $' + u1 + 'T + \\frac{1}{2}(' + a1 + ')T^2$; Q has travelled $' + u2 + '(T - ' + delay + ')$', (u1 === 0 ? '' : (u1 === 1 ? 'T' : u1 + 'T') + ' + ') + (A === 1 ? '' : fmt(A, 2)) + 'T^2 = ' + u2 + '(T - ' + delay + ')'),
               step('Rearrange into a quadratic in $T$', (A === 1 ? '' : fmt(A, 2)) + 'T^2 - ' + (u2 - u1) + 'T + ' + C + ' = 0'),
-              step('Apply the quadratic formula and take the root greater than $' + delay + '$', 'T = ' + (2 * A === 1 ? '' : '\\frac{') + (u2 - u1) + ' + \\sqrt{' + fmt(disc, 2) + '}' + (2 * A === 1 ? '' : '}{' + fmt(2 * A, 2) + '}') + ' \\approx ' + S(t, 3) + '\\text{ s}'),
+              step('Apply the quadratic formula and take the larger root, where P is faster than Q', 'T = ' + (2 * A === 1 ? '' : '\\frac{') + (u2 - u1) + ' + \\sqrt{' + fmt(disc, 2) + '}' + (2 * A === 1 ? '' : '}{' + fmt(2 * A, 2) + '}') + ' \\approx ' + S(t, 3) + '\\text{ s}'),
               step('Q has then been moving for $T - ' + delay + '$ seconds', 't_Q \\approx ' + S(t - delay, 3) + '\\text{ s}'),
               step('Find the common distance from $O$ using Q', 'D = ' + u2 + '(' + S(t - delay, 3) + ') \\approx ' + S(D, 3) + '\\text{ m}'),
               step('Check P\'s speed at the meeting point', 'v_P = ' + u1 + ' + ' + a1 + 'T \\approx ' + S(v1, 3) + '\\text{ m s}^{-1} > ' + u2 + '\\text{ m s}^{-1}'),
@@ -166,7 +174,7 @@ topic({
           steps: [
             step('Take upwards as positive, so $a = -9.8$ m s⁻² and the final displacement is $s = -' + h + '$ m', '- ' + h + ' = ' + fmt(u, 1) + 'T - 4.9T^2'),
             step('Rearrange and solve the quadratic (positive root)', '4.9T^2 - ' + fmt(u, 1) + 'T - ' + h + ' = 0 \\;\\Rightarrow\\; T \\approx ' + S(T, 3) + '\\text{ s}'),
-            step('Use $v^2 = u^2 + 2as$ with $s = -' + h + '$', 'v^2 = ' + fmt(u * u, 1) + ' + 2(-9.8)(-' + h + ') = ' + fmt(disc, 2)),
+            step('Use $v^2 = u^2 + 2as$ with $s = -' + h + '$', 'v^2 = ' + fmt(u * u, 2) + ' + 2(-9.8)(-' + h + ') = ' + fmt(disc, 2)),
             step('Take the negative square root because the ball is moving downwards', 'v \\approx -' + S(v, 3) + '\\text{ m s}^{-1}, \\quad \\text{speed} \\approx ' + S(v, 3) + '\\text{ m s}^{-1}'),
           ],
           solutionGraph: {
@@ -181,7 +189,7 @@ topic({
       return mk({
         hint: 'Use $h=\\frac{1}{2}gt^2$ to find the total fall time. For the last second, subtract the distance fallen in the first $T-1$ seconds from the full height.',
         prompt: 'A stone is released from rest from the top of a tower $' + fmt(h, 1) + '$ m high. Find the total time to reach the ground and the distance fallen during the final second of its fall. Use $g = 9.8$ m s⁻².',
-        answerTex: 'T = ' + fmt(T, 2) + '\\text{ s}, \\qquad \\text{last-second distance} = ' + fmt(h - 4.9 * (T - 1) * (T - 1), 2) + '\\text{ m}', difficulty: 2, calc: false,
+        answerTex: 'T = ' + fmt(T, 2) + '\\text{ s}, \\qquad \\text{last-second distance} = ' + fmt(h - 4.9 * (T - 1) * (T - 1), 2) + '\\text{ m}', difficulty: 1, calc: false,
         steps: [
           step('Take downwards as positive. Use $s = \\frac{1}{2}gt^2$', fmt(h, 1) + ' = 4.9T^2 \\;\\Rightarrow\\; T = ' + fmt(T, 2) + '\\text{ s}'),
           step('Find the distance fallen in the first $' + fmt(T - 1, 1) + '$ s', 's_1 = 4.9(' + fmt(T - 1, 1) + ')^2 = ' + fmt(4.9 * (T - 1) * (T - 1), 2) + '\\text{ m}'),
@@ -200,11 +208,11 @@ topic({
         return mk({
           hint: 'Set $' + fmt(u, 1) + 't - 4.9t^2 = ' + fmt(h, 1) + '$ (the ball reaches this height twice). Solve the quadratic for the two times and subtract them.',
           prompt: 'A ball is projected vertically upwards from ground level with speed $' + fmt(u, 1) + '$ m s⁻¹. For how long is the ball at least $' + fmt(h, 1) + '$ m above the ground? Use $g = 9.8$ m s⁻² and give your answer to 3 significant figures.',
-          answerTex: '\\Delta t \\approx ' + S(dur, 3) + '\\text{ s}', difficulty: 2, calc: true,
+          answerTex: '\\Delta t \\approx ' + sf3(dur) + '\\text{ s}', difficulty: 2, calc: true,
           steps: [
             step('Use $s = ut - \\frac{1}{2}gt^2$ with $s = ' + fmt(h, 1) + '$ m', '4.9t^2 - ' + fmt(u, 1) + 't + ' + fmt(h, 1) + ' = 0'),
             step('Solve the quadratic for the two times when the ball is at height $' + fmt(h, 1) + '$ m', 't = \\frac{' + fmt(u, 1) + ' \\pm \\sqrt{' + fmt(disc, 2) + '}}{9.8} \\;\\Rightarrow\\; t_1 \\approx ' + S(t1, 3) + '\\text{ s},\\; t_2 \\approx ' + S(t2, 3) + '\\text{ s}'),
-            step('The time spent at or above this height is $t_2 - t_1$', '\\Delta t \\approx ' + S(t2, 3) + ' - ' + S(t1, 3) + ' \\approx ' + S(dur, 3) + '\\text{ s}'),
+            step('The time spent at or above this height is $t_2 - t_1$', '\\Delta t \\approx ' + S(t2, 3) + ' - ' + S(t1, 3) + ' \\approx ' + sf3(dur) + '\\text{ s}'),
             step('Check: the ball is above ' + fmt(h, 1) + ' m between these two times', '\\text{maximum height} = \\frac{u^2}{2g} \\approx ' + S(H, 3) + '\\text{ m} > ' + fmt(h, 1) + '\\text{ m}'),
           ],
           solutionGraph: {
@@ -391,7 +399,7 @@ topic({
         step('Substitute $t = ' + t0 + '$', '\\mathbf{a} = ' + ax + '\\mathbf{i} + 4\\mathbf{j}'),
         step('Find the magnitude', '|\\mathbf{a}| = \\sqrt{' + ax + '^2 + 4^2} \\approx ' + S(magA, 3) + '\\text{ m s}^{-2}'),
         step('Find the angle with the positive $\\mathbf{i}$-direction', '\\theta = \\tan^{-1}\\left(\\frac{4}{' + ax + '}\\right) \\approx ' + S(Math.atan2(ay, ax) * 180 / Math.PI, 3) + '^\\circ'),
-        step('The speed at this instant is $|\\mathbf{v}| \\approx ' + S(magV, 3) + '$ m s⁻¹', '\\text{acceleration} \\approx ' + S(magA, 3) + '\\text{ m s}^{-2} \\text{ at } ' + S(Math.atan2(ay, ax) * 180 / Math.PI, 3) + '^\\circ'),
+        step('Check: the speed at this instant is $|\\mathbf{v}| \\approx ' + S(magV, 3) + '$ m s⁻¹, so state the acceleration as', '\\mathbf{a} \\approx ' + S(magA, 3) + '\\text{ m s}^{-2} \\text{ at } ' + S(Math.atan2(ay, ax) * 180 / Math.PI, 3) + '^\\circ \\text{ to } \\mathbf{i}'),
       ],
     });
   },
@@ -452,13 +460,13 @@ topic({
       return mk({
         hint: 'Resolve the initial velocity into $u_x$ and $u_y$. Take upwards as positive and solve $-h=u_yT-4.9T^2$ for the positive root $T$. Then use $R=u_xT$ and combine $u_x$ with $v_y=u_y-9.8T$.',
         prompt: 'A ball is projected from the top of a vertical cliff that is $' + h + '$ m high, with initial speed $' + U + '$ m s⁻¹ at an angle of $' + theta + '^\\circ$ above the horizontal. Find the time of flight, the horizontal distance from the base of the cliff at which it lands, and its speed just before landing. Use $g = 9.8$ m s⁻² and give your answers to 3 significant figures.',
-        answerTex: 'T \\approx ' + S(T, 3) + '\\text{ s}, \\qquad R \\approx ' + S(R, 3) + '\\text{ m}, \\qquad v \\approx ' + S(v, 3) + '\\text{ m s}^{-1}', difficulty: 2, calc: true,
+        answerTex: 'T \\approx ' + sf3(T) + '\\text{ s}, \\qquad R \\approx ' + sf3(R) + '\\text{ m}, \\qquad v \\approx ' + sf3(v) + '\\text{ m s}^{-1}', difficulty: 2, calc: true,
         steps: [
           step('Resolve the initial velocity', 'u_x = ' + U + '\\cos ' + theta + '^\\circ \\approx ' + S(ux, 4) + ',\\qquad u_y = ' + U + '\\sin ' + theta + '^\\circ \\approx ' + S(uy, 4) + '\\text{ m s}^{-1}'),
           step('Vertically, take upwards as positive with $a = -9.8$ and final displacement $-' + h + '$ m', '- ' + h + ' = ' + S(uy, 4) + 'T - 4.9T^2'),
-          step('Solve the quadratic for the positive root', '4.9T^2 - ' + S(uy, 4) + 'T - ' + h + ' = 0 \\;\\Rightarrow\\; T \\approx ' + S(T, 3) + '\\text{ s}'),
-          step('Horizontal distance is constant speed × time', 'R = u_xT \\approx ' + S(ux, 4) + '\\times ' + S(T, 3) + ' \\approx ' + S(R, 3) + '\\text{ m}'),
-          step('Find the vertical velocity on landing: $v_y = u_y - 9.8T$', 'v_y \\approx ' + S(vy, 3) + '\\text{ m s}^{-1} \\;\\Rightarrow\\; v = \\sqrt{u_x^2 + v_y^2} \\approx ' + S(v, 3) + '\\text{ m s}^{-1}'),
+          step('Solve the quadratic for the positive root', '4.9T^2 - ' + S(uy, 4) + 'T - ' + h + ' = 0 \\;\\Rightarrow\\; T \\approx ' + sf3(T) + '\\text{ s}'),
+          step('Horizontal distance is constant speed × time', 'R = u_xT \\approx ' + S(ux, 4) + '\\times ' + sf3(T) + ' \\approx ' + sf3(R) + '\\text{ m}'),
+          step('Find the vertical velocity on landing: $v_y = u_y - 9.8T$', 'v_y \\approx ' + S(vy, 3) + '\\text{ m s}^{-1} \\;\\Rightarrow\\; v = \\sqrt{u_x^2 + v_y^2} \\approx ' + sf3(v) + '\\text{ m s}^{-1}'),
         ],
       });
     }
@@ -543,7 +551,7 @@ topic({
         }
       }
       // lift moving down and slowing, find the scale reading
-      const m = pick(r, [50, 60, 70, 75, 80]), a = pick(r, [1.5, 2, 2.5, 3, 4]), R = m * (G - a);
+      const m = pick(r, [50, 60, 70, 75, 80]), a = pick(r, [1.5, 2, 2.5, 3, 4]), R = m * (G + a);
       return mk({
         hint: 'Moving down and slowing means the acceleration points upwards. With upwards positive, use $R-mg=ma$, so $R=m(g+a)$.',
         prompt: 'A student of mass $' + m + '$ kg stands on a weighing scale inside a lift. The lift is moving downwards and decelerating at $' + a + '$ m s⁻². Find the reading on the scale (the normal reaction from the scale). Use $g = 9.8$ m s⁻².',

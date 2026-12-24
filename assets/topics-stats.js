@@ -7,6 +7,21 @@ const { rng, fmt, fixed, sig, rat, ratTex, ratVal, ratAdd, ratMul, ratNeg, int, 
 function dataList(arr) { return arr.join(', \\; '); }
 function supTail(n, p, k) { if (k <= 0) return 1; if (k > n) return 0; return 1 - binomCdf(n, p, k - 1); }
 function stepNum(x) { return String(Number(Number(x).toFixed(5))); }
+// format to exactly 3 significant figures, keeping trailing zeros (e.g. 0.8 -> 0.800)
+function sf3(x) {
+  if (!isFinite(x)) return String(x);
+  if (x === 0) return '0.00';
+  const s = Number(x).toPrecision(3);
+  if (/e/i.test(s)) return String(Number(s));
+  return s.indexOf('.') < 0 ? s + '.0' : s;
+}
+// 1st, 2nd, 3rd, 4th ... for whole numbers, plain 'th' otherwise
+function ordinal(n) {
+  if (!Number.isInteger(n)) return stepNum(n) + 'th';
+  const a = Math.abs(n), mod100 = a % 100, mod10 = a % 10;
+  const suf = (mod100 >= 11 && mod100 <= 13) ? 'th' : mod10 === 1 ? 'st' : mod10 === 2 ? 'nd' : mod10 === 3 ? 'rd' : 'th';
+  return n + suf;
+}
 function plainDec(x, dp) { let s = fixed(x, dp); if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, ''); return s; }
 function regEqTex(aS, bS) {
   const neg = bS.charAt(0) === '-', mag = neg ? bS.slice(1) : bS, body = mag === '1' ? 'x' : mag + 'x';
@@ -61,14 +76,14 @@ topic({
       const all = base.concat([x]), S = B + x, mean = S / n, S2 = all.reduce((a, b) => a + b * b, 0), sd = Math.sqrt(S2 / n - mean * mean);
       return mk({
         prompt: 'A set of ' + n + ' measurements has mean ' + fmt(mean, 2) + '. Seven of the measurements are $' + dataList(base) + '$, and the eighth is $x$. Find $x$, then find the standard deviation of all ' + n + ' measurements to 3 significant figures.',
-        tex: '', answerTex: 'x = ' + x + ', \\qquad \\sigma = ' + sig(sd, 3), difficulty: 1, calc: true,
+                  tex: '', answerTex: 'x = ' + x + ', \\qquad \\sigma = ' + sf3(sd), difficulty: 1, calc: true,
         hint: 'The mean is the total divided by ' + n + ', so the total is ' + n + ' × ' + fmt(mean, 2) + '. Subtract the sum of the seven known values to get $x$. Then use $\\sigma = \\sqrt{\\frac{\\sum x^{2}}{' + n + '} - \\bar{x}^{2}}$.',
         steps: [
           step('Use the mean to find the total', '\\sum x = ' + n + ' \\times ' + fmt(mean, 2) + ' = ' + S),
           step('Add the seven known values', '\\text{sum of known values} = ' + B),
           step('Subtract to find x', 'x = ' + S + ' - ' + B + ' = ' + x),
           step('Find the sum of squares of all eight values', '\\sum x^{2} = ' + S2),
-          step('Use the standard deviation formula', '\\sigma = \\sqrt{\\frac{' + S2 + '}{' + n + '} - ' + fmt(mean, 4) + '^{2}} = ' + sig(sd, 3) + ' \\; (3 \\text{ s.f.})'),
+          step('Use the standard deviation formula', '\\sigma = \\sqrt{\\frac{' + S2 + '}{' + n + '} - ' + fmt(mean, 4) + '^{2}} = ' + sf3(sd) + ' \\; (3 \\text{ s.f.})'),
         ],
       });
     }
@@ -81,19 +96,19 @@ topic({
         const mx = c + d * my, sx = d * sy;
         return mk({
           prompt: 'The masses, in grams, of ' + n + ' apples are coded using $y = \\frac{x - ' + c + '}{' + d + '}$. For the coded values, $\\sum y = ' + S + '$ and $\\sum y^{2} = ' + S2 + '$. Find the mean and the standard deviation of the original masses $x$. Give your answers to 3 significant figures.',
-          tex: '', answerTex: '\\bar{x} = ' + sig(mx, 3) + '\\text{ g}, \\qquad \\sigma_x = ' + sig(sx, 3) + '\\text{ g}', difficulty: 2, calc: true,
+          tex: '', answerTex: '\\bar{x} = ' + sf3(mx) + '\\text{ g}, \\qquad \\sigma_x = ' + sf3(sx) + '\\text{ g}', difficulty: 2, calc: true,
           hint: 'First find $\\bar{y} = \\frac{\\sum y}{' + n + '}$ and $\\sigma_y = \\sqrt{\\frac{\\sum y^{2}}{' + n + '} - \\bar{y}^{2}}$. Then undo $y = \\frac{x - ' + c + '}{' + d + '}$: rearrange to $x = ' + c + ' + ' + d + 'y$, so $\\bar{x} = ' + c + ' + ' + d + '\\bar{y}$ and $\\sigma_x = ' + d + '\\sigma_y$.',
           steps: [
             step('Find the mean of the coded values', '\\bar{y} = \\frac{' + S + '}{' + n + '} = ' + stepNum(my)),
             step('Find the variance of the coded values', '\\sigma_y^{2} = \\frac{' + S2 + '}{' + n + '} - \\bar{y}^{2} = ' + stepNum(sy * sy) + ', \\qquad \\sigma_y = ' + sig(sy, 4)),
-            step('Undo the coding: x = ' + c + ' + ' + d + 'y', '\\bar{x} = ' + c + ' + ' + d + '\\bar{y} = ' + sig(mx, 3)),
-            step('Standard deviation is affected by the scale factor only', '\\sigma_x = ' + d + '\\sigma_y = ' + sig(sx, 3)),
+            step('Undo the coding: x = ' + c + ' + ' + d + 'y', '\\bar{x} = ' + c + ' + ' + d + '\\bar{y} = ' + sf3(mx)),
+            step('Standard deviation is affected by the scale factor only', '\\sigma_x = ' + d + '\\sigma_y = ' + sf3(sx)),
           ],
         });
       }
       // frequency table, find mean and sd
       const xs = [1, 2, 3, 4, 5], fs = xs.map(() => int(r, 2, 14));
-      const st = freqStats(xs, fs), meanS = sig(st.mean, 3), sdS = sig(st.sd, 3);
+      const st = freqStats(xs, fs), meanS = sf3(st.mean), sdS = sf3(st.sd);
       return mk({
         prompt: 'A survey recorded the number of coffees bought by ' + st.n + ' students in one week, giving the frequency table shown. Find the mean and the standard deviation of the number of coffees. Give your answers to 3 significant figures.',
         hint: 'Make columns for $xf$ and $x^{2}f$ and add each column. Then $\\bar{x} = \\frac{\\sum xf}{' + st.n + '}$ and $\\sigma = \\sqrt{\\frac{\\sum x^{2}f}{' + st.n + '} - \\bar{x}^{2}}$.',
@@ -115,17 +130,17 @@ topic({
       const m1 = pick(r, [12, 15, 18, 20, 24]), m2 = pick(r, [18, 22, 26, 30, 34]);
       const s1 = pick(r, [2, 3, 4, 5]), s2 = pick(r, [3, 4, 5, 6]);
       const S1 = n1 * m1, S2 = n2 * m2, Q1 = n1 * (s1 * s1 + m1 * m1), Q2 = n2 * (s2 * s2 + m2 * m2);
-      const N = n1 + n2, M = (S1 + S2) / N, V = (Q1 + Q2) / N - M * M, SD = Math.sqrt(V);
+      const N = n1 + n2, M = (S1 + S2) / N, V = (Q1 + Q2) / N - M * M, SD = Math.sqrt(V), mTex = ratTex(rat(S1 + S2, N));
       return mk({
         prompt: 'Group A has ' + n1 + ' students with mean score ' + m1 + ' and standard deviation ' + s1 + '. Group B has ' + n2 + ' students with mean score ' + m2 + ' and standard deviation ' + s2 + '. The two groups are combined. Find the mean and standard deviation of the combined group. Give the standard deviation to 3 significant figures.',
-        tex: '', answerTex: '\\bar{x} = ' + stepNum(M) + ', \\qquad \\sigma = ' + sig(SD, 3), difficulty: 3, calc: true,
+        tex: '', answerTex: '\\bar{x} = ' + mTex + ', \\qquad \\sigma = ' + sf3(SD), difficulty: 3, calc: true,
         hint: 'For each group find $\\sum x = n\\bar{x}$ and rebuild $\\sum x^{2}$ from $\\sigma^{2} = \\frac{\\sum x^{2}}{n} - \\bar{x}^{2}$, so $\\sum x^{2} = n(\\sigma^{2} + \\bar{x}^{2})$. Add the two groups, then use the same variance formula for all ' + (n1 + n2) + ' students.',
         steps: [
           step('Find the total of each group', '\\sum x_A = ' + n1 + ' \\times ' + m1 + ' = ' + S1 + ', \\qquad \\sum x_B = ' + n2 + ' \\times ' + m2 + ' = ' + S2),
-          step('Combined mean', '\\bar{x} = \\frac{' + S1 + ' + ' + S2 + '}{' + N + '} = ' + stepNum(M)),
+          step('Combined mean', '\\bar{x} = \\frac{' + S1 + ' + ' + S2 + '}{' + N + '} = ' + mTex),
           step('Recover the sum of squares for each group from σ² = Σx²/n − x̄²', '\\sum x_A^{2} = ' + Q1 + ', \\qquad \\sum x_B^{2} = ' + Q2),
-          step('Use the combined sum of squares', '\\sigma^{2} = \\frac{' + (Q1 + Q2) + '}{' + N + '} - ' + stepNum(M) + '^{2} = ' + stepNum(V)),
-          step('Take the square root', '\\sigma = ' + sig(SD, 3) + ' \\; (3 \\text{ s.f.})'),
+          step('Use the combined sum of squares', '\\sigma^{2} = \\frac{' + (Q1 + Q2) + '}{' + N + '} - \\bar{x}^{2} = ' + stepNum(V)),
+          step('Take the square root', '\\sigma = ' + sf3(SD) + ' \\; (3 \\text{ s.f.})'),
         ],
       });
     }
@@ -143,13 +158,13 @@ topic({
     const mNew = Snew / N, vNew = Qnew / N - mNew * mNew, sNew = Math.sqrt(Math.max(0, vNew));
     return mk({
       prompt: 'A set of ' + n + ' observations has mean ' + m0 + ' and standard deviation ' + s0 + '. One observation, equal to ' + rem + ', is removed from the set. Find the mean and standard deviation of the remaining ' + N + ' observations. Give your answers to 3 significant figures.',
-      tex: '', answerTex: '\\bar{x}_{\\text{new}} = ' + sig(mNew, 3) + ', \\qquad \\sigma_{\\text{new}} = ' + sig(sNew, 3), difficulty: 3, calc: true,
+      tex: '', answerTex: '\\bar{x}_{\\text{new}} = ' + sf3(mNew) + ', \\qquad \\sigma_{\\text{new}} = ' + sf3(sNew), difficulty: 3, calc: true,
       hint: 'Turn the given mean and standard deviation into totals: $\\sum x = ' + n + ' \\times ' + m0 + ' = ' + S + '$ and $\\sum x^{2} = ' + n + '(' + s0 + '^{2} + ' + m0 + '^{2}) = ' + Q + '$. Then subtract ' + rem + ' and ' + rem + '^{2} and divide by ' + N + '.',
       steps: [
         step('Find the original total and sum of squares', '\\sum x = ' + n + ' \\times ' + m0 + ' = ' + S + ', \\qquad \\sum x^{2} = ' + n + '\\left(' + s0 + '^{2} + ' + m0 + '^{2}\\right) = ' + Q),
         step('Remove the observation by subtracting ' + rem + ' and ' + rem + '²', '\\text{new total} = ' + Snew + ', \\qquad \\text{new sum of squares} = ' + Qnew),
-        step('New mean', '\\bar{x}_{\\text{new}} = \\frac{' + Snew + '}{' + N + '} = ' + sig(mNew, 3)),
-        step('New standard deviation', '\\sigma_{\\text{new}} = \\sqrt{\\frac{' + Qnew + '}{' + N + '} - \\bar{x}_{\\text{new}}^{2}} = ' + sig(sNew, 3)),
+        step('New mean', '\\bar{x}_{\\text{new}} = \\frac{' + Snew + '}{' + N + '} = ' + sf3(mNew)),
+        step('New standard deviation', '\\sigma_{\\text{new}} = \\sqrt{\\frac{' + Qnew + '}{' + N + '} - \\bar{x}_{\\text{new}}^{2}} = ' + sf3(sNew)),
       ],
     });
   },
@@ -200,18 +215,18 @@ topic({
       return mk({
         prompt: 'The histogram shows the masses of parcels at a sorting office. The vertical axis gives frequency density. (a) Find the total number of parcels. (b) Estimate how many parcels have mass from ' + targetLo + ' kg to ' + targetHi + ' kg. (c) Estimate the mean mass.',
         tex: '', questionGraph: graph,
-        answerTex: '\\text{total} = ' + total + ', \\qquad ' + targetLo + ' \\le m < ' + targetHi + ': ' + estCount + ', \\qquad \\bar{m} \\approx ' + sig(midMean, 3) + '\\text{ kg}', difficulty: 2, calc: true,
+        answerTex: '\\text{total} = ' + total + ', \\qquad ' + targetLo + ' \\le m < ' + targetHi + ': ' + estCount + ', \\qquad \\bar{m} \\approx ' + sf3(midMean) + '\\text{ kg}', difficulty: 2, calc: true,
         hint: 'Read each bar height and multiply by its class width to get frequency. For the mean, use the midpoint of each class, multiply by the frequency and divide the total by the number of parcels.',
         parts: [
           { hint: 'For each bar, frequency = frequency density × class width. Add the frequencies of all the bars.', answerTex: '\\text{total} = ' + total },
           { hint: 'Add the frequencies of the bars from ' + targetLo + ' kg to ' + targetHi + ' kg only.', answerTex: targetLo + ' \\le m < ' + targetHi + ': ' + estCount },
-          { hint: 'Use the midpoint of each class for every parcel in that class. Multiply midpoint × frequency, add, then divide by the total.', answerTex: '\\bar{m} = ' + sig(midMean, 3) + '\\text{ kg}' },
+          { hint: 'Use the midpoint of each class for every parcel in that class. Multiply midpoint × frequency, add, then divide by the total.', answerTex: '\\bar{m} = ' + sf3(midMean) + '\\text{ kg}' },
         ],
         steps: [
           step('Frequency = frequency density × class width for each bar', bars.map(b => fmt(b.fd, 2) + '\\times ' + (b.hi - b.lo) + ' = ' + b.freq).join(', \\; ')),
           step('Add the frequencies to get the total', '\\text{total} = ' + bars.map(b => b.freq).join(' + ') + ' = ' + total),
           step('Add the frequencies over the intervals from ' + targetLo + ' to ' + targetHi, '\\text{estimate} = ' + bars.slice(rangeIdx[0], rangeIdx[1]).map(b => b.freq).join(' + ') + ' = ' + estCount),
-          step('Use each class midpoint as the estimate for all values in the class', '\\bar{m} \\approx \\frac{' + bars.map(b => ((b.lo + b.hi) / 2) + '\\times ' + b.freq).join(' + ') + '}{' + total + '} = ' + sig(midMean, 3) + '\\text{ kg}'),
+          step('Use each class midpoint as the estimate for all values in the class', '\\bar{m} \\approx \\frac{' + bars.map(b => ((b.lo + b.hi) / 2) + '\\times ' + b.freq).join(' + ') + '}{' + total + '} = ' + sf3(midMean) + '\\text{ kg}'),
         ],
       });
     }
@@ -229,17 +244,17 @@ topic({
       return mk({
         prompt: 'The table gives the waiting times, in minutes, of ' + total + ' patients at a clinic. (a) Estimate the mean waiting time. (b) Use linear interpolation to estimate the median waiting time.',
         tex: tableTex(['\\text{Waiting time } t', ...bars.map(b => b.lo + ' \\le t < ' + b.hi)], [['\\text{Frequency}', ...fs]]),
-        answerTex: '\\bar{t} \\approx ' + sig(midMean, 3) + '\\text{ min}, \\qquad \\text{median} \\approx ' + sig(medEst, 3) + '\\text{ min}', difficulty: 3, calc: true,
-        hint: 'For the mean, use the midpoint of each class: $\\bar{t} \\approx \\frac{\\sum ft}{' + total + '}$. For the median, find the class that contains the ' + stepNum(half) + 'th value using cumulative frequencies, then interpolate linearly inside that class.',
+        answerTex: '\\bar{t} \\approx ' + sf3(midMean) + '\\text{ min}, \\qquad \\text{median} \\approx ' + sf3(medEst) + '\\text{ min}', difficulty: 3, calc: true,
+        hint: 'For the mean, use the midpoint of each class: $\\bar{t} \\approx \\frac{\\sum ft}{' + total + '}$. For the median, find the class that contains the ' + ordinal(half) + ' value using cumulative frequencies, then interpolate linearly inside that class.',
         parts: [
-          { hint: 'Use the midpoint of each class. Multiply midpoint × frequency, add, then divide by ' + total + '.', answerTex: '\\bar{t} = ' + sig(midMean, 3) + '\\text{ min}' },
-          { hint: 'The median is the ' + stepNum(half) + 'th value. Find its class from the cumulative frequencies, then interpolate inside that class.', answerTex: '\\text{median} = ' + sig(medEst, 3) + '\\text{ min}' },
+          { hint: 'Use the midpoint of each class. Multiply midpoint × frequency, add, then divide by ' + total + '.', answerTex: '\\bar{t} = ' + sf3(midMean) + '\\text{ min}' },
+          { hint: 'The median is the ' + ordinal(half) + ' value. Find its class from the cumulative frequencies, then interpolate inside that class.', answerTex: '\\text{median} = ' + sf3(medEst) + '\\text{ min}' },
         ],
         steps: [
           step('Use class midpoints to estimate the mean', '\\sum ft \\approx ' + bars.map((b, i) => ((b.lo + b.hi) / 2) + '\\times ' + fs[i]).join(' + ') + ' = ' + stepNum(bars.reduce((a, b) => a + ((b.lo + b.hi) / 2) * b.freq, 0))),
-          step('Divide by the total frequency', '\\bar{t} \\approx ' + sig(midMean, 3)),
-          step('The median is the ' + stepNum(half) + 'th value. Find the class containing it', '\\text{cumulative frequencies: } ' + bars.map((b, i) => fs.slice(0, i + 1).reduce((a, c) => a + c, 0)).join(', ')),
-          step('Interpolate inside ' + mc.lo + ' ≤ t < ' + mc.hi, '\\text{median} \\approx ' + mc.lo + ' + \\frac{' + stepNum(half) + ' - ' + cum + '}{' + mc.freq + '} \\times ' + (mc.hi - mc.lo) + ' = ' + sig(medEst, 3)),
+          step('Divide by the total frequency', '\\bar{t} \\approx ' + sf3(midMean)),
+          step('The median is the ' + ordinal(half) + ' value. Find the class containing it', '\\text{cumulative frequencies: } ' + bars.map((b, i) => fs.slice(0, i + 1).reduce((a, c) => a + c, 0)).join(', ')),
+          step('Interpolate inside ' + mc.lo + ' ≤ t < ' + mc.hi, '\\text{median} \\approx ' + mc.lo + ' + \\frac{' + stepNum(half) + ' - ' + cum + '}{' + mc.freq + '} \\times ' + (mc.hi - mc.lo) + ' = ' + sf3(medEst)),
         ],
         solutionGraph: { type: 'hist', bars: bars.map(b => ({ lo: b.lo, hi: b.hi, fd: b.fd })), xlabel: 'Waiting time (minutes)', ylabel: 'Frequency density', aria: 'Histogram of waiting times' },
       });
@@ -259,18 +274,18 @@ topic({
     const bars = histBars(edges.slice(0, -1).map((lo, i) => [lo, edges[i + 1], fs[i]]));
     const total = known + f5, exactMean = meanTarget;
     const medianValue = medianFromBars(bars);
-    let cum = 0, medClass = bars[bars.length - 1];
-    for (const b of bars) { if (cum + b.freq >= total / 2) { medClass = b; break; } cum += b.freq; }
+    let cum = 0, medCum = 0, medClass = bars[bars.length - 1];
+    for (const b of bars) { if (cum + b.freq >= total / 2) { medClass = b; medCum = cum; break; } cum += b.freq; }
     return mk({
       prompt: 'The table shows the distances, in km, travelled to work by ' + total + ' employees. The frequency for the $30 \\le d < 50$ class is missing. The estimated mean, using class midpoints, is ' + stepNum(exactMean) + ' km. Find the missing frequency, then estimate the median distance.',
       tex: tableTex(['\\text{Distance } d', ...bars.map(b => b.lo + ' \\le d < ' + b.hi)], [['\\text{Frequency}', ...fs.map((f, i) => i === 4 ? '?' : f)]]),
-      answerTex: 'f_{30 \\le d < 50} = ' + f5 + ', \\qquad \\text{median} \\approx ' + sig(medianValue, 3) + '\\text{ km}', difficulty: 3, calc: true,
+      answerTex: 'f_{30 \\le d < 50} = ' + f5 + ', \\qquad \\text{median} \\approx ' + sf3(medianValue) + '\\text{ km}', difficulty: 3, calc: true,
       hint: 'Let the missing frequency be $f$. Use the given mean with class midpoints: $\\frac{\\sum fm + 40f}{' + known + ' + f} = ' + stepNum(exactMean) + '$. Solve for $f$, then interpolate at position $\\frac{' + total + '}{2}$ to estimate the median.',
       steps: [
         step('Let f be the missing frequency. Form the estimated mean equation', '\\frac{' + bars.slice(0, 4).map((b, i) => ((b.lo + b.hi) / 2) + '\\times ' + fs[i]).join(' + ') + ' + 40f}{' + known + ' + f} = ' + stepNum(exactMean)),
         step('Solve for f', 'f = ' + f5),
-        step('Total frequency is ' + total + ', so the median is the ' + stepNum(total / 2) + 'th value', '\\text{cumulative frequencies: } ' + bars.map((b, i) => fs.slice(0, i + 1).reduce((a, c) => a + c, 0)).join(', ')),
-        step('Interpolate in the ' + medClass.lo + ' ≤ d < ' + medClass.hi + ' class', '\\text{median} \\approx ' + sig(medianValue, 3) + '\\text{ km}'),
+        step('Total frequency is ' + total + ', so the median is the ' + ordinal(total / 2) + ' value', '\\text{cumulative frequencies: } ' + bars.map((b, i) => fs.slice(0, i + 1).reduce((a, c) => a + c, 0)).join(', ')),
+        step('Interpolate in the ' + medClass.lo + ' ≤ d < ' + medClass.hi + ' class', '\\text{median} \\approx ' + medClass.lo + ' + \\frac{' + stepNum(total / 2) + ' - ' + medCum + '}{' + medClass.freq + '} \\times ' + (medClass.hi - medClass.lo) + ' = ' + sf3(medianValue) + '\\text{ km}'),
       ],
       solutionGraph: { type: 'hist', bars: bars.map(b => ({ lo: b.lo, hi: b.hi, fd: b.fd })), xlabel: 'Distance (km)', ylabel: 'Frequency density', aria: 'Histogram of distances' },
     });
@@ -306,7 +321,6 @@ topic({
       const outNums = [];
       if (lowIsOut) outNums.push(lowOut);
       if (highIsOut) outNums.push(max);
-      const conclTex = outNums.length ? outNums.join(' \\text{ and } ') + ' \\text{ ' + (outNums.length > 1 ? 'are' : 'is') + ' an outlier}' : '\\text{neither value is an outlier}';
       return mk({
         prompt: 'The box plot summarises the weekly spend, in pounds, of a sample of customers (any outlying values are not plotted). An outlier is defined as a value below $Q_1 - 1.5\\,\\text{IQR}$ or above $Q_3 + 1.5\\,\\text{IQR}$. (a) Find the lower fence and the upper fence. (b) The smallest observation is $' + lowOut + '$ and the largest is $' + max + '$. Determine which of these two observations are outliers.',
         tex: '', questionGraph: { type: 'box', min: innerMin, q1, med, q3, max: innerMax, outliers: [], xlabel: 'Weekly spend (£)', aria: 'Box plot of weekly spend with outliers not plotted' },
@@ -385,12 +399,12 @@ topic({
       const kept = arr.filter(v => !(v < lf || v > uf));
       const meanK = kept.reduce((a, b) => a + b, 0) / kept.length;
       return mk({
-        prompt: 'The daily takings, in pounds, of a shop over 11 days are: $' + dataList(arr) + '$. (a) Find the quartiles and the interquartile range. (b) Use the rule $Q_1 - 1.5\\,\\text{IQR}$ and $Q_3 + 1.5\\,\\text{IQR}$ to identify any outliers. (c) Remove any outliers and find the mean of the remaining data.',
-        tex: '', answerTex: 'Q_1 = ' + fmt(q1, 2) + ', \\; Q_2 = ' + med + ', \\; Q_3 = ' + fmt(q3, 2) + ', \\; \\text{IQR} = ' + fmt(iqr, 2) + '; \\quad ' + (out.length ? '\\text{outlier(s): } ' + out.join(', ') : '\\text{no outliers}') + '; \\quad \\text{mean} = ' + sig(meanK, 3), difficulty: 3, calc: true,
+        prompt: 'The daily takings, in pounds, of a shop over 11 days are: $' + dataList(arr) + '$. (a) Find the quartiles and the interquartile range. (b) Use the rule $Q_1 - 1.5\\,\\text{IQR}$ and $Q_3 + 1.5\\,\\text{IQR}$ to identify any outliers. (c) Remove any outliers and find the mean of the remaining data. Give the mean to 3 significant figures.',
+        tex: '', answerTex: 'Q_1 = ' + fmt(q1, 2) + ', \\; Q_2 = ' + med + ', \\; Q_3 = ' + fmt(q3, 2) + ', \\; \\text{IQR} = ' + fmt(iqr, 2) + '; \\quad ' + (out.length ? '\\text{outlier(s): } ' + out.join(', ') : '\\text{no outliers}') + '; \\quad \\text{mean} = ' + sf3(meanK), difficulty: 3, calc: true,
         parts: [
           { hint: 'The data are already in order. Q₂ is the 6th value. Q₁ is the median of the lower five and Q₃ is the median of the upper five.', answerTex: 'Q_1 = ' + fmt(q1, 2) + ', \\; Q_2 = ' + med + ', \\; Q_3 = ' + fmt(q3, 2) + ', \\; \\text{IQR} = ' + fmt(iqr, 2) },
           { hint: 'Fences are Q₁ − 1.5 × IQR and Q₃ + 1.5 × IQR. Any value outside the fences is an outlier.', answerTex: out.length ? '\\text{outlier(s)} = ' + out.join(', ') : '\\text{no outliers}' },
-          { hint: 'Remove the outliers, add the remaining values, then divide by how many are left.', answerTex: '\\text{mean} = ' + sig(meanK, 3) },
+          { hint: 'Remove the outliers, add the remaining values, then divide by how many are left.', answerTex: '\\text{mean} = ' + sf3(meanK) },
         ],
         steps: [
           step('The data are ordered. With n = 11, the median is the 6th value', 'Q_2 = ' + med),
@@ -398,7 +412,7 @@ topic({
           step('IQR = Q₃ − Q₁', '\\text{IQR} = ' + fmt(q3, 2) + ' - ' + fmt(q1, 2) + ' = ' + fmt(iqr, 2)),
           step('Find both fences', '\\text{lower} = ' + fmt(lf, 2) + ', \\qquad \\text{upper} = ' + fmt(uf, 2)),
           step('Check each extreme value against the fences', out.length ? '\\text{Outlier(s): } ' + out.join(', ') : '\\text{No value lies outside the fences.}'),
-          step('Find the mean of the remaining values', kept.length ? '\\bar{x} = \\frac{' + kept.join(' + ') + '}{' + kept.length + '} = ' + sig(meanK, 3) : 'All values removed.'),
+          step('Find the mean of the remaining values', kept.length ? '\\bar{x} = \\frac{' + kept.join(' + ') + '}{' + kept.length + '} = ' + sf3(meanK) : 'All values removed.'),
         ],
         solutionGraph: { type: 'box', min: out.length ? kept[0] : arr[0], q1, med, q3, max: out.length ? kept[kept.length - 1] : arr[10], outliers: out, xlabel: 'Daily takings (£)', aria: 'Box plot of daily takings' },
       });
@@ -409,7 +423,7 @@ topic({
     const greatestInt = Math.floor(q3 + 1.5 * iqr);
     const n = pick(r, [20, 21, 24]);
     return mk({
-      prompt: 'A data set of ' + n + ' integer values has $Q_1 = ' + q1 + '$, median ' + med + ' and $Q_3 = ' + q3 + '$. (a) Find the upper fence and lower fence using the 1.5 × IQR rule. (b) A student says the maximum value cannot be an outlier because it is the largest value in the set. Explain why this is wrong and find the greatest integer maximum that is not an outlier. (c) Find the smallest possible range of the data set if it has no outliers.',
+      prompt: 'A data set of ' + n + ' integer values has $Q_1 = ' + q1 + '$, median ' + med + ' and $Q_3 = ' + q3 + '$. (a) Find the lower fence and upper fence using the 1.5 × IQR rule. (b) A student says the maximum value cannot be an outlier because it is the largest value in the set. Explain why this is wrong and find the greatest integer maximum that is not an outlier. (c) Find the smallest possible range of the data set if it has no outliers.',
       tex: '', answerTex: '\\text{fences: } ' + fmt(q1 - 1.5 * iqr, 1) + ', \\; ' + fmt(uf, 1) + '; \\quad \\max_{\\text{non-outlier}} = ' + greatestInt + '; \\quad \\text{smallest range} = ' + iqr, difficulty: 3, calc: false,
       parts: [
         { hint: 'Find IQR = Q₃ − Q₁. The lower fence is Q₁ − 1.5 × IQR and the upper fence is Q₃ + 1.5 × IQR.', answerTex: '\\text{lower fence} = ' + fmt(q1 - 1.5 * iqr, 1) + ', \\quad \\text{upper fence} = ' + fmt(uf, 1) },
@@ -445,19 +459,23 @@ topic({
     }
     if (level === 1) {
       const xs = [1, 2, 3, 4, 5], b0 = pick(r, [1.5, 2, 2.5, -1.5, -2]);
-      const ys = xs.map(x => Math.round(pick(r, [18, 20, 22, 24, 26]) + b0 * x + int(r, -2, 2)));
-      const st = lineFromData(xs, ys), eq = regEqTex(sig(st.a, 3), sig(st.b, 3));
+      const base = pick(r, [18, 20, 22, 24, 26]);
+      const ys = xs.map(x => Math.round(base + b0 * x + int(r, -2, 2)));
+      const st = lineFromData(xs, ys), eq = regEqTex(sf3(st.a), sf3(st.b));
+      const gradTex = st.b === 0
+        ? txt('on average each extra session does not change resting heart rate')
+        : '\\text{each extra session ' + (st.b < 0 ? 'lowers' : 'raises') + ' resting heart rate by about } ' + sf3(Math.abs(st.b)) + '\\text{ bpm}';
       return mk({
         prompt: 'A fitness coach records the number of training sessions, $x$, and the resting heart rate, $y$ beats per minute, for five students: ' + xs.map((x, i) => '(' + x + ', ' + ys[i] + ')').join(', ') + '. Find the equation of the least-squares regression line of $y$ on $x$, giving the coefficients to 3 significant figures, and interpret the gradient in context.',
         tex: '', questionGraph: { type: 'plot', xmin: 0, xmax: 6.2, ymin: Math.min.apply(null, ys) - 4, ymax: Math.max.apply(null, ys) + 4, aria: 'Scatter diagram of training sessions and resting heart rate', xlabel: 'Training sessions (x)', ylabel: 'Resting heart rate (y)', points: xs.map((x, i) => ({ x, y: ys[i], cls: 2 })) },
-        answerTex: eq + '; \\quad \\text{each extra session changes heart rate by about } ' + sig(st.b, 3) + '\\text{ bpm}', difficulty: 1, calc: true,
+        answerTex: eq + '; \\quad ' + gradTex, difficulty: 1, calc: true,
         hint: 'Find $\\sum x$, $\\sum y$, $\\sum x^{2}$ and $\\sum xy$. Then $S_{xx} = \\sum x^{2} - \\frac{(\\sum x)^{2}}{5}$, $S_{xy} = \\sum xy - \\frac{\\sum x \\sum y}{5}$, $b = \\frac{S_{xy}}{S_{xx}}$ and $a = \\bar{y} - b\\bar{x}$. The gradient is the change in heart rate for each extra session.',
         steps: [
           step('Find the sums', 'n = 5, \\; \\sum x = ' + st.Sx + ', \\; \\sum y = ' + st.Sy + ', \\; \\sum x^{2} = ' + st.Sxx2 + ', \\; \\sum xy = ' + st.Sxy),
           step('Find Sxx and Sxy', 'S_{xx} = ' + st.Sxx2 + ' - \\frac{' + st.Sx + '^{2}}{5} = ' + stepNum(st.Sxx) + ', \\qquad S_{xy} = ' + st.Sxy + ' - \\frac{' + st.Sx + ' \\times ' + st.Sy + '}{5} = ' + stepNum(st.SxyS)),
-          step('Gradient b = Sxy / Sxx', 'b = ' + stepNum(st.b) + ' \\approx ' + sig(st.b, 3)),
-          step('Intercept a = ȳ − b x̄', '\\bar{x} = ' + stepNum(st.xbar) + ', \\; \\bar{y} = ' + stepNum(st.ybar) + ', \\; a = ' + stepNum(st.a) + ' \\approx ' + sig(st.a, 3)),
-          step('Write the line and interpret the gradient', eq + '; \\quad \\text{heart rate changes by about } ' + sig(st.b, 3) + '\\text{ bpm per session}'),
+          step('Gradient b = Sxy / Sxx', 'b = ' + stepNum(st.b) + ' \\approx ' + sf3(st.b)),
+          step('Intercept a = ȳ − b x̄', '\\bar{x} = ' + stepNum(st.xbar) + ', \\; \\bar{y} = ' + stepNum(st.ybar) + ', \\; a = ' + stepNum(st.a) + ' \\approx ' + sf3(st.a)),
+          step('Write the line and interpret the gradient', eq + '; \\quad ' + gradTex),
         ],
       });
     }
@@ -469,21 +487,22 @@ topic({
         const targetR = pick(r, [0.72, 0.78, 0.84, 0.9, -0.76, -0.86]);
         const Sxy = Number((targetR * Math.sqrt(Sxx * Syy)).toFixed(2));
         const b = Sxy / Sxx, a = ybar - b * xbar, rval = Sxy / Math.sqrt(Sxx * Syy);
+        const bRat = rat(Math.round(Sxy * 100), Sxx * 100), aRat = ratAdd(rat(ybar, 1), ratNeg(ratMul(bRat, rat(xbar, 1))));
         const x0 = xbar + pick(r, [2, 3]), xext = xbar + pick(r, [12, 15]);
-        const eq = regEqTex(sig(a, 3), sig(b, 3));
+        const eq = regEqTex(sf3(a), sf3(b));
         return mk({
           prompt: 'For ' + n + ' pairs of observations, $\\sum x = ' + stepNum(n * xbar) + '$, $\\sum y = ' + stepNum(n * ybar) + '$, $S_{xx} = ' + Sxx + '$, $S_{yy} = ' + Syy + '$ and $S_{xy} = ' + Sxy + '$. (a) Find Pearson\'s product moment correlation coefficient $r$. (b) Find the regression line of $y$ on $x$. (c) Estimate $y$ when $x = ' + x0 + '$, and explain why using the same line to predict $y$ at $x = ' + xext + '$ is unreliable.',
-          tex: '', answerTex: 'r = ' + sig(rval, 3) + ', \\qquad ' + eq + ', \\qquad y(' + x0 + ') \\approx ' + sig(a + b * x0, 3) + '; \\; \\text{extrapolation may be unreliable}', difficulty: 2, calc: true,
+          tex: '', answerTex: 'r = ' + sf3(rval) + ', \\qquad ' + eq + ', \\qquad y(' + x0 + ') \\approx ' + sf3(a + b * x0) + '; \\; \\text{extrapolation may be unreliable}', difficulty: 2, calc: true,
           parts: [
-            { hint: 'Use $r = \\frac{S_{xy}}{\\sqrt{S_{xx} S_{yy}}}$. All five values are given in the question.', answerTex: 'r = ' + sig(rval, 3) },
+            { hint: 'Use $r = \\frac{S_{xy}}{\\sqrt{S_{xx} S_{yy}}}$. All five values are given in the question.', answerTex: 'r = ' + sf3(rval) },
             { hint: 'The gradient is $b = \\frac{S_{xy}}{S_{xx}}$. Then $a = \\bar{y} - b\\bar{x}$. Work out $\\bar{x} = \\frac{\\sum x}{' + n + '}$ and $\\bar{y} = \\frac{\\sum y}{' + n + '}$ first.', answerTex: eq },
-            { hint: 'Substitute x = ' + x0 + ' into your line. Then think about whether x = ' + xext + ' is inside the range of the data you used.', answerTex: 'y(' + x0 + ') = ' + sig(a + b * x0, 3) + '; \\; \\text{extrapolation may be unreliable}' },
+            { hint: 'Substitute x = ' + x0 + ' into your line. Then think about whether x = ' + xext + ' is inside the range of the data you used.', answerTex: 'y(' + x0 + ') = ' + sf3(a + b * x0) + '; \\; \\text{extrapolation may be unreliable}' },
           ],
           steps: [
-            step('Use r = Sxy / √(Sxx Syy)', 'r = \\frac{' + Sxy + '}{\\sqrt{' + Sxx + ' \\times ' + Syy + '}} = ' + sig(rval, 3)),
-            step('Find the gradient', 'b = \\frac{S_{xy}}{S_{xx}} = \\frac{' + Sxy + '}{' + Sxx + '} = ' + sig(b, 3)),
-            step('Find the means and intercept', '\\bar{x} = ' + stepNum(xbar) + ', \\; \\bar{y} = ' + stepNum(ybar) + ', \\; a = ' + stepNum(ybar) + ' - (' + stepNum(b) + ')(' + stepNum(xbar) + ') = ' + sig(a, 3)),
-            step('Write the line and substitute x = ' + x0, eq + ', \\qquad y \\approx ' + sig(a + b * x0, 3)),
+            step('Use r = Sxy / √(Sxx Syy)', 'r = \\frac{' + Sxy + '}{\\sqrt{' + Sxx + ' \\times ' + Syy + '}} = ' + sf3(rval)),
+            step('Find the gradient', 'b = \\frac{S_{xy}}{S_{xx}} = \\frac{' + Sxy + '}{' + Sxx + '} = ' + sf3(b)),
+            step('Find the means and intercept', '\\bar{x} = ' + xbar + ', \\; \\bar{y} = ' + ybar + ', \\; a = ' + ybar + ' - \\left(' + ratTex(bRat) + '\\right)\\left(' + xbar + '\\right) = ' + ratTex(aRat) + ' \\approx ' + sf3(a)),
+            step('Write the line and substitute x = ' + x0, eq + ', \\qquad y \\approx ' + sf3(a + b * x0)),
             step('Comment on x = ' + xext, txt('This value lies outside the range of the explanatory variable, so predicting there is extrapolation and may be unreliable.')),
           ],
         });
@@ -494,12 +513,12 @@ topic({
       const yPred = k * Math.pow(b, x0);
       return mk({
         prompt: 'A scientist models the number of bacteria $y$ after $x$ hours using a relationship of the form $y = kb^{x}$. The data are plotted as $\\log_{10} y$ against $x$ and give a straight line with equation $\\log_{10} y = ' + a10 + ' + ' + b10 + 'x$. Find $k$ and $b$ to 3 significant figures, and predict $y$ when $x = ' + x0 + '$, giving your answer to 3 significant figures.',
-        tex: '',         answerTex: 'k = ' + sig(k, 3) + ', \\qquad b = ' + sig(b, 3) + ', \\qquad y \\approx ' + sig(yPred, 3), difficulty: 2, calc: true,
+        tex: '',         answerTex: 'k = ' + sf3(k) + ', \\qquad b = ' + sf3(b) + ', \\qquad y \\approx ' + sf3(yPred), difficulty: 2, calc: true,
         hint: 'Rewrite $\\log_{10} y = ' + a10 + ' + ' + b10 + 'x$ as $y = 10^{' + a10 + '}(10^{' + b10 + '})^{x}$ and compare with $y = kb^{x}$. So $k = 10^{' + a10 + '}$ and $b = 10^{' + b10 + '}$. Then substitute $x = ' + x0 + '$.',
         steps: [
           step('Exponentiate both sides', 'y = 10^{' + a10 + ' + ' + b10 + 'x} = 10^{' + a10 + '}\\left(10^{' + b10 + '}\\right)^{x}'),
-          step('Compare with y = kbˣ', 'k = 10^{' + a10 + '} = ' + sig(k, 3) + ', \\qquad b = 10^{' + b10 + '} = ' + sig(b, 3)),
-          step('Substitute x = ' + x0, 'y = ' + sig(k, 4) + ' \\times ' + sig(b, 4) + '^{' + x0 + '} \\approx ' + sig(yPred, 3)),
+          step('Compare with y = kbˣ', 'k = 10^{' + a10 + '} = ' + sf3(k) + ', \\qquad b = 10^{' + b10 + '} = ' + sf3(b)),
+          step('Substitute x = ' + x0, 'y = 10^{' + a10 + '} \\times \\left(10^{' + b10 + '}\\right)^{' + x0 + '} \\approx ' + sf3(yPred)),
         ],
       });
     }
@@ -507,24 +526,25 @@ topic({
     if (r() < 0.5) {
       // raw bivariate data, r, regression line and a reliability comment on the prediction
       const n = 6, xs = [1, 2, 3, 4, 5, 6], b0 = pick(r, [2.2, 2.5, -2.1, -2.4]);
-      const ys = xs.map(x => Math.round(pick(r, [30, 32, 34]) + b0 * x + int(r, -3, 3)));
-      const st = lineFromData(xs, ys), eq = regEqTex(sig(st.a, 3), sig(st.b, 3));
+      const base = pick(r, [30, 32, 34]);
+      const ys = xs.map(x => Math.round(base + b0 * x + int(r, -3, 3)));
+      const st = lineFromData(xs, ys), eq = regEqTex(sf3(st.a), sf3(st.b));
       const x0 = pick(r, [3.5, 4.5, 5.5]), pred = st.a + st.b * x0;
       return mk({
         prompt: 'A study records advertising spend, $x$ thousand pounds, and weekly sales, $y$ thousand pounds, for six weeks: ' + xs.map((x, i) => '(' + x + ', ' + ys[i] + ')').join(', ') + '. (a) Calculate Pearson\'s product moment correlation coefficient $r$. (b) Find the least-squares regression line of $y$ on $x$, giving coefficients to 3 significant figures. (c) Predict weekly sales for an advertising spend of £' + x0 + ' thousand and comment on whether the prediction is interpolation or extrapolation.',
         tex: '', questionGraph: { type: 'plot', xmin: 0.4, xmax: 6.6, ymin: Math.min.apply(null, ys) - 5, ymax: Math.max.apply(null, ys) + 5, aria: 'Scatter diagram of advertising spend and sales', xlabel: 'Advertising spend (x)', ylabel: 'Weekly sales (y)', points: xs.map((x, i) => ({ x, y: ys[i], cls: 2 })) },
-        answerTex: 'r = ' + sig(st.r, 3) + ', \\qquad ' + eq + ', \\qquad y \\approx ' + sig(pred, 3) + '; \\quad \\text{interpolation}', difficulty: 3, calc: true,
+        answerTex: 'r = ' + sf3(st.r) + ', \\qquad ' + eq + ', \\qquad y \\approx ' + sf3(pred) + '; \\quad \\text{interpolation}', difficulty: 3, calc: true,
         parts: [
-          { hint: 'Find Σx, Σy, Σx², Σy² and Σxy. Then use $S_{xx} = \\sum x^{2} - \\frac{(\\sum x)^{2}}{n}$ and similar for $S_{yy}$ and $S_{xy}$.', answerTex: 'r = ' + sig(st.r, 3) },
+          { hint: 'Find Σx, Σy, Σx², Σy² and Σxy. Then use $S_{xx} = \\sum x^{2} - \\frac{(\\sum x)^{2}}{n}$ and similar for $S_{yy}$ and $S_{xy}$.', answerTex: 'r = ' + sf3(st.r) },
           { hint: 'Gradient $b = \\frac{S_{xy}}{S_{xx}}$, intercept $a = \\bar{y} - b\\bar{x}$. Give both to 3 significant figures.', answerTex: eq },
-          { hint: 'Substitute x = ' + x0 + ' into the line. Check whether ' + x0 + ' is inside the observed x values (1 to 6).', answerTex: 'y = ' + sig(pred, 3) + '; \\quad \\text{interpolation}' },
+          { hint: 'Substitute x = ' + x0 + ' into the line. Check whether ' + x0 + ' is inside the observed x values (1 to 6).', answerTex: 'y = ' + sf3(pred) + '; \\quad \\text{interpolation}' },
         ],
         steps: [
           step('Find the sums', 'n = 6, \\; \\sum x = ' + st.Sx + ', \\; \\sum y = ' + st.Sy + ', \\; \\sum x^{2} = ' + st.Sxx2 + ', \\; \\sum y^{2} = ' + st.Syy2 + ', \\; \\sum xy = ' + st.Sxy),
           step('Compute Sxx, Syy and Sxy', 'S_{xx} = ' + stepNum(st.Sxx) + ', \\; S_{yy} = ' + stepNum(st.Syy) + ', \\; S_{xy} = ' + stepNum(st.SxyS)),
-          step('Calculate r', 'r = \\frac{S_{xy}}{\\sqrt{S_{xx}S_{yy}}} = ' + sig(st.r, 3)),
-          step('Find b and a', 'b = \\frac{S_{xy}}{S_{xx}} = ' + sig(st.b, 3) + ', \\qquad a = \\bar{y} - b\\bar{x} = ' + sig(st.a, 3)),
-          step('Write the regression line and predict at x = ' + x0, eq + ', \\qquad y \\approx ' + sig(pred, 3)),
+          step('Calculate r', 'r = \\frac{S_{xy}}{\\sqrt{S_{xx}S_{yy}}} = ' + sf3(st.r)),
+          step('Find b and a', 'b = \\frac{S_{xy}}{S_{xx}} = ' + sf3(st.b) + ', \\qquad a = \\bar{y} - b\\bar{x} = ' + sf3(st.a)),
+          step('Write the regression line and predict at x = ' + x0, eq + ', \\qquad y \\approx ' + sf3(pred)),
           step('Comment', txt(x0 + ' lies inside the observed range of x (1 to 6), so this is interpolation.')),
         ],
       });
@@ -535,21 +555,22 @@ topic({
     const rr = pick(r, [0.8, 0.85, 0.9, -0.8, -0.85]);
     const Sxy = Number((rr * Math.sqrt(Sxx * Syy)).toFixed(2));
     const xbar = c + xb, ybar = d + k * yb, b = k * Sxy / Sxx, a = ybar - b * xbar, rval = Sxy / Math.sqrt(Sxx * Syy);
+    const bRat = rat(Math.round(k * Sxy * 100), Sxx * 100), aRat = ratAdd(rat(ybar, 1), ratNeg(ratMul(bRat, rat(xbar, 1))));
     const x0 = xbar + pick(r, [1, 2]);
     return mk({
       prompt: 'Variables are coded as $u = x - ' + c + '$ and $v = \\frac{y - ' + d + '}{' + k + '}$. For ' + n + ' pairs, the coded summary statistics are $\\bar{u} = ' + xb + '$, $\\bar{v} = ' + yb + '$, $S_{uu} = ' + Sxx + '$, $S_{vv} = ' + Syy + '$ and $S_{uv} = ' + Sxy + '$. (a) Find $r$ for the original variables. (b) Find the regression line of $y$ on $x$. (c) Estimate $y$ when $x = ' + x0 + '$.' ,
-      tex: '', answerTex: 'r = ' + sig(rval, 3) + ', \\qquad ' + regEqTex(sig(a, 3), sig(b, 3)) + ', \\qquad y \\approx ' + sig(a + b * x0, 3), difficulty: 3, calc: true,
+      tex: '', answerTex: 'r = ' + sf3(rval) + ', \\qquad ' + regEqTex(sf3(a), sf3(b)) + ', \\qquad y \\approx ' + sf3(a + b * x0), difficulty: 3, calc: true,
       parts: [
-        { hint: 'A shift and a positive scale change do not change r. Use $r = \\frac{S_{uv}}{\\sqrt{S_{uu} S_{vv}}}$.', answerTex: 'r = ' + sig(rval, 3) },
-        { hint: 'The gradient is scaled by ' + k + ': $b = ' + k + ' \\times \\frac{S_{uv}}{S_{uu}}$. Undo the coding for the means: $\\bar{x} = ' + c + ' + \\bar{u}$ and $\\bar{y} = ' + d + ' + ' + k + '\\bar{v}$. Then $a = \\bar{y} - b\\bar{x}$.', answerTex: regEqTex(sig(a, 3), sig(b, 3)) },
-        { hint: 'Substitute x = ' + x0 + ' into the regression line for y on x.', answerTex: 'y = ' + sig(a + b * x0, 3) },
+        { hint: 'A shift and a positive scale change do not change r. Use $r = \\frac{S_{uv}}{\\sqrt{S_{uu} S_{vv}}}$.', answerTex: 'r = ' + sf3(rval) },
+        { hint: 'The gradient is scaled by ' + k + ': $b = ' + k + ' \\times \\frac{S_{uv}}{S_{uu}}$. Undo the coding for the means: $\\bar{x} = ' + c + ' + \\bar{u}$ and $\\bar{y} = ' + d + ' + ' + k + '\\bar{v}$. Then $a = \\bar{y} - b\\bar{x}$.', answerTex: regEqTex(sf3(a), sf3(b)) },
+        { hint: 'Substitute x = ' + x0 + ' into the regression line for y on x.', answerTex: 'y = ' + sf3(a + b * x0) },
       ],
       steps: [
-        step('Coding does not change the correlation coefficient', 'r = \\frac{S_{uv}}{\\sqrt{S_{uu}S_{vv}}} = ' + sig(rval, 3)),
-        step('Find the gradient: v = Sxy/Sxx gives dy/dx = k × Sxy/Sxx', 'b = ' + k + ' \\times \\frac{' + Sxy + '}{' + Sxx + '} = ' + sig(b, 3)),
+        step('Coding does not change the correlation coefficient', 'r = \\frac{S_{uv}}{\\sqrt{S_{uu}S_{vv}}} = ' + sf3(rval)),
+        step('Find the gradient: v = Sxy/Sxx gives dy/dx = k × Sxy/Sxx', 'b = ' + k + ' \\times \\frac{' + Sxy + '}{' + Sxx + '} = ' + ratTex(bRat) + ' \\approx ' + sf3(b)),
         step('Undo the coding for the means', '\\bar{x} = ' + c + ' + ' + xb + ' = ' + xbar + ', \\qquad \\bar{y} = ' + d + ' + ' + k + '(' + yb + ') = ' + ybar),
-        step('Intercept and line', 'a = ' + ybar + ' - ' + sig(b, 3) + ' \\times ' + xbar + ' = ' + sig(a, 3) + ', \\qquad ' + regEqTex(sig(a, 3), sig(b, 3))),
-        step('Predict at x = ' + x0, 'y \\approx ' + sig(a + b * x0, 3)),
+        step('Intercept and line', 'a = ' + ybar + ' - \\left(' + ratTex(bRat) + '\\right)\\left(' + xbar + '\\right) = ' + ratTex(aRat) + ' \\approx ' + sf3(a) + ', \\qquad ' + regEqTex(sf3(a), sf3(b))),
+        step('Predict at x = ' + x0, 'y = ' + ratTex(aRat) + ' + \\left(' + ratTex(bRat) + '\\right)\\left(' + x0 + '\\right) \\approx ' + sf3(a + b * x0)),
       ],
     });
   },
@@ -686,7 +707,7 @@ topic({
         step('Use inclusion-exclusion', nN + ' + ' + nB + ' + ' + nP + ' - [(' + bothAB + ' + t) + (' + bothBC + ' + t) + t] + t = ' + (N - none)),
         step('Simplify and solve for t', (nN + nB + nP - bothAB - bothBC) + ' - 2t = ' + (N - none) + ' \\;\\Rightarrow\\; t = ' + t0),
         step('Exactly one genre means the three only regions', '\\text{only N} = ' + nN + ' - ' + bothAB + ' - ' + t0 + ' = ' + only + ', \\; \\text{similarly only B} = ' + only + ', \\; \\text{only P} = ' + only + ', \\quad P(\\text{exactly one}) = \\frac{' + one + '}{' + N + '} = ' + ratTex(rat(one, N))),
-        step('Restrict to poetry readers and use conditional probability', 'P(B \\mid P) = \\frac{n(B \\cap P)}{n(P)} = \\frac{' + (bothBC + t0) + '}{' + nP + '} = ' + ratTex(pBP)),
+        step('Restrict to poetry readers and use conditional probability', 'P(B \\mid P) = \\frac{n(B \\cap P)}{n(P)} = \\frac{' + (bothBC + t0) + '}{' + nP + '}' + ((pBP.n === bothBC + t0 && pBP.d === nP) ? '' : ' = ' + ratTex(pBP))),
       ],
     });
   },
@@ -798,19 +819,21 @@ topic({
     // two factories with different defect rates, bayes then a critique
     const pA = pick(r, [0.4, 0.45, 0.55, 0.6]), dA = pick(r, [0.02, 0.03, 0.04]), dB = pick(r, [0.05, 0.06, 0.08]);
     const pB = 1 - pA, pD = pA * dA + pB * dB, pAgD = pA * dA / pD, pBgD = pB * dB / pD;
+    const aWins = pAgD > pBgD, aPct = sf3(pAgD * 100), bPct = sf3(pBgD * 100);
+    const sharePlain = (aWins ? 'Factory A' : 'Factory B') + ' produces the larger share (' + (aWins ? aPct + '% vs ' + bPct : bPct + '% vs ' + aPct) + '%)';
     return mk({
       prompt: 'Factory A supplies ' + fmt(pA * 100, 0) + '% of a company\'s components and factory B supplies the rest. ' + fmt(dA * 100, 1) + '% of A\'s components are faulty, compared with ' + fmt(dB * 100, 1) + '% of B\'s. A component is chosen at random from the combined supply. (a) Find the probability that it is faulty. (b) Given that it is faulty, find the probability that it came from factory A. (c) Which factory supplies the larger share of the faulty components? Give a reason.',
-      tex: '', answerTex: 'P(F) = ' + sig(pD, 4) + ', \\quad P(A \\mid F) = ' + sig(pAgD, 3) + '; \\quad \\text{target the factory contributing the larger share of faulty items}', difficulty: 3, calc: true,
+      tex: '', answerTex: 'P(F) = ' + sig(pD, 4) + ', \\quad P(A \\mid F) = ' + sf3(pAgD) + '; \\quad ' + txt(sharePlain), difficulty: 3, calc: true,
       parts: [
         { hint: 'Use the law of total probability: P(F) = P(A)P(F|A) + P(B)P(F|B). Convert each percentage to a decimal first.', answerTex: 'P(F) = ' + sig(pD, 4) },
-        { hint: 'Use Bayes\' formula: P(A|F) = P(A and F) ÷ P(F).', answerTex: 'P(A \\text{ given } F) = ' + sig(pAgD, 3) },
-        { hint: 'Compare the share of faulty components from each factory, P(A|F) and P(B|F) = 1 − P(A|F).', answerTex: txt(pAgD > pBgD ? 'Factory A produces the larger share (' + sig(pAgD * 100, 3) + '% vs ' + sig(pBgD * 100, 3) + '%)' : 'Factory B produces the larger share (' + sig(pBgD * 100, 3) + '% vs ' + sig(pAgD * 100, 3) + '%)') },
+        { hint: 'Use Bayes\' formula: P(A|F) = P(A and F) ÷ P(F).', answerTex: 'P(A \\text{ given } F) = ' + sf3(pAgD) },
+        { hint: 'Compare the share of faulty components from each factory, P(A|F) and P(B|F) = 1 − P(A|F).', answerTex: txt(sharePlain) },
       ],
       steps: [
         step('Use the law of total probability', 'P(F) = (' + fmt(pA, 3) + ')(' + fmt(dA, 3) + ') + (' + fmt(pB, 3) + ')(' + fmt(dB, 3) + ') = ' + sig(pD, 4)),
-        step('Use Bayes\' formula', 'P(A \\mid F) = \\frac{' + fmt(pA * dA, 4) + '}{' + fmt(pD, 4) + '} = ' + sig(pAgD, 3)),
-        step('Find the share from B as a check', 'P(B \\mid F) = \\frac{' + fmt(pB * dB, 4) + '}{' + fmt(pD, 4) + '} = ' + sig(pBgD, 3)),
-        step('Compare the shares of faulty components', txt(pAgD > pBgD ? 'Factory A produces the larger share (' + sig(pAgD * 100, 3) + '% vs ' + sig(pBgD * 100, 3) + '%), so target A.' : 'Factory B produces the larger share (' + sig(pBgD * 100, 3) + '% vs ' + sig(pAgD * 100, 3) + '%), so target B.')),
+        step('Use Bayes\' formula', 'P(A \\mid F) = \\frac{' + fmt(pA * dA, 4) + '}{' + fmt(pD, 4) + '} = ' + sf3(pAgD)),
+        step('Find the share from B as a check', 'P(B \\mid F) = \\frac{' + fmt(pB * dB, 4) + '}{' + fmt(pD, 4) + '} = ' + sf3(pBgD)),
+        step('Compare the shares of faulty components', txt(sharePlain + ', so target ' + (aWins ? 'A' : 'B') + '.')),
       ],
     });
   },
@@ -927,7 +950,7 @@ topic({
       const upper = r() < 0.5;
       let k = 0, prob = 0;
       do { k = int(r, 0, n); prob = upper ? binomCdf(n, p, k) : 1 - binomCdf(n, p, k - 1); } while (prob < 0.05 || prob > 0.95);
-      const ansS = sig(prob, 3);
+      const ansS = sf3(prob);
       const comp = upper ? 'P(X \\le ' + k + ')' : 'P(X \\ge ' + k + ')';
       const sumExpr = upper ? '\\sum_{r=0}^{' + k + '}' : '\\sum_{r=' + k + '}^{' + n + '}';
       const terms = [];
@@ -945,7 +968,7 @@ topic({
         ],
       });
     }
-    const k = int(r, 1, n - 1), C = nCr(n, k), prob = binomPmf(n, p, k), ansS = sig(prob, 3);
+    const k = int(r, 1, n - 1), C = nCr(n, k), prob = binomPmf(n, p, k), ansS = sf3(prob);
     return mk({
       prompt: 'The random variable $X \\sim \\mathrm{B}(' + n + ', ' + p + ')$. Find $P(X = ' + k + ')$. Give your answer to 3 significant figures.',
       tex: '', answerTex: 'P(X = ' + k + ') \\approx ' + ansS, difficulty: 2,
@@ -990,7 +1013,7 @@ topic({
       const pr = pick(r, pairs), p1 = pr[0], p2 = pr[1], z1 = pr[2], z2 = pr[3];
       const aR = Number((mu + z1 * sd).toFixed(1)), bR = Number((mu + z2 * sd).toFixed(1));
       const sdAns = (bR - aR) / (z2 - z1), muAns = aR - z1 * sdAns;
-      const muS = sig(muAns, 3), sdS = sig(sdAns, 3);
+      const muS = sf3(muAns), sdS = sf3(sdAns);
       return mk({
         prompt: 'The random variable $X \\sim \\mathrm{N}(\\mu, \\sigma^{2})$. It is given that $P(X < ' + aR + ') = ' + p1 + '$ and $P(X < ' + bR + ') = ' + p2 + '$. You may use $z = ' + z1 + '$ when $\\Phi(z) = ' + p1 + '$, and $z = ' + z2 + '$ when $\\Phi(z) = ' + p2 + '$. Find the values of $\\mu$ and $\\sigma$, giving each to 3 significant figures.',
         tex: '', answerTex: '\\mu = ' + muS + ', \\qquad \\sigma = ' + sdS, difficulty: 3,
@@ -1007,7 +1030,7 @@ topic({
     // standard, less than, between or inverse normal
     const kind = wpick(r, [['less', 2], ['between', 2], ['inverse', 1]]);
     if (kind === 'less') {
-      const z = pick(r, [-2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2]), a = mu + z * sd, prob = normCdf(z), probS = sig(prob, 3);
+      const z = pick(r, [-2, -1.5, -1, -0.5, 0.5, 1, 1.5, 2]), a = mu + z * sd, prob = normCdf(z), probS = sf3(prob);
       const sym = z < 0 ? [step('Use the symmetry of the normal curve', '\\Phi(-' + (-z) + ') = 1 - \\Phi(' + (-z) + ') = 1 - ' + fixed(normCdf(-z), 4) + ' = ' + fixed(prob, 4))] : [step('Read the cumulative probability', '\\Phi(' + z + ') = ' + fixed(prob, 4))];
       return mk({
         prompt: 'The random variable $X \\sim \\mathrm{N}(' + mu + ', ' + sigma2 + ')$. Find $P(X < ' + fmt(a, 2) + ')$. Give your answer to 3 significant figures.',
@@ -1024,7 +1047,7 @@ topic({
     }
     if (kind === 'between') {
       const k1 = pick(r, [0.5, 1, 1.5, 2]), k2 = pick(r, [0.5, 1, 1.5, 2]), a = mu - k1 * sd, b = mu + k2 * sd;
-      const prob = normCdf(k2) - normCdf(-k1), probS = sig(prob, 3);
+      const prob = normCdf(k2) - normCdf(-k1), probS = sf3(prob);
       return mk({
         prompt: 'The random variable $X \\sim \\mathrm{N}(' + mu + ', ' + sigma2 + ')$. Find $P(' + fmt(a, 2) + ' < X < ' + fmt(b, 2) + ')$. Give your answer to 3 significant figures.',
         tex: '', answerTex: 'P(' + fmt(a, 2) + ' < X < ' + fmt(b, 2) + ') \\approx ' + probS, difficulty: 2,
@@ -1038,7 +1061,7 @@ topic({
         solutionGraph: makeGraph(a, b),
       });
     }
-    const inv = pick(r, [[1.645, 0.95], [1.96, 0.975], [2.326, 0.99], [1.282, 0.9]]), z = inv[0], a = mu + z * sd, aS = sig(a, 3);
+    const inv = pick(r, [[1.645, 0.95], [1.96, 0.975], [2.326, 0.99], [1.282, 0.9]]), z = inv[0], a = mu + z * sd, aS = sf3(a);
     return mk({
       prompt: 'The random variable $X \\sim \\mathrm{N}(' + mu + ', ' + sigma2 + ')$. It is given that $P(Z < ' + z + ') = ' + inv[1] + '$ for a standard normal variable $Z$. Find the value of $a$ such that $P(X < a) = ' + inv[1] + '$. Give your answer to 3 significant figures.',
       tex: '', answerTex: 'a = ' + aS, difficulty: 2,
@@ -1128,11 +1151,11 @@ topic({
       return mk({
         prompt: 'For a sample of paired data, $S_{xx} = ' + Sxx + '$, $S_{yy} = ' + Syy + '$ and $S_{xy} = ' + SxyS + '$. Find Pearson\'s product moment correlation coefficient $r$, to 3 significant figures.',
         tex: 'S_{xx} = ' + Sxx + ', \\qquad S_{yy} = ' + Syy + ', \\qquad S_{xy} = ' + SxyS,
-        answerTex: 'r = ' + sig(rval, 3), difficulty: 1,
+        answerTex: 'r = ' + sf3(rval), difficulty: 1,
         hint: 'Substitute $S_{xx} = ' + Sxx + '$, $S_{yy} = ' + Syy + '$ and $S_{xy} = ' + SxyS + '$ into $r = \\frac{S_{xy}}{\\sqrt{S_{xx}S_{yy}}}$. Check the sign matches the sign of $S_{xy}$.',
         steps: [
           step('Use the formula for r', 'r = \\frac{S_{xy}}{\\sqrt{S_{xx} S_{yy}}}'),
-          step('Substitute and evaluate', 'r = \\frac{' + SxyS + '}{\\sqrt{' + Sxx + ' \\times ' + Syy + '}} = ' + sig(rval, 3)),
+          step('Substitute and evaluate', 'r = \\frac{' + SxyS + '}{\\sqrt{' + Sxx + ' \\times ' + Syy + '}} = ' + sf3(rval)),
         ],
       });
     }
@@ -1153,12 +1176,12 @@ topic({
         mag = reject ? Math.min(0.99, cv + gap) : Math.max(0.02, cv - gap);
         rval = kind === 'negative' ? -mag : mag;
       }
-      const rS = sig(rval, 3), isRej = kind === 'two' ? Math.abs(rval) > cv : kind === 'positive' ? rval > cv : rval < -cv;
+      const rS = sf3(rval), isRej = kind === 'two' ? Math.abs(rval) > cv : kind === 'positive' ? rval > cv : rval < -cv;
       const phrase = kind === 'two' ? 'whether the correlation between the two variables is non-zero' : 'whether there is a ' + kind + ' correlation between the two variables';
       const cvLine = kind === 'two' ? 'The critical value for a two-tailed test at the 5% significance level is $\\pm ' + cvS + '$.' : 'The critical value for a one-tailed test at the 5% significance level is $' + cvS + '$.';
       const hyp = kind === 'positive' ? 'H_0: \\rho = 0, \\qquad H_1: \\rho > 0' : kind === 'negative' ? 'H_0: \\rho = 0, \\qquad H_1: \\rho < 0' : 'H_0: \\rho = 0, \\qquad H_1: \\rho \\ne 0';
       const crit = kind === 'positive' ? 'r > ' + cvS : kind === 'negative' ? 'r < -' + cvS : '|r| > ' + cvS;
-      const compare = kind === 'positive' ? 'r = ' + rS + (isRej ? ' > ' : ' < ') + cvS : kind === 'negative' ? 'r = ' + rS + (isRej ? ' < -' : ' > -') + cvS : '|r| = ' + sig(Math.abs(rval), 3) + (isRej ? ' > ' : ' < ') + cvS;
+      const compare = kind === 'positive' ? 'r = ' + rS + (isRej ? ' > ' : ' < ') + cvS : kind === 'negative' ? 'r = ' + rS + (isRej ? ' < -' : ' > -') + cvS : '|r| = ' + sf3(Math.abs(rval)) + (isRej ? ' > ' : ' < ') + cvS;
       const decision = isRej ? '\\text{Reject } H_0' : '\\text{Do not reject } H_0';
       const corrWord = kind === 'two' ? 'a non-zero correlation' : 'a ' + kind + ' correlation';
       const conclusion = isRej
@@ -1203,7 +1226,7 @@ topic({
         ? (kind === 'two' ? Math.abs(rval) > cv + 0.04 : kind === 'positive' ? rval > cv + 0.04 : rval < -cv - 0.04)
         : Math.abs(rval) < cv - 0.04;
     } while (tries < 400 && !(okSign && okReject));
-    const rS = sig(rval, 3), rAbs = sig(Math.abs(rval), 3);
+    const rS = sf3(rval), rAbs = sf3(Math.abs(rval));
     const xbar = Sx / n, ybar = Sy / n, bReg = SxyS / Sxx, aReg = ybar - bReg * xbar;
     const summary = 'n = ' + n + ', \\quad \\sum x = ' + Sx + ', \\quad \\sum y = ' + Sy + ' \\\\ \\sum x^{2} = ' + Sxx2 + ', \\quad \\sum y^{2} = ' + Syy2 + ', \\quad \\sum xy = ' + Sxy;
     const phrase = kind === 'two' ? 'whether the correlation between the two variables is non-zero' : 'whether there is a ' + kind + ' correlation between the two variables';
