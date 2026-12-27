@@ -9,8 +9,8 @@ function niceStep(range, target) {
   const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
   return m * mag;
 }
-function tickList(min, max, target) {
-  const st = niceStep(max - min, target), start = Math.ceil((min - 1e-9) / st) * st, out = [];
+function tickList(min, max, target, fixedStep) {
+  const st = fixedStep > 0 ? fixedStep : niceStep(max - min, target), start = Math.ceil((min - 1e-9) / st) * st, out = [];
   for (let v = start; v <= max + 1e-9; v += st) out.push(Math.round(v / st) * st);
   return { list: out, step: st };
 }
@@ -63,7 +63,7 @@ function renderPlot(sp) {
   let s = '<svg class="graph-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.aria || 'Graph') + '" xmlns="http://www.w3.org/2000/svg">';
   s += '<defs><clipPath id="' + id + '"><rect x="' + m.l + '" y="' + m.t + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs>';
   s += '<rect class="g-bg" x="0" y="0" width="' + W + '" height="' + H + '" rx="14"/>';
-  const xt = tickList(xmin, xmax, 8), yt = tickList(ymin, ymax, 6);
+  const xt = tickList(xmin, xmax, 8, sp.gridStep), yt = tickList(ymin, ymax, 6, sp.gridStep);
   // background grid
   s += '<g class="g-grid">';
   xt.list.forEach(v => { s += '<line x1="' + X(v).toFixed(1) + '" y1="' + m.t + '" x2="' + X(v).toFixed(1) + '" y2="' + (m.t + ph) + '"/>'; });
@@ -196,7 +196,7 @@ function renderHist(sp) {
   const ymax = maxFd > 0 ? niceStep(maxFd * 1.15, 5) * Math.ceil(maxFd * 1.15 / niceStep(maxFd * 1.15, 5)) : 1;
   const pw = W - m.l - m.r, ph = H - m.t - m.b, xSpan = (xmax > xmin) ? (xmax - xmin) : 1;
   const X = x => m.l + (x - xmin) / xSpan * pw, Y = y => m.t + (ymax - y) / ymax * ph;
-  const xt = tickList(xmin, xmax, 8), yt = tickList(0, ymax, 5);
+  const xt = tickList(xmin, xmax, 8, sp.gridStep), yt = tickList(0, ymax, 5);
   let s = '<svg class="graph-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sp.aria || 'Histogram') + '" xmlns="http://www.w3.org/2000/svg">';
   s += '<rect class="g-bg" x="0" y="0" width="' + W + '" height="' + H + '" rx="14"/><g class="g-grid">';
   yt.list.forEach(v => { s += '<line x1="' + m.l + '" y1="' + Y(v).toFixed(1) + '" x2="' + (m.l + pw) + '" y2="' + Y(v).toFixed(1) + '"/>'; });
@@ -245,5 +245,5 @@ function render(spec) {
     return renderPlot(spec);
   } catch (e) { return ''; }
 }
-root.MCGraph = { render, renderPlot, renderBox, renderHist, renderTree };
+root.MCGraph = { render, renderPlot, renderBox, renderHist, renderTree, niceStep };
 })(typeof window !== 'undefined' ? window : globalThis);

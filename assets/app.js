@@ -51,15 +51,41 @@ function svgIcon(name) {
     flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
     puzzle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5h5v3.2a1.8 1.8 0 1 0 3.6 0h1.4v5h-3.2a1.8 1.8 0 1 0 0 3.6V20h-5v-3.2a1.8 1.8 0 1 1-3.6 0H4.5v-5h3.2a1.8 1.8 0 1 0 0-3.6H4.5v-5h5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    present: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 20h8M12 16.5V20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+    board: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M7.5 13l2.6-3.2 2.2 2.4 1.6-1.8 2.6 2.6M8 20l-1 1.6M16 20l1 1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
   return icons[name] || '';
 }
 function areaGlyph(area) { return area === 'stats' ? 'σ' : area === 'mechanics' ? '→' : area === 'mixed' ? '∞' : area === 'custom' ? '✷' : '∑'; }
+let graphSeq = 0;
+const graphSpecs = new Map();
+function graphGridControl(id, spec) {
+  if (!spec || (spec.type && spec.type !== 'plot' && spec.type !== 'hist')) return '';
+  const xmin = Number(spec.xmin), xmax = Number(spec.xmax);
+  let values = [];
+  if (isFinite(xmin) && isFinite(xmax) && xmax > xmin) {
+    const auto = G.niceStep ? G.niceStep(xmax - xmin, 8) : (xmax - xmin) / 8;
+    values = [auto / 4, auto / 2, auto, auto * 2, auto * 4].filter(v => v > 0 && isFinite(v));
+  }
+  const current = Number(spec.gridStep) || 0;
+  const fmt = v => String(Number(v.toPrecision(6)));
+  let h = '<span class="graph-tool"><label for="grid-' + id + '">Grid step</label><select id="grid-' + id + '" data-graph-step="' + id + '" aria-label="Graph grid step">';
+  h += '<option value="">Auto</option>';
+  values.forEach(v => { h += '<option value="' + v + '"' + (Math.abs(current - v) < 1e-9 ? ' selected' : '') + '>' + fmt(v) + '</option>'; });
+  h += '</select></span>';
+  return h;
+}
 function graphFig(spec, caption) {
   if (!spec) return '';
   const svg = G.render(spec);
   if (!svg) return '';
-  return '<figure class="graph-fig"><div class="graph-wrap">' + svg + '</div><figcaption>' + esc(caption || 'Diagram') + '</figcaption></figure>';
+  const id = 'gf' + (++graphSeq);
+  graphSpecs.set(id, spec);
+  if (graphSpecs.size > 150) graphSpecs.delete(graphSpecs.keys().next().value);
+  const tools = graphGridControl(id, spec);
+  return '<figure class="graph-fig" data-graph-id="' + id + '"><div class="graph-wrap">' + svg + '</div>' +
+    (tools ? '<div class="graph-tools">' + tools + '</div>' : '') +
+    '<figcaption>' + esc(caption || 'Diagram') + '</figcaption></figure>';
 }
 function diffDots(n) {
   n = Math.max(1, Math.min(3, Number(n) || 2));
@@ -634,6 +660,7 @@ function selectView(view) {
   state.view = view; state.current = null;
   loadAdaptiveForView(view);
   if (view === 'problem') state.problem = null;
+  exitPresent();
   save(); closeOverlay();
   renderView(); scrollTop();
   const titleEl = $('#pageTitle');
@@ -823,6 +850,12 @@ function copyQuestion(btn) {
     showCopyButtonState(btn, ok);
     announce(ok ? 'Question details copied for a bug report.' : 'Could not copy automatically. Check browser clipboard access and try again.');
   });
+}
+function boardBtnHtml() {
+  return '<button type="button" class="board-open-btn" data-act="whiteboard" aria-label="Open the whiteboard" title="Whiteboard">' + svgIcon('board') + '<span>Whiteboard</span></button>';
+}
+function presentBtnHtml() {
+  return '<button type="button" class="present-open-btn" data-act="present" aria-label="Present this question in full screen" title="Present full screen">' + svgIcon('present') + '<span>Present</span></button>';
 }
 function copyBtnHtml() {
   return '<button type="button" class="copy-open-btn" data-act="copyquestion" aria-label="Copy question details for a bug report" title="Copy question details for a bug report">' + svgIcon('copy') + '<span>Copy question</span></button>';
@@ -1230,7 +1263,7 @@ function questionCardHtml(c, opts) {
     diffDots(q.difficulty) + '<span class="qcode" title="Question code">' + esc(q.code) + '</span>' +
     '</div><div class="qhead-tools"><span class="quickfire-tag">' + svgIcon('bolt') + (isTest ? 'Test' : 'Quickfire') + '</span>' +
     (q.needsCalc ? '<button type="button" class="calc-open-btn" data-act="calc" aria-label="Open the NumWorks calculator" title="Open calculator">' + svgIcon('calc') + '<span>Calculator</span></button>' : '') +
-    copyBtnHtml() + reportBtnHtml() +
+    boardBtnHtml() + presentBtnHtml() + copyBtnHtml() + reportBtnHtml() +
     '</div></div>';
   const qp = questionParts(q);
   const topPrompt = qp ? qp.stem : q.prompt;
@@ -1403,6 +1436,40 @@ function closeCalc() {
   document.body.classList.remove('calc-open');
   const back = document.querySelector('#qcard [data-act="calc"]') || document.querySelector('#testQuestionHost [data-act="calc"]');
   if (back) back.focus({ preventScroll: true });
+}
+
+// presentation mode: full screen, question only
+function enterPresent() {
+  const c = state.current;
+  if (!c || !c.q) return;
+  document.body.classList.add('presenting');
+  const bar = $('#presentBar');
+  if (bar) bar.hidden = false;
+  scrollTop();
+  announce('Presentation mode. Press Escape to exit.');
+  const btn = $('#presentExit');
+  if (btn) btn.focus({ preventScroll: true });
+}
+function exitPresent() {
+  if (!document.body.classList.contains('presenting')) return;
+  document.body.classList.remove('presenting');
+  const bar = $('#presentBar');
+  if (bar) bar.hidden = true;
+  announce('Presentation mode closed.');
+}
+function presentNext() {
+  if (state.view === 'test' && state.test) testNext();
+  else if (state.view === 'problem') newProblem();
+  else if (state.view === 'tmua') return;
+  else if (state.view === 'revisit' && state.current && state.current.fromRevisit) {
+    const c = state.current, topic = c.q && c.q.topicId;
+    const q = topic ? generateFromPool([topic], signature(c.q)) : null;
+    if (q) { state.current = newCurrentState(q, { fromRevisit: true }); renderRevisit(); }
+  } else nextQuestion(false);
+  scrollTop();
+}
+function toggleWhiteboard() {
+  if (window.SigmaWhiteboard && typeof window.SigmaWhiteboard.toggle === 'function') window.SigmaWhiteboard.toggle();
 }
 
 // answer box: live preview, symbol keys and smart checking
@@ -2718,6 +2785,10 @@ document.addEventListener('click', e => {
     case 'probmark': problemMark(actBtn.getAttribute('data-result')); break;
     case 'spotpick': case 'oddpick': problemPick(Number(actBtn.getAttribute('data-idx'))); break;
     case 'copyquestion': copyQuestion(actBtn); break;
+    case 'present': enterPresent(); break;
+    case 'exitpresent': exitPresent(); break;
+    case 'presentnext': presentNext(); break;
+    case 'whiteboard': toggleWhiteboard(); break;
     case 'report': openReport(actBtn); break;
     case 'closereport': closeReport(); break;
   }
@@ -2756,6 +2827,18 @@ document.addEventListener('change', e => {
     clearReportError();
     return;
   }
+  const graphStep = t && t.closest ? t.closest('select[data-graph-step]') : null;
+  if (graphStep) {
+    const spec = graphSpecs.get(graphStep.getAttribute('data-graph-step'));
+    const fig = graphStep.closest('.graph-fig');
+    if (spec && fig) {
+      const v = Number(graphStep.value);
+      if (v > 0) spec.gridStep = v; else delete spec.gridStep;
+      const wrap = fig.querySelector('.graph-wrap');
+      if (wrap) wrap.innerHTML = G.render(spec);
+    }
+    return;
+  }
   if (t && t.id === 'sortSelect') {
     state.filters.sort = t.value; save(); renderSidebar(); renderControls();
   }
@@ -2765,8 +2848,10 @@ document.addEventListener('submit', e => {
   if (form && form.id === 'reportForm') { e.preventDefault(); submitReport(); }
 });
 document.addEventListener('keydown', e => {
+  if (document.body.classList.contains('swb-open')) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Escape') {
+    if (document.body.classList.contains('presenting')) { e.preventDefault(); exitPresent(); return; }
     if (reportState) { e.preventDefault(); closeReport(); return; }
     if (document.body.classList.contains('calc-open')) { e.preventDefault(); closeCalc(); return; }
     if (document.body.classList.contains('nav-open')) { e.preventDefault(); closeSidebar(true); }
@@ -2784,6 +2869,10 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (reportState) return;
+  if (document.body.classList.contains('presenting')) {
+    if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'n') { e.preventDefault(); presentNext(); }
+    return;
+  }
   if (target && target.closest && target.closest('.diff-chip') && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
     e.preventDefault();
     const cur = Number(target.getAttribute('data-diff')) || 1;
