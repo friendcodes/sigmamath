@@ -20,6 +20,7 @@ const jsFiles = [
   'assets/mistake-detector.js',
   'assets/mistake-topics.js',
   'assets/tmua.js',
+  'assets/whiteboard.js',
   'assets/app.js',
 ];
 
@@ -145,7 +146,7 @@ const offlineTools = String.raw`
       </section>
       <section class="sm-settings-section">
         <h3>Whiteboard</h3>
-        <p>Open the whiteboard from any question header, or from a part of a multi-part question for a separate board for that part. It includes pen, highlighter, shapes, text, graph paper, zoom and annotations.</p>
+        <p>Open the whiteboard from any question header. It fills the screen, shows the current question beside the board on wide screens, and includes pen, highlighter, erasers, shapes, text, graph paper, zoom, pictures with paste, crop and resize, and undo.</p>
         <div class="sm-settings-actions">
           <button type="button" class="btn ghost" id="sm-open-whiteboard">Open whiteboard</button>
           <button type="button" class="btn ghost" id="sm-clear-whiteboard">Clear whiteboard</button>
@@ -336,7 +337,7 @@ const offlineTools = String.raw`
       try { opened = wb.open(); } catch (error) { opened = false; }
     }
     if (opened) {
-      setStatus(wbStatus, 'Whiteboard opened below the current question.', 'ok');
+      setStatus(wbStatus, 'Whiteboard opened.', 'ok');
       closeSettings();
     } else {
       setStatus(wbStatus, 'Open a practice question first, then tap Whiteboard in the question header.', 'err');
@@ -360,8 +361,7 @@ const offlineTools = String.raw`
 })();
 </script>`.replaceAll('__VERSION__', () => sourceSha);
 
-const whiteboard = fs.readFileSync(path.join(root, 'scripts/ipad-whiteboard.html'), 'utf8');
-html = html.replace('</body>', offlineTools + '\n' + whiteboard + '\n</body>');
+html = html.replace('</body>', offlineTools + '\n</body>');
 
 // Build-time assertions: the result must be a genuinely single-file app.
 for (const file of [...cssFiles, ...jsFiles]) {
@@ -380,10 +380,11 @@ if (html.includes('id="reportModal"')) throw new Error('Report modal was not rem
 if (/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(html)) throw new Error('A Google Fonts request remains in the offline edition.');
 if (!html.includes('data-inline-source="scripts/fonts"') || !html.includes('data:font/woff2;base64,')) throw new Error('Embedded offline fonts are missing.');
 if (!/<meta name="mobile-web-app-capable" content="yes">/.test(html)) throw new Error('Mobile web app meta tag is missing.');
-if (!html.includes('id="sm-whiteboard"') || !html.includes('sm-wb-clear') || !html.includes('sm-wb-undo') || !html.includes('sm-wb-redo')) throw new Error('iPad whiteboard is missing.');
-if (!html.includes('data-tool="highlighter"') || !html.includes('data-bg="graph"') || !html.includes('sm-wb-zoom-in') || !html.includes('sm-wb-annotate')) {
-  throw new Error('iPad whiteboard tools are incomplete.');
+if (!html.includes("wrap.id = 'swb'") || !html.includes('swb-clear') || !html.includes('swb-undo') || !html.includes('swb-redo')) throw new Error('Shared whiteboard is missing.');
+if (!html.includes("['highlighter',") || !html.includes('data-paper="graph"') || !html.includes('swb-zoom-in') || !html.includes('swb-image') || !html.includes('swb-crop')) {
+  throw new Error('Shared whiteboard tools are incomplete.');
 }
+if (html.includes('id="sm-whiteboard"') || html.includes('sm-wb-tools')) throw new Error('Old whiteboard code remains in the offline edition.');
 if (!html.includes('id="sm-settings-modal"') || !html.includes('sm-settings-dialog')) throw new Error('Offline settings dialog is missing.');
 function isHtmlWhitespace(character) {
   return character === ' ' || character === '\t' || character === '\n' || character === '\r' || character === '\f';

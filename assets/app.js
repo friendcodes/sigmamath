@@ -1439,12 +1439,51 @@ function closeCalc() {
 }
 
 // presentation mode: full screen, question only
+function updatePresentSolutionUI() {
+  const btn = $('#presentSolution');
+  if (!btn) return;
+  const c = state.current;
+  const on = document.body.classList.contains('present-solution');
+  btn.setAttribute('aria-pressed', String(on));
+  btn.textContent = on ? 'Hide solution' : 'Worked solution';
+  if (c && c.q) {
+    const hasSolution = solutionStepCount(c.q, c.route) > 0 || !!c.q.answerTex || (c.q.steps && c.q.steps.length);
+    btn.hidden = !hasSolution;
+  } else {
+    btn.hidden = true;
+  }
+}
+function togglePresentSolution(force) {
+  if (!document.body.classList.contains('presenting')) return;
+  const c = state.current;
+  if (!c || !c.q) return;
+  const show = force === undefined ? !document.body.classList.contains('present-solution') : !!force;
+  document.body.classList.toggle('present-solution', show);
+  if (show) {
+    const total = solutionStepCount(c.q, c.route);
+    if (!c.revealed) {
+      c.revealed = true;
+      c.stage = total;
+      c.exampleOpen = false;
+      renderCurrentQuestion();
+    } else if (c.marked === null && (Number(c.stage) || 0) < total) {
+      c.stage = total;
+      renderCurrentQuestion();
+    }
+    announce('Worked solution shown.');
+  } else {
+    announce('Worked solution hidden.');
+  }
+  updatePresentSolutionUI();
+}
 function enterPresent() {
   const c = state.current;
   if (!c || !c.q) return;
   document.body.classList.add('presenting');
+  document.body.classList.remove('present-solution');
   const bar = $('#presentBar');
   if (bar) bar.hidden = false;
+  updatePresentSolutionUI();
   scrollTop();
   announce('Presentation mode. Press Escape to exit.');
   const btn = $('#presentExit');
@@ -1453,11 +1492,14 @@ function enterPresent() {
 function exitPresent() {
   if (!document.body.classList.contains('presenting')) return;
   document.body.classList.remove('presenting');
+  document.body.classList.remove('present-solution');
   const bar = $('#presentBar');
   if (bar) bar.hidden = true;
+  updatePresentSolutionUI();
   announce('Presentation mode closed.');
 }
 function presentNext() {
+  document.body.classList.remove('present-solution');
   if (state.view === 'test' && state.test) testNext();
   else if (state.view === 'problem') newProblem();
   else if (state.view === 'tmua') return;
@@ -1466,6 +1508,8 @@ function presentNext() {
     const q = topic ? generateFromPool([topic], signature(c.q)) : null;
     if (q) { state.current = newCurrentState(q, { fromRevisit: true }); renderRevisit(); }
   } else nextQuestion(false);
+  document.body.classList.remove('present-solution');
+  updatePresentSolutionUI();
   scrollTop();
 }
 function toggleWhiteboard() {
@@ -2788,6 +2832,7 @@ document.addEventListener('click', e => {
     case 'present': enterPresent(); break;
     case 'exitpresent': exitPresent(); break;
     case 'presentnext': presentNext(); break;
+    case 'presentsolution': togglePresentSolution(); break;
     case 'whiteboard': toggleWhiteboard(); break;
     case 'report': openReport(actBtn); break;
     case 'closereport': closeReport(); break;
