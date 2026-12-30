@@ -1557,6 +1557,16 @@ function wrongList(correct, list) {
   return out.slice(0, 4);
 }
 function buildReal(entry, idx) {
+  if (entry.image) {
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].slice(0, entry.optionCount || 4);
+    return {
+      topicId: entry.topicId, subtopicId: entry.subtopicId, subtopic: subtopicName(entry.topicId, entry.subtopicId),
+      prompt: entry.prompt, tex: '', image: entry.image, options: letters,
+      answer: Math.max(0, Math.min(letters.length - 1, entry.answer)),
+      steps: [], hints: [], difficulty: entry.difficulty || 5, paper: entry.paper || 'Paper 1',
+      year: entry.year || null, qnum: entry.qnum || null,
+    };
+  }
   const r = U.rng((hashStr(entry.prompt) + idx * 7919 + 17) >>> 0 || 1);
   const opts = [{ tex: entry.correct, ok: true }].concat((entry.wrongs || []).slice(0, 4).map(tex => ({ tex, ok: false })));
   for (let i = opts.length - 1; i > 0; i--) { const j = r.int(0, i), t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
@@ -2176,6 +2186,19 @@ const REAL_QUESTIONS = [
     ],
   },
 ];
+
+/* Real TMUA questions shown as original page images (assets/tmua-papers-data.js).
+   The answer key comes from the PDF answer key pages. */
+if (root.MC && root.MC.paperQuestions) {
+  root.MC.paperQuestions.forEach(function (p) {
+    REAL_QUESTIONS.push({
+      topicId: p.topicId, subtopicId: p.subtopicId, difficulty: p.difficulty || 5,
+      paper: p.paper, year: p.year, qnum: p.qnum,
+      prompt: 'Answer the past-paper question shown below.',
+      image: p.img, optionCount: p.options, answer: p.answer,
+    });
+  });
+}
 
 /* SVG helpers for the graph-diagram question */
 function svgRings(radii) {
@@ -3942,6 +3965,17 @@ const TOTAL = TOPICS.reduce((s, t) => s + t.count, 0) + REAL_QUESTIONS.length;
 const TOTAL_SUBTOPICS = TOPICS.reduce((s, t) => s + t.subtopics.length, 0);
 const TOPIC_BY_ID = {};
 TOPICS.forEach(t => { TOPIC_BY_ID[t.id] = t; });
+/* Parametric templates adapted from the 28 written-out real questions (assets/tmua-real-templates.js). */
+if (root.MC && Array.isArray(root.MC.realTemplates)) {
+  root.MC.realTemplates.forEach(function (item) {
+    const t = TOPIC_BY_ID[item.topicId];
+    if (!t || typeof item.fn !== 'function') return;
+    const sub = t.subtopics.filter(s => s.id === item.subtopicId)[0] || t.subtopics[0];
+    if (!sub) return;
+    item.fn.weight = 8;
+    sub.templates.push(item.fn);
+  });
+}
 
 function hashStr(str) {
   let h = 2166136261;
@@ -4161,6 +4195,163 @@ function ensureCurrent() {
   }
 }
 
+/* ---------- mental arithmetic quickfire drill ---------- */
+const MA_KEY = 'sigmamath_tmua_mental_v1';
+const MENTAL_LEVELS = [
+  ['easy', 'Easy', 'Two-digit sums, times tables, halves'],
+  ['medium', 'Medium', 'Three-digit sums, percentages, squares, roots'],
+  ['hard', 'Hard', 'Two-digit products, fractions, order of operations, powers'],
+];
+function loadMentalBest() {
+  try {
+    const p = JSON.parse(localStorage.getItem(MA_KEY) || '{}') || {};
+    return { easy: Math.max(0, Number(p.easy) || 0), medium: Math.max(0, Number(p.medium) || 0), hard: Math.max(0, Number(p.hard) || 0) };
+  } catch (e) { return { easy: 0, medium: 0, hard: 0 }; }
+}
+const mentalBest = loadMentalBest();
+const mental = { level: 'easy', duration: 60, running: false, ended: false, q: null, score: 0, asked: 0, correct: 0, streak: 0, timeLeft: 60, feedback: '', feedbackKind: '', endsAt: 0 };
+let mentalTimer = null;
+function maRound(x) { return Math.round(x * 100) / 100; }
+function maFmt(x) { return String(maRound(x)); }
+function makeMentalQuestion(level) {
+  const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pk = (a) => a[Math.floor(Math.random() * a.length)];
+  const mk = (text, answer) => ({ text: text, answer: answer, answerText: maFmt(answer) });
+  if (level === 'easy') {
+    const kind = pk(['add', 'sub', 'mul', 'div', 'half', 'pct']);
+    if (kind === 'add') { const a = ri(12, 89), b = ri(11, 89); return mk(a + ' + ' + b, a + b); }
+    if (kind === 'sub') { const a = ri(30, 99), b = ri(11, a - 1); return mk(a + ' − ' + b, a - b); }
+    if (kind === 'mul') { const a = ri(2, 12), b = ri(2, 12); return mk(a + ' × ' + b, a * b); }
+    if (kind === 'div') { const b = ri(2, 12), c = ri(2, 12); return mk((b * c) + ' ÷ ' + b, c); }
+    if (kind === 'half') { const n = ri(6, 49) * 2; return mk('Half of ' + n, n / 2); }
+    const p = pk([10, 20, 25, 50]), n = ri(4, 20) * 4;
+    return mk(p + '% of ' + n, n * p / 100);
+  }
+  if (level === 'medium') {
+    const kind = pk(['add', 'sub', 'mul', 'div', 'pct', 'sq', 'sqrt', 'miss']);
+    if (kind === 'add') { const a = ri(120, 890), b = ri(110, 790); return mk(a + ' + ' + b, a + b); }
+    if (kind === 'sub') { const a = ri(300, 980), b = ri(105, a - 50); return mk(a + ' − ' + b, a - b); }
+    if (kind === 'mul') { const a = ri(13, 39), b = ri(3, 9); return mk(a + ' × ' + b, a * b); }
+    if (kind === 'div') { const b = ri(3, 9), c = ri(12, 49); return mk((b * c) + ' ÷ ' + b, c); }
+    if (kind === 'pct') { const p = pk([5, 15, 20, 25, 30, 75]), n = ri(4, 24) * 20; return mk(p + '% of ' + n, n * p / 100); }
+    if (kind === 'sq') { const n = ri(11, 25); return mk(n + '²', n * n); }
+    if (kind === 'sqrt') { const n = ri(11, 25); return mk('√' + (n * n), n); }
+    const a = ri(25, 89), b = ri(20, 75); return mk(a + ' + ? = ' + (a + b), b);
+  }
+  const kind = pk(['mul2', 'mul3', 'pct', 'frac', 'ops', 'pow', 'sq', 'sqrt', 'div', 'miss']);
+  if (kind === 'mul2') { const a = ri(12, 29), b = ri(12, 29); return mk(a + ' × ' + b, a * b); }
+  if (kind === 'mul3') { const a = ri(112, 289), b = ri(3, 9); return mk(a + ' × ' + b, a * b); }
+  if (kind === 'pct') { const p = pk([12.5, 35, 45, 65, 85, 125]), n = ri(4, 16) * 20; return mk(p + '% of ' + n, n * p / 100); }
+  if (kind === 'frac') { const d = pk([3, 4, 5, 6, 7, 8, 9]), k = ri(2, 12), num = ri(2, d - 1); return mk(num + '/' + d + ' of ' + (d * k), num * k); }
+  if (kind === 'ops') {
+    const sub = pk(['a+b*c', 'a*b-c', '(a+b)*c', 'c*(a-b)']);
+    const a = ri(3, 12), b = ri(3, 12), c = ri(2, 9);
+    if (sub === 'a+b*c') return mk(a + ' + ' + b + ' × ' + c, a + b * c);
+    if (sub === 'a*b-c') return mk(a + ' × ' + b + ' − ' + c, a * b - c);
+    if (sub === '(a+b)*c') return mk('(' + a + ' + ' + b + ') × ' + c, (a + b) * c);
+    return mk(c + ' × (' + (a + b) + ' − ' + b + ')', c * a);
+  }
+  if (kind === 'pow') { const s = pk([[2, ri(5, 10)], [3, ri(2, 5)], [5, ri(2, 3)]]); return mk(s[0] + '^' + s[1], Math.pow(s[0], s[1])); }
+  if (kind === 'sq') { const n = ri(26, 45); return mk(n + '²', n * n); }
+  if (kind === 'sqrt') { const n = ri(26, 45); return mk('√' + (n * n), n); }
+  if (kind === 'div') { const b = ri(4, 12), c = ri(12, 30); return mk((b * c) + ' ÷ ' + b, c); }
+  const b = ri(3, 9), c = ri(11, 25); return mk(c + ' × ? = ' + (b * c), b);
+}
+function mentalLevelName() {
+  const row = MENTAL_LEVELS.filter(l => l[0] === mental.level)[0];
+  return row ? row[1] : 'Easy';
+}
+function mentalHtml() {
+  const best = mentalBest[mental.level] || 0;
+  let h = '<div class="tmua-ma-head"><div><span class="tmua-eyebrow">Quickfire warm-up</span><h3>Mental arithmetic</h3>' +
+    '<p>Answer as many as you can before the timer runs out. No calculator. Type the answer and press Enter.</p></div>' +
+    '<div class="tmua-ma-best"><b>' + best + '</b><span>Best · ' + esc(mentalLevelName()) + '</span></div></div>';
+  h += '<div class="tmua-ma-setup"><div class="tmua-field"><span class="tmua-field-label">Level</span><div class="tmua-seg" role="group" aria-label="Mental arithmetic level">';
+  MENTAL_LEVELS.forEach(l => {
+    const on = mental.level === l[0];
+    h += '<button type="button" class="tmua-seg-btn' + (on ? ' on' : '') + '" data-ma-level="' + l[0] + '" aria-pressed="' + on + '"' + (mental.running ? ' disabled' : '') + '><b>' + l[1] + '</b><span>' + l[2] + '</span></button>';
+  });
+  h += '</div></div><div class="tmua-field"><span class="tmua-field-label">Time</span><div class="tmua-seg" role="group" aria-label="Time limit">';
+  [30, 60, 120].forEach(sec => {
+    const on = mental.duration === sec;
+    h += '<button type="button" class="tmua-seg-btn tmua-diff-btn' + (on ? ' on' : '') + '" data-ma-dur="' + sec + '" aria-pressed="' + on + '"' + (mental.running ? ' disabled' : '') + '><b>' + sec + ' seconds</b></button>';
+  });
+  h += '</div></div></div>';
+  if (mental.running) {
+    const left = Math.max(0, mental.timeLeft);
+    h += '<div class="tmua-ma-game">' +
+      '<div class="tmua-ma-stats"><span><b>' + mental.score + '</b> score</span><span><b>' + mental.streak + '</b> streak</span><span><b>' + mental.asked + '</b> tried</span><span class="tmua-ma-clock"><b id="maTime">' + left.toFixed(1) + 's</b> left</span></div>' +
+      '<div class="tmua-ma-track" aria-hidden="true"><span id="maBar" style="width:' + (100 * left / mental.duration).toFixed(2) + '%"></span></div>' +
+      '<div class="tmua-ma-question" aria-live="polite">' + esc(mental.q ? mental.q.text : '') + ' <span class="tmua-ma-eq">=</span> <span class="tmua-ma-qmark">?</span></div>' +
+      '<div class="tmua-ma-answer"><input id="maInput" class="tmua-ma-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer" placeholder="Type your answer">' +
+      '<button type="button" class="btn practice" data-ma-check>Check <kbd>Enter</kbd></button>' +
+      '<button type="button" class="btn ghost" data-ma-stop>Stop</button></div>' +
+      (mental.feedback ? '<div class="tmua-ma-feedback ' + mental.feedbackKind + '" role="status">' + esc(mental.feedback) + '</div>' : '<div class="tmua-ma-feedback" aria-live="polite">&nbsp;</div>') +
+      '</div>';
+  } else if (mental.ended) {
+    const acc = mental.asked ? Math.round(100 * mental.correct / mental.asked) : 0;
+    h += '<div class="tmua-ma-summary"><div class="tmua-ma-final"><b>' + mental.correct + '</b><span>answered right</span></div>' +
+      '<div class="tmua-ma-final"><b>' + acc + '%</b><span>accuracy</span></div>' +
+      '<div class="tmua-ma-final"><b>' + mentalBest[mental.level] + '</b><span>best at ' + esc(mentalLevelName()) + '</span></div>' +
+      '<p>You got <b>' + mental.correct + '</b> right out of <b>' + mental.asked + '</b> questions in ' + mental.duration + ' seconds.</p>' +
+      '<button type="button" class="btn practice" data-ma-start>Play again</button></div>';
+  } else {
+    h += '<div class="tmua-ma-start"><button type="button" class="btn practice" data-ma-start>Start ' + mental.duration + '-second drill</button>' +
+      '<span>Best at this level: <b>' + best + '</b></span></div>';
+  }
+  return h;
+}
+function renderMental() {
+  const el = document.getElementById('tmuaMental');
+  if (el) el.innerHTML = mentalHtml();
+}
+function maFocus() {
+  const inp = document.getElementById('maInput');
+  if (inp && mental.running) { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } }
+}
+function maTick() {
+  if (!mental.running) return;
+  mental.timeLeft = Math.max(0, (mental.endsAt - Date.now()) / 1000);
+  const tm = document.getElementById('maTime'); if (tm) tm.textContent = mental.timeLeft.toFixed(1) + 's';
+  const bar = document.getElementById('maBar'); if (bar) bar.style.width = (100 * mental.timeLeft / mental.duration).toFixed(2) + '%';
+  if (mental.timeLeft <= 0) maEnd();
+}
+function maStart() {
+  mental.running = true; mental.ended = false; mental.score = 0; mental.asked = 0; mental.correct = 0; mental.streak = 0;
+  mental.feedback = ''; mental.feedbackKind = ''; mental.timeLeft = mental.duration; mental.endsAt = Date.now() + mental.duration * 1000;
+  mental.q = makeMentalQuestion(mental.level);
+  clearInterval(mentalTimer); mentalTimer = setInterval(maTick, 100);
+  renderMental(); maFocus();
+}
+function maEnd() {
+  if (!mental.running && !mental.ended) return;
+  mental.running = false; mental.ended = true;
+  clearInterval(mentalTimer); mentalTimer = null;
+  if (mental.score > mentalBest[mental.level]) {
+    mentalBest[mental.level] = mental.score;
+    try { localStorage.setItem(MA_KEY, JSON.stringify(mentalBest)); } catch (e) {}
+  }
+  renderMental();
+}
+function maSubmit() {
+  if (!mental.running || !mental.q) return;
+  const inp = document.getElementById('maInput');
+  const raw = inp ? String(inp.value).trim().replace(/,/g, '') : '';
+  if (raw === '') { if (inp) inp.focus(); return; }
+  const val = Number(raw);
+  if (!isFinite(val)) { mental.feedback = 'Type a number, for example 42.'; mental.feedbackKind = 'warn'; renderMental(); maFocus(); return; }
+  mental.asked++;
+  if (Math.abs(val - mental.q.answer) < 1e-9) {
+    mental.correct++; mental.score++; mental.streak++;
+    mental.feedback = 'Correct! ' + mental.q.text + ' = ' + mental.q.answerText; mental.feedbackKind = 'ok';
+  } else {
+    mental.streak = 0;
+    mental.feedback = 'Not quite. ' + mental.q.text + ' = ' + mental.q.answerText; mental.feedbackKind = 'bad';
+  }
+  mental.q = makeMentalQuestion(mental.level);
+  renderMental(); maFocus();
+}
+
 function heroHtml() {
   const acc = progress.answered ? Math.round(100 * progress.firstTry / progress.answered) : 0;
   return '<header class="tmua-hero">' +
@@ -4174,9 +4365,10 @@ function heroHtml() {
 }
 function noteHtml() {
   return '<div class="tmua-note-card"><span class="tmua-note-tag">About the questions</span><p>' +
-    '<b>Real questions:</b> <b>' + REAL_QUESTIONS.length + ' questions</b> come from the uploaded TMUA 2016–2023 past-paper PDF and an earlier practice sheet. Where the year, paper and question number are known, they are shown on the card. We wrote our own hints and worked solutions for each one. ' +
+    '<b>Real questions:</b> <b>' + REAL_QUESTIONS.length + ' questions</b>. All <b>360</b> questions from the uploaded TMUA 2016–2023 and Specimen past-paper PDF are here: 28 written out in full with hints and worked solutions, and 332 shown as the original question images and marked against the official answer key. The other 8 come from an earlier practice sheet. ' +
     '<b>Original questions:</b> the other <b>' + (TOTAL - REAL_QUESTIONS.length) + ' questions</b> are written in the style of TMUA Paper 1 (Applications of Mathematical Knowledge) and Paper 2 (Mathematical Reasoning), using the 2026–27 content specification and the topic list of the 2016–2023 past papers. ' +
-    'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>. Most are exam style (levels 4–5) and need two or more steps; the rest are warmup (levels 1–3). Each question here uses 5 options, with one correct option; real TMUA questions can have 5 to 8.' +
+    '<b>Fresh questions:</b> the 28 written-out real questions also each have a random template, so <b>New question</b> mode can make endless versions of them. ' +
+    'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>. Most are exam style (levels 4–5) and need two or more steps; the rest are warmup (levels 1–3).' +
     '</p></div>';
 }
 function topicCardHtml(id, name, count, meta, fixes) {
@@ -4266,7 +4458,7 @@ function feedbackHtml(q) {
   if (state.solved && !state.correctNow) {
     const letters = state.wrongPicks.map(i => LETTERS[i]).join(' and ');
     return '<div class="mc-feedback bad" role="status"><strong>Not quite.</strong> The answer is <b>' + LETTERS[q.answer] + '</b>. ' +
-      'Options ' + letters + ' were not right. Open the worked solution to see why.</div>';
+      'Options ' + letters + ' were not right.' + (q.image ? ' The correct option is marked in green.' : ' Open the worked solution to see why.') + '</div>';
   }
   return '<div class="mc-feedback warn" role="status"><strong>Not quite.</strong> Option ' + LETTERS[state.wrongPicks[0]] + ' is not the answer. ' +
     'Look again. Use a hint if you want a nudge, then pick another option. You have one more try before the answer is shown.</div>';
@@ -4329,13 +4521,19 @@ function cardHtml() {
     (state.review ? '<span class="qstat-chip time-chip">Review</span>' : '') +
     '</div>' +
     '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Bank question' : q.source === 'real' ? 'Real question' : 'New question') + '</span></div>';
-  h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
-  if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
+  if (q.image) {
+    h += '<p class="qprompt tmua-img-prompt">' + inline(q.prompt) + '</p>';
+    const imgAlt = 'TMUA ' + (q.year || '') + ' ' + (q.paper || '') + ' Q' + (q.qnum || '') + ' question and answer options';
+    h += '<figure class="tmua-qimg"><a href="' + esc(q.image) + '" target="_blank" rel="noopener" title="Open the full-size question image"><img src="' + esc(q.image) + '" alt="' + esc(imgAlt) + '" loading="lazy"></a><figcaption>Tap or click the image to open it larger.</figcaption></figure>';
+  } else {
+    h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
+    if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
+  }
   const graphic = (q.options || []).some(o => /^<svg/.test(o));
-  h += '<div class="mc-options' + (graphic ? ' is-graphic' : '') + '" role="group" aria-label="Answer options">';
+  h += '<div class="' + (q.image ? 'tmua-img-opts' : 'mc-options' + (graphic ? ' is-graphic' : '')) + '" role="group" aria-label="Answer options">';
   q.options.forEach((opt, i) => {
     const pickedWrong = state.wrongPicks.indexOf(i) !== -1;
-    let cls = 'mc-option';
+    let cls = q.image ? 'tmua-img-opt' : 'mc-option';
     if (pickedWrong) cls += ' is-wrong locked';
     if (state.solved) {
       cls += ' locked';
@@ -4343,8 +4541,13 @@ function cardHtml() {
       else if (!pickedWrong) cls += ' faded';
     }
     const disabled = state.solved || pickedWrong;
-    h += '<button type="button" class="' + cls + '" data-tmua-opt="' + i + '"' + (disabled ? ' disabled' : '') + ' aria-pressed="' + (pickedWrong || (state.solved && i === q.answer)) + '">' +
-      '<span class="mc-letter" aria-hidden="true">' + LETTERS[i] + '</span><span class="mc-opt-tex">' + (/^<svg/.test(opt) ? opt : K(opt, false)) + '</span></button>';
+    if (q.image) {
+      h += '<button type="button" class="' + cls + '" data-tmua-opt="' + i + '"' + (disabled ? ' disabled' : '') + ' aria-label="Option ' + LETTERS[i] + '" aria-pressed="' + (pickedWrong || (state.solved && i === q.answer)) + '">' +
+        '<span class="mc-letter" aria-hidden="true">' + LETTERS[i] + '</span><span class="tmua-img-opt-label">Option ' + LETTERS[i] + '</span></button>';
+    } else {
+      h += '<button type="button" class="' + cls + '" data-tmua-opt="' + i + '"' + (disabled ? ' disabled' : '') + ' aria-pressed="' + (pickedWrong || (state.solved && i === q.answer)) + '">' +
+        '<span class="mc-letter" aria-hidden="true">' + LETTERS[i] + '</span><span class="mc-opt-tex">' + (/^<svg/.test(opt) ? opt : K(opt, false)) + '</span></button>';
+    }
   });
   h += '</div>';
   h += hintsHtml(q);
@@ -4361,6 +4564,7 @@ function render() {
   ensureCurrent();
   host.innerHTML = '<div class="tmua-page">' +
     '<section class="tmua-panel">' + heroHtml() + noteHtml() + setupHtml() + '</section>' +
+    '<section class="tmua-panel tmua-ma-panel" id="tmuaMental">' + mentalHtml() + '</section>' +
     barHtml() + cardHtml() + '</div>';
 }
 
@@ -4485,6 +4689,24 @@ document.addEventListener('click', function (e) {
   if (t.closest('[data-tmua-review]')) { startReview(); return; }
   if (t.closest('[data-tmua-exit-review]')) { exitReview(); return; }
   if (t.closest('[data-tmua-next]')) { nextQuestion(); return; }
+  if (t.closest('[data-ma-start]')) { maStart(); return; }
+  if (t.closest('[data-ma-check]')) { maSubmit(); return; }
+  if (t.closest('[data-ma-stop]')) { maEnd(); return; }
+  const maLevel = t.closest('[data-ma-level]');
+  if (maLevel) {
+    if (!mental.running) { mental.level = maLevel.getAttribute('data-ma-level'); mental.ended = false; mental.feedback = ''; renderMental(); }
+    return;
+  }
+  const maDur = t.closest('[data-ma-dur]');
+  if (maDur) {
+    if (!mental.running) { mental.duration = Number(maDur.getAttribute('data-ma-dur')) || 60; mental.timeLeft = mental.duration; mental.ended = false; mental.feedback = ''; renderMental(); }
+    return;
+  }
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return;
+  const t = e.target;
+  if (t && t.id === 'maInput' && t.closest && t.closest('#tmuaHost')) { e.preventDefault(); maSubmit(); }
 });
 
 MC.tmua = { render, topics: TOPICS, total: TOTAL, subtopics: TOTAL_SUBTOPICS, bank: buildBank };

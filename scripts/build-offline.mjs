@@ -19,6 +19,8 @@ const jsFiles = [
   'assets/answer-check.js',
   'assets/mistake-detector.js',
   'assets/mistake-topics.js',
+  'assets/tmua-papers-data.js',
+  'assets/tmua-real-templates.js',
   'assets/tmua.js',
   'assets/whiteboard.js',
   'assets/app.js',
