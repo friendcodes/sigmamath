@@ -1607,8 +1607,6 @@ body.presenting .q-watermark,
 body.presenting .answer-box,
 body.presenting .qactions,
 body.presenting .kbd-hints,
-body.presenting .hint-box,
-body.presenting .example-box,
 body.presenting .mistake-box,
 body.presenting .qpart-actions,
 body.presenting .solution,
@@ -1735,4 +1733,14 @@ body.presenting.present-solution .qcard .answer-panel {
 }
 body.presenting.present-solution .qcard .solution .step-controls { display: none; }
 body.presenting.present-solution .qcard .solution .graph-tools { display: flex !important; }
+
+/* present mode: hints and worked examples sit under the question, same width */
+body.presenting .qcard .hint-box,
+body.presenting .qcard .example-box {
+  display: block; max-width: 1120px; margin-left: auto; margin-right: auto;
+}
+body.presenting .qcard .example-box .solution,
+body.presenting .qcard .example-box .answer-panel { display: block !important; }
 .present-bar-btn[aria-pressed="true"] { background: var(--pure-soft); border-color: var(--pure); color: var(--pure-ink); }
+.present-bar-btn:disabled { opacity: 0.5; cursor: default; }
+.present-bar-btn:disabled:hover { background: var(--surface); }

@@ -1434,24 +1434,66 @@ function closeCalc() {
   if (!modal || modal.hidden) return;
   modal.hidden = true;
   document.body.classList.remove('calc-open');
-  const back = document.querySelector('#qcard [data-act="calc"]') || document.querySelector('#testQuestionHost [data-act="calc"]');
+  const back = document.body.classList.contains('presenting') ? $('#presentCalc') : (document.querySelector('#qcard [data-act="calc"]') || document.querySelector('#testQuestionHost [data-act="calc"]'));
   if (back) back.focus({ preventScroll: true });
 }
 
 // presentation mode: full screen, question only
-function updatePresentSolutionUI() {
-  const btn = $('#presentSolution');
-  if (!btn) return;
+function presentHintState() {
   const c = state.current;
-  const on = document.body.classList.contains('present-solution');
-  btn.setAttribute('aria-pressed', String(on));
-  btn.textContent = on ? 'Hide solution' : 'Worked solution';
-  if (c && c.q) {
-    const hasSolution = solutionStepCount(c.q, c.route) > 0 || !!c.q.answerTex || (c.q.steps && c.q.steps.length);
-    btn.hidden = !hasSolution;
-  } else {
-    btn.hidden = true;
+  if (!c || !c.q) return { available: false, label: 'Hint' };
+  if (c.revealed) return { available: false, label: 'Hint' };
+  const qp = questionParts(c.q);
+  if (qp) {
+    const total = qp.parts.length;
+    const shown = qp.parts.filter(p => getPartState(c, p.letter).hintLevel > 0).length;
+    if (shown >= total) return { available: false, label: 'Hints shown' };
+    return { available: true, label: shown === 0 ? 'Hint' : 'Next hint' };
   }
+  const lv = Number(c.hintLevel) || 0;
+  if (lv >= 2) return { available: false, label: 'Hints shown' };
+  return { available: true, label: lv === 0 ? 'Hint' : 'Stronger hint' };
+}
+function updatePresentBarUI() {
+  const c = state.current;
+  const hasQ = !!(c && c.q);
+  const solBtn = $('#presentSolution');
+  if (solBtn) {
+    const on = document.body.classList.contains('present-solution');
+    const hasSolution = hasQ && (solutionStepCount(c.q, c.route) > 0 || !!c.q.answerTex || (c.q.steps && c.q.steps.length));
+    solBtn.hidden = !hasSolution;
+    solBtn.setAttribute('aria-pressed', String(on));
+    solBtn.innerHTML = (on ? 'Hide solution' : 'Worked solution') + ' <kbd>S</kbd>';
+  }
+  const hintBtn = $('#presentHint');
+  if (hintBtn) {
+    const hs = presentHintState();
+    hintBtn.hidden = !hasQ || !!c.revealed;
+    hintBtn.disabled = !hs.available;
+    hintBtn.innerHTML = hs.label + ' <kbd>H</kbd>';
+  }
+  const exBtn = $('#presentExample');
+  if (exBtn) {
+    exBtn.hidden = !hasQ || !!c.revealed;
+    exBtn.setAttribute('aria-pressed', String(!!(c && c.exampleOpen)));
+    exBtn.innerHTML = (c && c.exampleOpen ? 'Hide example' : 'Worked example') + ' <kbd>E</kbd>';
+  }
+  const calcBtn = $('#presentCalc');
+  if (calcBtn) calcBtn.hidden = !(hasQ && c.q.needsCalc);
+}
+function presentHint() {
+  if (!document.body.classList.contains('presenting')) return;
+  const c = state.current;
+  if (!c || !c.q || c.revealed) return;
+  showHint();
+  updatePresentBarUI();
+}
+function presentExample() {
+  if (!document.body.classList.contains('presenting')) return;
+  const c = state.current;
+  if (!c || !c.q || c.revealed) return;
+  toggleExample();
+  updatePresentBarUI();
 }
 function togglePresentSolution(force) {
   if (!document.body.classList.contains('presenting')) return;
@@ -1474,7 +1516,7 @@ function togglePresentSolution(force) {
   } else {
     announce('Worked solution hidden.');
   }
-  updatePresentSolutionUI();
+  updatePresentBarUI();
 }
 function enterPresent() {
   const c = state.current;
@@ -1483,7 +1525,7 @@ function enterPresent() {
   document.body.classList.remove('present-solution');
   const bar = $('#presentBar');
   if (bar) bar.hidden = false;
-  updatePresentSolutionUI();
+  updatePresentBarUI();
   scrollTop();
   announce('Presentation mode. Press Escape to exit.');
   const btn = $('#presentExit');
@@ -1495,7 +1537,7 @@ function exitPresent() {
   document.body.classList.remove('present-solution');
   const bar = $('#presentBar');
   if (bar) bar.hidden = true;
-  updatePresentSolutionUI();
+  updatePresentBarUI();
   announce('Presentation mode closed.');
 }
 function presentNext() {
@@ -1509,7 +1551,7 @@ function presentNext() {
     if (q) { state.current = newCurrentState(q, { fromRevisit: true }); renderRevisit(); }
   } else nextQuestion(false);
   document.body.classList.remove('present-solution');
-  updatePresentSolutionUI();
+  updatePresentBarUI();
   scrollTop();
 }
 function toggleWhiteboard() {
@@ -2833,6 +2875,9 @@ document.addEventListener('click', e => {
     case 'exitpresent': exitPresent(); break;
     case 'presentnext': presentNext(); break;
     case 'presentsolution': togglePresentSolution(); break;
+    case 'presenthint': presentHint(); break;
+    case 'presentexample': presentExample(); break;
+    case 'presentcalc': openCalc(); break;
     case 'whiteboard': toggleWhiteboard(); break;
     case 'report': openReport(actBtn); break;
     case 'closereport': closeReport(); break;
@@ -2896,9 +2941,9 @@ document.addEventListener('keydown', e => {
   if (document.body.classList.contains('swb-open')) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Escape') {
+    if (document.body.classList.contains('calc-open')) { e.preventDefault(); closeCalc(); return; }
     if (document.body.classList.contains('presenting')) { e.preventDefault(); exitPresent(); return; }
     if (reportState) { e.preventDefault(); closeReport(); return; }
-    if (document.body.classList.contains('calc-open')) { e.preventDefault(); closeCalc(); return; }
     if (document.body.classList.contains('nav-open')) { e.preventDefault(); closeSidebar(true); }
     return;
   }
@@ -2915,7 +2960,13 @@ document.addEventListener('keydown', e => {
   }
   if (reportState) return;
   if (document.body.classList.contains('presenting')) {
-    if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'n') { e.preventDefault(); presentNext(); }
+    const k = String(e.key || '').toLowerCase();
+    if (e.key === 'ArrowRight' || k === 'n') { e.preventDefault(); presentNext(); }
+    else if (k === 'h') { e.preventDefault(); presentHint(); }
+    else if (k === 'e') { e.preventDefault(); presentExample(); }
+    else if (k === 's') { e.preventDefault(); togglePresentSolution(); }
+    else if (k === 'w' || k === 'b') { e.preventDefault(); toggleWhiteboard(); }
+    else if (k === 'c') { e.preventDefault(); const c = state.current; if (c && c.q && c.q.needsCalc) openCalc(); }
     return;
   }
   if (target && target.closest && target.closest('.diff-chip') && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
