@@ -1773,7 +1773,7 @@ body.presenting .qcard .example-box .answer-panel { display: block !important; }
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SigmaMath">
-<meta name="sigmamath-offline-version" content="4a9c374aaeb793f6e002a19563d28237488cc7e6">
+<meta name="sigmamath-offline-version" content="6b7e61275cd12e3e01ff5cd8decfdb43b5f9ff83">
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to questions</a>
@@ -15082,7 +15082,7 @@ MC.topicPackFor = function (q) {
 
 </script>
 <script data-inline-source="assets/tmua.js">
-/* TMUA preparation: 330-question past-paper-style bank and fresh multiple-choice generator */
+/* TMUA preparation: past-paper question bank (real TMUA questions plus original question types) and fresh multiple-choice generator */
 (function (root) {
 'use strict';
 const MC = root.MC, U = MC.U;
@@ -16649,6 +16649,7 @@ function buildReal(entry, idx) {
     prompt: entry.prompt, tex: entry.tex || '', options: opts.map(o => o.tex),
     answer: opts.findIndex(o => o.ok), steps: entry.steps || [], hints: entry.hints || [],
     difficulty: entry.difficulty || 5, paper: entry.paper || 'Paper 1',
+    year: entry.year || null, qnum: entry.qnum || null,
   };
 }
 
@@ -16789,6 +16790,473 @@ const REAL_QUESTIONS = [
       { lead: 'Let $(x, x^{2})$ be a point on the parabola. Its squared distance from $O$ is', tex: 'D^{2} = x^{2} + \\left(x^{2} - h\\right)^{2}' },
       { lead: 'Put $u = x^{2} \\ge 0$. Then $D^{2} = u + (u - h)^{2} = u^{2} + (1 - 2h)u + h^{2}$. This quadratic in $u$ is smallest when $u = h - \\frac{1}{2} = 4c^{2} - \\frac{1}{4}$, which is positive because $c > \\frac{1}{4}$.', tex: 'D^{2}_{\\min} = h - \\frac{1}{4} = 4c^{2}' },
       { lead: 'So the smallest distance from $O$ to the parabola is $\\sqrt{4c^{2}} = 2c$. Subtract the radius of the circle to get the gap between the circle and the parabola.', tex: 'd = 2c - \\frac{c}{2} = \\frac{3c}{2}' },
+    ],
+  },
+  {
+    topicId: 'diff', subtopicId: 'diff-poly', difficulty: 5, year: 2016, paper: 'Paper 1', qnum: 15,
+    prompt: 'The least possible value of the gradient of the curve $y = (2x + a)(x - 2a)^{2}$ at the point where $x = 1$, as $a$ varies, is',
+    correct: '-\\frac{25}{4}',
+    wrongs: ['-\\frac{49}{4}', '-8', '\\frac{7}{4}', '\\frac{47}{16}'],
+    hints: [
+      { text: 'Differentiate with the product rule. After differentiating, the factor $(x - 2a)$ appears in both terms, so take it out.' },
+      { text: 'At $x = 1$ the gradient is $2(1 - 2a)(3 - a)$. Expand this as a quadratic in $a$, then complete the square.' },
+    ],
+    steps: [
+      { lead: 'Differentiate using the product rule.', tex: '\\frac{dy}{dx} = 2(x - 2a)^{2} + (2x + a) \\cdot 2(x - 2a) = 2(x - 2a)(3x - a)' },
+      { lead: 'Put $x = 1$.', tex: 'm = 2(1 - 2a)(3 - a) = 4a^{2} - 14a + 6' },
+      { lead: 'Complete the square in $a$.', tex: '4\\left(a - \\frac{7}{4}\\right)^{2} - \\frac{25}{4}' },
+      { lead: 'The square is at least zero, so the least gradient is $-\\frac{25}{4}$, at $a = \\frac{7}{4}$.', tex: 'm_{\\min} = -\\frac{25}{4}' },
+    ],
+  },
+  {
+    topicId: 'explog', subtopicId: 'exp-solve', difficulty: 5, year: 2016, paper: 'Paper 1', qnum: 16,
+    prompt: 'Solve the simultaneous equations $\\log_{10} 2 + \\log_{10}(y - 1) = 2\\log_{10} x$ and $\\log_{10}(y + 3 - 3x) = 0$. The possible values of $y$ are',
+    correct: '7 \\pm 3\\sqrt{3}',
+    wrongs: ['7 \\pm \\sqrt{3}', '3 \\pm \\sqrt{3}', '7 \\pm 2\\sqrt{3}', '9 \\pm 3\\sqrt{3}'],
+    hints: [
+      { text: 'Use $\\log a + \\log b = \\log(ab)$ and $k\\log x = \\log(x^{k})$ to remove the logarithms from the first equation.' },
+      { text: 'The second equation gives $y + 3 - 3x = 1$, so $y = 3x - 2$. Substitute this into $2(y - 1) = x^{2}$.' },
+    ],
+    steps: [
+      { lead: 'Remove the logarithms from the first equation.', tex: '\\log_{10}(2(y - 1)) = \\log_{10}(x^{2}) \\Rightarrow x^{2} = 2(y - 1)' },
+      { lead: 'Use the second equation.', tex: 'y + 3 - 3x = 1 \\Rightarrow y = 3x - 2' },
+      { lead: 'Substitute $y = 3x - 2$.', tex: 'x^{2} = 2(3x - 3) \\Rightarrow x^{2} - 6x + 6 = 0 \\Rightarrow x = 3 \\pm \\sqrt{3}' },
+      { lead: 'Then $y = 3x - 2$. Both values satisfy $x > 0$ and $y > 1$, so both are valid.', tex: 'y = 7 \\pm 3\\sqrt{3}' },
+    ],
+  },
+  {
+    topicId: 'geometry', subtopicId: 'geo-area', difficulty: 5, year: 2016, paper: 'Paper 1', qnum: 20,
+    prompt: 'A square-based pyramid has base $PQRS$ (with the letters in order round the square) and vertex $O$. All the edges of the pyramid have length $20$ metres. Find the shortest distance, in metres, along the outer surface of the pyramid from $P$ to the midpoint of $OR$.',
+    correct: '10\\sqrt{7}',
+    wrongs: ['10\\sqrt{5 - 2\\sqrt{3}}', '10\\sqrt{3}', '10\\sqrt{5}', '10\\sqrt{5 + 2\\sqrt{3}}'],
+    hints: [
+      { text: 'Unfold the two triangular faces that the shortest path crosses: face $OPQ$ and face $OQR$ share the edge $OQ$.' },
+      { text: 'In the unfolded net, both triangles are equilateral with side $20$. Put $O$ at the origin and $Q$ at $(20, 0)$.' },
+      { text: '$P$ unfolds to $(10, -10\\sqrt{3})$ and $R$ to $(10, 10\\sqrt{3})$. The midpoint $M$ of $OR$ is $(5, 5\\sqrt{3})$. Find $PM$.' },
+    ],
+    steps: [
+      { lead: 'Each triangular face has all three sides $20$, so it is equilateral. Unfold faces $OPQ$ and $OQR$ about their common edge $OQ$.', tex: 'O(0, 0), \\quad Q(20, 0), \\quad P(10, -10\\sqrt{3}), \\quad R(10, 10\\sqrt{3})' },
+      { lead: 'The midpoint of $OR$ is the average of the coordinates.', tex: 'M = \\left(\\frac{0 + 10}{2}, \\frac{0 + 10\\sqrt{3}}{2}\\right) = (5, 5\\sqrt{3})' },
+      { lead: 'Find the distance $PM$ in this net.', tex: 'PM^{2} = (10 - 5)^{2} + (-10\\sqrt{3} - 5\\sqrt{3})^{2} = 25 + 675 = 700' },
+      { lead: 'So the shortest distance on the surface is $\\sqrt{700} = 10\\sqrt{7}$. Other routes, such as through the base or through $O$, are longer.', tex: 'PM = 10\\sqrt{7}' },
+    ],
+  },
+  {
+    topicId: 'number', subtopicId: 'num-proof', difficulty: 5, year: 2016, paper: 'Paper 2', qnum: 13,
+    prompt: 'Here $a$, $b$ and $c$ are positive integers. The working below is an attempted proof of the false statement: "If $a$ divides $bc$, then $a$ divides $b$ or $a$ divides $c$."\n(1) The statement is equivalent to "if $a$ does not divide $b$ and $a$ does not divide $c$ then $a$ does not divide $bc$".\n(2) Suppose $a$ does not divide $b$ and $a$ does not divide $c$. Then the remainder when dividing $b$ by $a$ is $r$, where $0 < r < a$, and the remainder when dividing $c$ by $a$ is $s$, where $0 < s < a$.\n(3) So $b = ax + r$ and $c = ay + s$ for some integers $x$ and $y$.\n(4) Thus $bc = a(axy + xs + yr) + rs$.\n(5) So the remainder when dividing $bc$ by $a$ is $rs$.\n(6) Since $r > 0$ and $s > 0$, it follows that $rs > 0$.\n(7) Hence $a$ does not divide $bc$.\nWhich line contains the first error in this proof?',
+    correct: '\\text{Line (5)}',
+    wrongs: ['\\text{Line (2)}', '\\text{Line (3)}', '\\text{Line (4)}', '\\text{Line (6)}', '\\text{Line (7)}'],
+    hints: [
+      { text: 'Check each line against the definitions. A remainder when dividing by $a$ must be a whole number from $0$ to $a - 1$.' },
+      { text: 'Line (4) is correct. From it, $bc = a(axy + xs + yr) + rs$. For $rs$ to be the remainder, we also need $rs < a$. Is that always true?' },
+      { text: 'Take $a = 6$, $r = 4$ and $s = 5$. Then $rs = 20$, which is greater than $a$. So $rs$ need not be the remainder.' },
+    ],
+    steps: [
+      { lead: 'Lines (1) to (4) are valid. Line (4) rewrites $bc$ correctly.', tex: 'bc = (ax + r)(ay + s) = a(axy + xs + yr) + rs' },
+      { lead: 'Line (5) claims the remainder is $rs$. A remainder must be between $0$ and $a - 1$, but $rs$ can be at least $a$. For example, with $a = 6$, $r = 4$, $s = 5$, we get $rs = 20 > 6$. So the remainder is not $rs$ in general.', tex: '0 < rs < a \\text{ is not guaranteed}' },
+      { lead: 'Because line (5) fails, the argument does not work. Line (6) is fine as a statement, but it cannot support line (7).', tex: '\\text{First error: Line (5)}' },
+    ],
+  },
+  {
+    topicId: 'geometry', subtopicId: 'geo-angles', difficulty: 5, year: 2016, paper: 'Paper 2', qnum: 20,
+    prompt: 'Two regular polygons have $n$ sides and $m$ sides. Each interior angle of the $n$-sided polygon is $\\frac{3}{4}$ of each interior angle of the $m$-sided polygon. How many pairs $(n, m)$ of integers greater than $2$ satisfy this condition?',
+    correct: '4',
+    wrongs: ['0', '1', '2', '3', '5'],
+    hints: [
+      { text: 'The interior angle of a regular $n$-sided polygon is $180^\\circ - \\frac{360^\\circ}{n}$.' },
+      { text: 'Write the condition as $1 - \\frac{2}{n} = \\frac{3}{4}\\left(1 - \\frac{2}{m}\\right)$ and multiply by $4nm$.' },
+      { text: 'Rearrange to $(8 - n)(m + 6) = 48$, then list the divisors of $48$ with $n > 2$ and $m > 2$.' },
+    ],
+    steps: [
+      { lead: 'Write each interior angle as a fraction of $180^\\circ$.', tex: '1 - \\frac{2}{n} = \\frac{3}{4}\\left(1 - \\frac{2}{m}\\right)' },
+      { lead: 'Multiply by $4nm$.', tex: '4m(n - 2) = 3n(m - 2) \\Rightarrow mn - 8m + 6n = 0' },
+      { lead: 'Add $48$ to both sides and factorise.', tex: '(n - 8)(m + 6) = -48 \\;\\Longleftrightarrow\\; (8 - n)(m + 6) = 48' },
+      { lead: 'Since $m > 2$, $m + 6 \\ge 9$, so $8 - n > 0$ and $n < 8$. Check $n = 3, 4, 5, 6, 7$: $8 - n = 5, 4, 3, 2, 1$. All divide $48$ except $5$. The four pairs are $(7, 42)$, $(6, 18)$, $(5, 10)$, $(4, 6)$.', tex: '\\text{Number of pairs} = 4' },
+    ],
+  },
+  {
+    topicId: 'sequences', subtopicId: 'seq-ap', difficulty: 5, year: 2017, paper: 'Paper 1', qnum: 17,
+    prompt: 'The functions $F(n)$ and $G(n)$ are defined for positive integers $n$ by $F(n) = \\frac{1}{n} \\int_{0}^{n} (n - x)\\,dx$ and $G(n) = \\sum_{r=1}^{n} F(r)$. What is the smallest positive integer $n$ such that $G(n) > 150$?',
+    correct: '25',
+    wrongs: ['22', '23', '24', '26'],
+    hints: [
+      { text: 'Evaluate the integral first. $\\int_{0}^{n} (n - x)\\,dx$ is the area of a triangle with base $n$ and height $n$.' },
+      { text: 'This gives $F(n) = \\frac{n}{2}$. Then sum $\\frac{r}{2}$ from $r = 1$ to $n$.' },
+      { text: 'Use $\\sum_{r=1}^{n} r = \\frac{n(n + 1)}{2}$, so $G(n) = \\frac{n(n + 1)}{4}$. Solve $n(n + 1) > 600$.' },
+    ],
+    steps: [
+      { lead: 'Evaluate the integral.', tex: '\\int_{0}^{n}(n - x)\\,dx = \\left[nx - \\frac{x^{2}}{2}\\right]_{0}^{n} = \\frac{n^{2}}{2}, \\quad F(n) = \\frac{1}{n} \\cdot \\frac{n^{2}}{2} = \\frac{n}{2}' },
+      { lead: 'Sum the arithmetic series.', tex: 'G(n) = \\frac{1}{2} \\cdot \\frac{n(n + 1)}{2} = \\frac{n(n + 1)}{4}' },
+      { lead: 'Solve $G(n) > 150$.', tex: 'n(n + 1) > 600' },
+      { lead: 'Check around $n = 24$: $24 \\times 25 = 600$ is not greater than $600$, but $25 \\times 26 = 650 > 600$.', tex: 'G(24) = 150, \\quad G(25) = 162.5 \\Rightarrow n = 25' },
+    ],
+  },
+  {
+    topicId: 'number', subtopicId: 'num-primes', difficulty: 5, year: 2017, paper: 'Paper 2', qnum: 5,
+    prompt: 'Three statements are made below. For which of them is $91$ a counterexample?\\nStatement 1: If $p$ is an odd prime, then $10p^{2} + 1$ and $10p^{2} - 1$ are both prime.\\nStatement 2: Every prime greater than $5$ has the form $6n + 1$ for some integer $n$.\\nStatement 3: No multiple of $7$ greater than $7$ is prime.',
+    correct: '\\text{Statement 1 only}',
+    wrongs: ['\\text{Statement 2 only}', '\\text{Statement 3 only}', '\\text{Statements 1 and 2 only}', '\\text{Statements 1 and 3 only}', '\\text{None of the statements}'],
+    hints: [
+      { text: 'A counterexample to a statement must make the statement false: its condition must be true while its conclusion is false.' },
+      { text: 'Check whether $91$ is prime, and whether $91$ is a multiple of $7$. Also check whether $91$ has the form $6n + 1$.' },
+      { text: 'Take $p = 3$: then $10p^{2} + 1 = 91$. Is $p = 3$ an odd prime? Is $91$ prime?' },
+    ],
+    steps: [
+      { lead: '$91 = 7 \\times 13$, so $91$ is not prime and it is a multiple of $7$ greater than $7$. Also $91 = 6 \\times 15 + 1$, so it has the form $6n + 1$.', tex: '91 = 7 \\times 13 = 6(15) + 1' },
+      { lead: 'For Statement 1, use $p = 3$. Then $10p^{2} + 1 = 91$ is not prime, while $p = 3$ is an odd prime. So $91$ is a counterexample to Statement 1.', tex: 'p = 3 \\Rightarrow 10(3)^{2} + 1 = 91' },
+      { lead: 'Statement 2 is about primes only, and $91$ is not prime (and it even has the required form). Statement 3 says a multiple of $7$ greater than $7$ is not prime; $91$ supports it and does not refute it.', tex: '\\text{Answer: Statement 1 only}' },
+    ],
+  },
+  {
+    topicId: 'number', subtopicId: 'num-proof', difficulty: 5, year: 2017, paper: 'Paper 2', qnum: 9,
+    prompt: 'An attempt is made to prove the theorem that $a^{3} + b^{3} = c^{3}$ has no solutions with $a$, $b$ and $c$ positive integers.\\nSuppose there are positive integers $a$, $b$ and $c$ with $a^{3} + b^{3} = c^{3}$.\\n(I) We have $a^{3} = c^{3} - b^{3}$.\\n(II) Hence $a^{3} = (c - b)(c^{2} + cb + b^{2})$.\\n(III) It follows that $a = c - b$ and $a^{2} = c^{2} + cb + b^{2}$, since $a \\le a^{2}$ and $c - b \\le c^{2} + cb + b^{2}$.\\n(IV) Eliminating $a$, we have $(c - b)^{2} = c^{2} + cb + b^{2}$.\\nWhich line is the first error in the proof?',
+    correct: '\\text{Line (III)}',
+    wrongs: ['\\text{Line (I)}', '\\text{Line (II)}', '\\text{Line (IV)}', '\\text{There is no error}'],
+    hints: [
+      { text: 'Lines (I) and (II) use only the difference of two cubes, so they are correct.' },
+      { text: 'Line (III) goes from a product equal to a cube to the claim that each factor is the matching power. Does $xy = z^{3}$ force $x = z$ and $y = z^{2}$?' },
+      { text: 'Try a numerical check of the same reasoning: $2^{3} = 1 \\times 8$, and $1 \\le 2$, $8 \\le 4$? Even simpler: the factors may share a common factor, so the split is not forced.' },
+    ],
+    steps: [
+      { lead: 'Lines (I) and (II) are correct: factorise the difference of cubes.', tex: 'a^{3} = c^{3} - b^{3} = (c - b)(c^{2} + cb + b^{2})' },
+      { lead: 'Line (III) claims that each factor matches $a$ and $a^{2}$. The inequalities $a \\le a^{2}$ and $c - b \\le c^{2} + cb + b^{2}$ do not justify splitting the product this way. The factors need not be coprime, and their sizes give no such conclusion.', tex: 'xy = a^{3} \\not\\Rightarrow x = a,\\ y = a^{2}' },
+      { lead: 'So the first error is line (III). Every later line depends on it.', tex: '\\text{First error: Line (III)}' },
+    ],
+  },
+  {
+    topicId: 'logic', subtopicId: 'logic-err', difficulty: 5, year: 2017, paper: 'Paper 2', qnum: 18,
+    prompt: 'A student solves the inequality $\\left(\\frac{1}{4}\\right)^{n} < \\left(\\frac{1}{32}\\right)^{10}$ for positive integers $n$:\\n(I) Take logarithms to base $\\frac{1}{2}$ of both sides: $\\log_{1/2}\\left(\\frac{1}{4}\\right)^{n} < \\log_{1/2}\\left(\\frac{1}{32}\\right)^{10}$.\\n(II) So $2n < 50$.\\n(III) Thus $n < 25$.\\n(IV) Since $n$ is a positive integer, $1 \\le n \\le 24$.\\nWhich statement about the argument is correct?',
+    correct: '\\text{The argument is invalid because Step (I) is invalid, but each later step is a valid deduction}',
+    wrongs: ['\\text{The argument is valid and each step is valid}', '\\text{The argument is invalid because Step (II) is invalid, but each later step is a valid deduction}', '\\text{The argument is invalid because Step (III) is invalid, but each later step is a valid deduction}', '\\text{The argument is invalid because Step (IV) is invalid}'],
+    hints: [
+      { text: 'Taking logarithms of both sides of an inequality is only safe when the base is greater than $1$. Here the base is $\\frac{1}{2}$.' },
+      { text: 'The function $\\log_{1/2} x$ is decreasing, so taking $\\log_{1/2}$ of both sides reverses the inequality sign.' },
+      { text: 'After the reversal the steps are: $2n > 50$, then $n > 25$. Check that (II), (III) and (IV), as written, are valid deductions from their own previous lines.' },
+    ],
+    steps: [
+      { lead: 'Check Step (I). Since the base $\\frac{1}{2}$ is less than $1$, the logarithmic function is decreasing, so the inequality sign must reverse.', tex: '\\left(\\frac{1}{4}\\right)^{n} < \\left(\\frac{1}{32}\\right)^{10} \\iff 2n > 50' },
+      { lead: 'So Step (I) is invalid. Now check the later steps: from $2n < 50$ we do get $n < 25$ (valid division by a positive number, since $\\log_{1/2}\\frac{1}{4} = 2$). Step (IV) correctly lists the positive integers below $25$.', tex: '2n < 50 \\Rightarrow n < 25 \\Rightarrow 1 \\le n \\le 24' },
+      { lead: 'The correct solution is $n > 25$, so the conclusion is wrong. The argument fails at Step (I); all later steps are valid deductions from the line before them.', tex: '\\text{Answer: Step (I) invalid; later steps valid}' },
+    ],
+  },
+  {
+    topicId: 'poly', subtopicId: 'poly-roots', difficulty: 5, year: 2017, paper: 'Paper 2', qnum: 19,
+    prompt: 'The function $f$ is defined by $f(x) = x^{3} - 3x^{2} + a$ for real $x$, where $a$ is a real constant. Which one of the following is a sufficient condition for the equation $f(x) = 0$ to have exactly one real root?',
+    correct: '|a| > 4',
+    wrongs: ['a \\ge 0', 'a \\ge 4', 'a > 0', '-4 < a < 4'],
+    hints: [
+      { text: 'Find the stationary points: $f^{\\prime}(x) = 3x^{2} - 6x = 3x(x - 2)$.' },
+      { text: 'The local maximum is at $x = 0$ with value $f(0) = a$, and the local minimum is at $x = 2$ with value $f(2) = a - 4$.' },
+      { text: 'A cubic with two stationary points has exactly one real root when both stationary values have the same sign. When is that true?' },
+    ],
+    steps: [
+      { lead: 'Differentiate and find the stationary points.', tex: 'f^{\\prime}(x) = 3x^{2} - 6x = 3x(x - 2), \\quad x = 0 \\text{ or } x = 2' },
+      { lead: 'Classify them and find the values.', tex: 'f^{\\prime\\prime}(x) = 6x - 6: \\quad f(0) = a \\text{ is a local maximum}, \\quad f(2) = a - 4 \\text{ is a local minimum}' },
+      { lead: 'There is exactly one real root when both stationary values are positive or both are negative.', tex: 'a - 4 > 0 \\text{ or } a < 0' },
+      { lead: 'If $|a| > 4$, then either $a > 4$ or $a < -4$. In both cases $f$ has exactly one real root. So $|a| > 4$ is sufficient. Check the other options: $a = 4$ gives a repeated root at $x = 2$ and another at $x = -1$, so $a \\ge 4$ is not sufficient; $a = 1$ gives three roots.', tex: '|a| > 4 \\Rightarrow \\text{exactly one real root}' },
+    ],
+  },
+  {
+    topicId: 'prob', subtopicId: 'prob-count', difficulty: 5, year: 2017, paper: 'Paper 2', qnum: 20,
+    prompt: 'A password is a permutation of the letters $a$, $b$, $c$, $d$, $e$. When you try a password, you are told only how many letters are in the correct position. Your first three attempts, $abcde$, $cdbea$ and $eadbc$, each give zero correct positions. What is the smallest number of further attempts that guarantees you can work out the correct password?',
+    correct: '1',
+    wrongs: ['0', '2', '3', '\\text{More than } 3'],
+    hints: [
+      { text: 'Use each zero result to rule out letters position by position. For example, position 1 cannot be $a$, $c$ or $e$.' },
+      { text: 'List the letters allowed in each position: position 1 is $b$ or $d$; position 2 is $c$ or $e$; position 3 is $a$ or $e$; position 4 is $a$ or $c$; position 5 is $b$ or $d$.' },
+      { text: 'Only four passwords remain: $bcead$, $beacd$, $dceab$ and $deacb$. Try one of them and check whether the number of correct positions tells you which of the four it is.' },
+    ],
+    steps: [
+      { lead: 'Rule out letters in each position using the three zero scores.', tex: '1: b,d \\quad 2: c,e \\quad 3: a,e \\quad 4: a,c \\quad 5: b,d' },
+      { lead: 'List all permutations that fit.', tex: 'bcead, \\quad beacd, \\quad dceab, \\quad deacb' },
+      { lead: 'Try $bcead$. Compare it with each remaining password and count positions that match.', tex: 'bcead: 5, \\quad beacd: 1, \\quad dceab: 2, \\quad deacb: 0' },
+      { lead: 'The four possible scores are all different ($0, 1, 2, 5$). So one more attempt always identifies the password exactly.', tex: '\\text{Answer: } 1 \\text{ further attempt}' },
+    ],
+  },
+  {
+    topicId: 'diff', subtopicId: 'diff-stat', difficulty: 5, year: 2018, paper: 'Paper 1', qnum: 16,
+    prompt: 'The curve $C$ has equation $y = x^{2} + bx + 2$, where $b \\ge 0$. Find the value of $b$ that minimises the distance between the origin and the stationary point of the curve $C$.',
+    correct: '\\sqrt{6}',
+    wrongs: ['0', '1', '2', '\\frac{\\sqrt{6}}{2}', '\\sqrt{2}'],
+    hints: [
+      { text: 'Find the stationary point first: solve $\\frac{dy}{dx} = 2x + b = 0$, then substitute back to get $y$.' },
+      { text: 'The stationary point is $\\left(-\\frac{b}{2}, 2 - \\frac{b^{2}}{4}\\right)$. Its squared distance from the origin is $\\frac{b^{2}}{4} + \\left(2 - \\frac{b^{2}}{4}\\right)^{2}$.' },
+      { text: 'Put $u = \\frac{b^{2}}{4} \\ge 0$. Then the squared distance is $u^{2} - 3u + 4$. Complete the square to find the best $u$.' },
+    ],
+    steps: [
+      { lead: 'Find the stationary point.', tex: '\\frac{dy}{dx} = 2x + b = 0 \\Rightarrow x = -\\frac{b}{2}, \\quad y = \\frac{b^{2}}{4} - \\frac{b^{2}}{2} + 2 = 2 - \\frac{b^{2}}{4}' },
+      { lead: 'Write the squared distance from the origin.', tex: 'D^{2} = \\frac{b^{2}}{4} + \\left(2 - \\frac{b^{2}}{4}\\right)^{2}' },
+      { lead: 'Put $u = \\frac{b^{2}}{4}$. Then $D^{2} = u + (2 - u)^{2} = u^{2} - 3u + 4 = \\left(u - \\frac{3}{2}\\right)^{2} + \\frac{7}{4}$. This is smallest when $u = \\frac{3}{2}$.', tex: 'u = \\frac{b^{2}}{4} = \\frac{3}{2} \\Rightarrow b^{2} = 6' },
+      { lead: 'Since $b \\ge 0$, take the positive root.', tex: 'b = \\sqrt{6}' },
+    ],
+  },
+  {
+    topicId: 'trig', subtopicId: 'trig-eq', difficulty: 5, year: 2018, paper: 'Paper 1', qnum: 20,
+    prompt: 'Find the value of $\\sin^{2} 0^\\circ + \\sin^{2} 1^\\circ + \\sin^{2} 2^\\circ + \\sin^{2} 3^\\circ + \\cdots + \\sin^{2} 87^\\circ + \\sin^{2} 88^\\circ + \\sin^{2} 89^\\circ + \\sin^{2} 90^\\circ$.',
+    correct: '45.5',
+    wrongs: ['0.5', '1', '1.5', '45', '46'],
+    hints: [
+      { text: 'Pair the term for angle $k^\\circ$ with the term for angle $(90 - k)^\\circ$.' },
+      { text: 'Since $\\sin(90^\\circ - k^\\circ) = \\cos k^\\circ$, each pair adds to $\\sin^{2} k^\\circ + \\cos^{2} k^\\circ = 1$.' },
+      { text: 'There are $45$ pairs from $0^\\circ$ to $44^\\circ$ paired with $90^\\circ$ to $46^\\circ$, plus the middle term $\\sin^{2} 45^\\circ$.' },
+    ],
+    steps: [
+      { lead: 'Pair each angle $k^\\circ$ with $90^\\circ - k^\\circ$ for $k = 0, 1, \\dots, 44$.', tex: '\\sin^{2} k^\\circ + \\sin^{2}(90^\\circ - k^\\circ) = \\sin^{2} k^\\circ + \\cos^{2} k^\\circ = 1' },
+      { lead: 'There are $45$ such pairs, giving $45$.', tex: '\\sum_{k=0}^{44} 1 = 45' },
+      { lead: 'Add the unpaired middle term.', tex: '\\sin^{2} 45^\\circ = \\frac{1}{2}' },
+      { lead: 'Add to get the total.', tex: '45 + \\frac{1}{2} = 45.5' },
+    ],
+  },
+  {
+    topicId: 'prob', subtopicId: 'prob-count', difficulty: 5, year: 2018, paper: 'Paper 2', qnum: 8,
+    prompt: 'A mountain profile is a sequence of $2n$ steps, each either $U$ (up) or $D$ (down), such that no prefix has more $D$ steps than $U$ steps and the whole sequence has $n$ $U$ steps and $n$ $D$ steps. Consider three changes to a valid profile:\\nI reverse the order of the steps;\\nII swap each $U$ with $D$ and each $D$ with $U$;\\nIII add a $U$ at the start and a $D$ at the end.\\nWhich changes always give a valid mountain profile?',
+    correct: '\\text{III only}',
+    wrongs: ['\\text{I only}', '\\text{II only}', '\\text{I and III only}', '\\text{II and III only}', '\\text{I, II and III}'],
+    hints: [
+      { text: 'Test each change on the simplest profile, $UD$.' },
+      { text: 'Reversing $UD$ gives $DU$, which starts with a down step. Swapping gives $DU$ as well. So I and II fail.' },
+      { text: 'For III, adding $U$ at the start raises every prefix height by $1$, so no prefix can go below $1$. The last $D$ brings the height back to $0$.' },
+    ],
+    steps: [
+      { lead: 'Test change I with the profile $UD$. Reversing gives $DU$, whose first prefix has more $D$ than $U$. Change I does not always work.', tex: 'UD \\to DU \\text{ (invalid)}' },
+      { lead: 'Change II on $UD$ gives $DU$, also invalid. Change II does not always work.', tex: 'UD \\xrightarrow{\\text{swap}} DU \\text{ (invalid)}' },
+      { lead: 'Change III: let the original height after $k$ steps be $h_k \\ge 0$. After adding $U$ at the start, the new height is $1 + h_k \\ge 1 > 0$ for every original prefix, so no prefix has more $D$ than $U$. The final added $D$ changes the height from $1$ to $0$. The new sequence has $n + 1$ of each step, so it is valid.', tex: 'U\\,(\\text{profile})\\,D \\;\\text{is valid}' },
+      { lead: 'Only III always works.', tex: '\\text{Answer: III only}' },
+    ],
+  },
+  {
+    topicId: 'logic', subtopicId: 'logic-neg', difficulty: 5, year: 2018, paper: 'Paper 2', qnum: 12,
+    prompt: 'Consider the statement: "For any positive integer $N$ there is a positive integer $K$ such that, for any positive integer $m$, the number $N(Km + 1) - 1$ is not prime." Which one of the following is the negation of this statement?',
+    correct: '\\text{There is a positive integer N such that for any positive integer K there is a positive integer m for which N(Km+1)-1 is prime.}',
+    wrongs: [
+      '\\text{For any positive integer N there is a positive integer K such that for any positive integer m, N(Km+1)-1 is not prime.}',
+      '\\text{There is a positive integer N such that for any positive integer K there is a positive integer m for which N(Km+1)-1 is not prime.}',
+      '\\text{There is a positive integer N such that for any positive integer K and any positive integer m, N(Km+1)-1 is prime.}',
+      '\\text{There is a positive integer N and a positive integer K for which there is no positive integer m for which N(Km+1)-1 is prime.}',
+    ],
+    hints: [
+      { text: 'The statement has the form "for any $N$, there exists $K$, such that for any $m$, $P$". Negate one quantifier at a time, from the outside in.' },
+      { text: '"For any $N$ ..." becomes "there exists $N$ such that ...". "There exists $K$ ..." becomes "for any $K$ ...". "For any $m$, $P$" becomes "there exists $m$ such that not $P$".' },
+      { text: 'The inner statement is "$N(Km+1)-1$ is not prime", so its negation is "$N(Km+1)-1$ is prime".' },
+    ],
+    steps: [
+      { lead: 'Write the quantifiers in order: $\\forall N\\, \\exists K\\, \\forall m\\, P(N, K, m)$, where $P$ is "$N(Km + 1) - 1$ is not prime".', tex: '\\forall N\\, \\exists K\\, \\forall m\\, P' },
+      { lead: 'Negate the quantifiers in turn.', tex: '\\neg(\\forall N\\, \\exists K\\, \\forall m\\, P) \\equiv \\exists N\\, \\forall K\\, \\exists m\\, \\neg P' },
+      { lead: 'Negate $P$: "$N(Km + 1) - 1$ is not prime" becomes "$N(Km + 1) - 1$ is prime".', tex: '\\neg P = \\text{"$N(Km + 1) - 1$ is prime"}' },
+      { lead: 'Read the result in words: there is a positive integer $N$ such that for any positive integer $K$ there is a positive integer $m$ for which $N(Km + 1) - 1$ is prime.', tex: '\\exists N\\, \\forall K\\, \\exists m\\, \\neg P' },
+    ],
+  },
+  {
+    topicId: 'sequences', subtopicId: 'seq-ap', difficulty: 5, year: 2018, paper: 'Paper 2', qnum: 16,
+    prompt: 'The sequence $x_1, x_2, x_3, \\dots$ is an arithmetic sequence with integer terms. For a positive integer $n$, the median of the first $n$ terms is an integer. Consider three statements:\\nI the median of the first $n + 2$ terms is an integer;\\nII the median of the first $2n$ terms is an integer;\\nIII the median of $x_2, x_4, x_6, \\dots, x_{2n}$ is an integer.\\nWhich statements must be true?',
+    correct: '\\text{I and III only}',
+    wrongs: ['\\text{I only}', '\\text{II only}', '\\text{III only}', '\\text{II and III only}', '\\text{I, II and III}'],
+    hints: [
+      { text: 'Write the terms as $x_k = a + (k - 1)d$ with $a$ and $d$ integers. For an odd number of terms the median is the middle term, so it is always an integer.' },
+      { text: 'For an even number $2t$ of terms the median is the average of the two middle terms: $a + (t - 1)d + \\frac{d}{2}$? More simply, it is a half-integer unless $d$ is even.' },
+      { text: 'From the given fact, if $n$ is even then $d$ must be even. Use that to check I, and test II with $n = 1$ and odd $d$.' },
+    ],
+    steps: [
+      { lead: 'Write $x_k = a + (k - 1)d$. If $n$ is odd, the median is a single term, so it is an integer automatically. If $n$ is even, the median is $a + \\left(\\frac{n}{2} - \\frac{1}{2}\\right)d$, which is an integer only when $d$ is even (because $n - 1$ is odd).', tex: 'x_k = a + (k - 1)d, \\quad a, d \\in \\mathbb{Z}' },
+      { lead: 'Statement I: if $n$ is odd then $n + 2$ is odd, so the median is a middle term, an integer. If $n$ is even then $d$ is even, and $n + 2$ is even; the median is $a + \\left(\\frac{n + 1}{2}\\right)d$, an integer since $d$ is even. So I is always true.', tex: '\\text{I: true}' },
+      { lead: 'Statement II: take $n = 1$ and an arithmetic sequence with odd difference, such as $1, 2, 3, \\dots$. The median of the first term is $1$, an integer, but the median of the first two terms is $1.5$. So II need not be true.', tex: '\\text{II: false}' },
+      { lead: 'Statement III: the even-indexed terms form an arithmetic sequence with common difference $2d$. For $n$ odd the median is a middle term, an integer. For $n$ even the median uses $\\frac{2d}{2} = d$, an integer. So III is always true.', tex: '\\text{III: true}' },
+    ],
+  },
+  {
+    topicId: 'diff', subtopicId: 'diff-stat', difficulty: 5, year: 2018, paper: 'Paper 2', qnum: 18,
+    prompt: "A function $f$ has a second derivative $f''(x)$ and satisfies $\\frac{f(a) + f(b)}{2} \\ge f\\left(\\frac{a + b}{2}\\right)$ for all real $a$ and $b$ with $a < b$. Which one of the following is a necessary condition for this inequality to hold for all such $a$ and $b$?",
+    correct: "f''(x) \\ge 0 \\text{ for all real } x",
+    wrongs: ["f''(x) > 0 \\text{ for all real } x", "f''(x) \\ge 0 \\text{ for all } x > 0", "f'(x) \\ge 0 \\text{ for all real } x", "f''(x) \\le 0 \\text{ for all real } x"],
+    hints: [
+      { text: 'The inequality says that the midpoint of every chord lies on or above the graph. This is midpoint convexity.' },
+      { text: 'For a twice-differentiable function, $f$ is convex on an interval exactly when $f^{\\prime\\prime}(x) \\ge 0$ there.' },
+      { text: 'If $f^{\\prime\\prime}(x)$ is negative at some point, the graph bends downwards near that point (it is concave there), so midpoints of chords lie below the graph there.' },
+    ],
+    steps: [
+      { lead: 'The condition is midpoint convexity: for every chord, the graph lies at or below the chord between the endpoints. For a function with a second derivative, this is equivalent to $f$ being convex.', tex: '\\frac{f(a) + f(b)}{2} \\ge f\\left(\\frac{a + b}{2}\\right) \\;\\Longleftrightarrow\\; f \\text{ is convex}' },
+      { lead: 'Convexity means that the slopes are increasing, that is, $f^{\\prime}(x)$ is non-decreasing. Therefore $f^{\\prime\\prime}(x) \\ge 0$ at every real $x$.', tex: 'f \\text{ convex} \\Rightarrow f^{\\prime\\prime}(x) \\ge 0 \\;\\forall x \\in \\mathbb{R}' },
+      { lead: 'Is $f^{\\prime\\prime}(x) \\ge 0$ necessary? Yes. If $f^{\\prime\\prime}(x_0) < 0$ at some point, the graph is strictly concave near $x_0$, so a chord around $x_0$ has midpoint below the curve, which breaks the inequality. Options with strict $>$ or $x > 0$ are too strong to be necessary: for example $f(x) = x^{4}$ has $f^{\\prime\\prime}(0) = 0$ and still satisfies the inequality.', tex: 'f^{\\prime\\prime}(x) \\ge 0 \\text{ for all real } x' },
+    ],
+  },
+  {
+    topicId: 'functions', subtopicId: 'func-graphs', difficulty: 5, year: 2018, paper: 'Paper 2', qnum: 20,
+    prompt: 'The equation $\\sqrt{x + p} + \\sqrt{x} = p$, where $p$ is a real constant, has at least one real solution for $x$. Which one of the following gives all possible values of $p$?',
+    correct: 'p = 0 \\text{ or } p \\ge 1',
+    wrongs: ['p \\ge 0', 'p \\ge 1', '0 \\le p \\le 1', 'p > 0', 'p = 0 \\text{ or } p > 1'],
+    hints: [
+      { text: 'The left-hand side is a sum of two square roots, so it is non-negative. Hence $p \\ge 0$. Also check domain conditions: $x \\ge 0$ and $x + p \\ge 0$.' },
+      { text: 'Rearrange as $\\sqrt{x + p} = p - \\sqrt{x}$, then square both sides. Check carefully for $p = 0$ before dividing by $p$.' },
+      { text: 'After squaring: $x + p = p^{2} - 2p\\sqrt{x} + x$, so $p = p^{2} - 2p\\sqrt{x}$. If $p = 0$ check directly; if $p \\ne 0$, divide by $p$ to get $\\sqrt{x} = \\frac{p - 1}{2}$.' },
+    ],
+    steps: [
+      { lead: 'Since the left side is at least $0$, $p \\ge 0$. Check $p = 0$ directly: $\\sqrt{x} + \\sqrt{x} = 0$ gives $x = 0$, which works.', tex: 'p = 0:\\; 2\\sqrt{x} = 0 \\Rightarrow x = 0' },
+      { lead: 'For $p \\ne 0$, square after rearranging. Validity needs $p - \\sqrt{x} \\ge 0$.', tex: 'x + p = p^{2} - 2p\\sqrt{x} + x \\Rightarrow p = p^{2} - 2p\\sqrt{x}' },
+      { lead: 'Divide by $p \\ne 0$.', tex: '1 = p - 2\\sqrt{x} \\Rightarrow \\sqrt{x} = \\frac{p - 1}{2}' },
+      { lead: 'For a real $x$, $\\sqrt{x} \\ge 0$, so $p \\ge 1$. Check $p = 1$: $\\sqrt{x + 1} + \\sqrt{x} = 1$ gives $x = 0$, which works. Combining with $p = 0$ gives the full set.', tex: 'p = 0 \\text{ or } p \\ge 1' },
+    ],
+  },
+  {
+    topicId: 'integration', subtopicId: 'int-def', difficulty: 5, year: 2019, paper: 'Paper 1', qnum: 16,
+    prompt: 'Given that $2\\int_{0}^{1} f(x)\\,dx + 5\\int_{1}^{2} f(x)\\,dx = 14$ and $\\int_{0}^{1} f(x + 1)\\,dx = 6$, find the value of $\\int_{0}^{2} f(x)\\,dx$.',
+    correct: '-2',
+    wrongs: ['-8', '-4', '2', '4', '\\frac{29}{5}'],
+    hints: [
+      { text: 'In $\\int_{0}^{1} f(x + 1)\\,dx$, substitute $u = x + 1$. What happens to the limits?' },
+      { text: 'With $u = x + 1$, the limits go from $x = 0$ to $x = 1$, so $u$ goes from $1$ to $2$. Hence $\\int_{0}^{1} f(x + 1)\\,dx = \\int_{1}^{2} f(u)\\,du = 6$.' },
+      { text: 'Let $A = \\int_{0}^{1} f(x)\\,dx$ and use $2A + 5(6) = 14$ to find $A$. Then $\\int_{0}^{2} f(x)\\,dx = A + 6$.' },
+    ],
+    steps: [
+      { lead: 'Substitute $u = x + 1$ in the second integral.', tex: '\\int_{0}^{1} f(x + 1)\\,dx = \\int_{1}^{2} f(u)\\,du = 6' },
+      { lead: 'Split the integral from $0$ to $2$ at $x = 1$, and use the first equation.', tex: '2\\int_{0}^{1} f(x)\\,dx + 5(6) = 14 \\Rightarrow \\int_{0}^{1} f(x)\\,dx = -8' },
+      { lead: 'Add the two parts.', tex: '\\int_{0}^{2} f(x)\\,dx = -8 + 6 = -2' },
+    ],
+  },
+  {
+    topicId: 'coord', subtopicId: 'coord-lines', difficulty: 5, year: 2019, paper: 'Paper 1', qnum: 18,
+    prompt: 'Find the shortest distance between the curve $y = x^{2} + 4$ and the line $y = 2x - 2$.',
+    correct: '\\sqrt{5}',
+    wrongs: ['2', '\\frac{6\\sqrt{5}}{5}', '3', '\\frac{5\\sqrt{5}}{3}', '6'],
+    hints: [
+      { text: 'The shortest distance is along a common perpendicular. At the closest point on the parabola, the tangent is parallel to the line.' },
+      { text: 'The line has gradient $2$. Solve $\\frac{dy}{dx} = 2x = 2$ to find the $x$-coordinate on the parabola.' },
+      { text: 'The point is $(1, 5)$. Use the perpendicular distance formula from a point to $2x - y - 2 = 0$: $\\frac{|2(1) - 5 - 2|}{\\sqrt{2^{2} + (-1)^{2}}}$.' },
+    ],
+    steps: [
+      { lead: 'The closest point on the parabola has gradient equal to the line gradient.', tex: '\\frac{dy}{dx} = 2x = 2 \\Rightarrow x = 1, \\quad y = 1^{2} + 4 = 5' },
+      { lead: 'Use the perpendicular distance from $(1, 5)$ to $2x - y - 2 = 0$.', tex: 'd = \\frac{|2(1) - 1(5) - 2|}{\\sqrt{2^{2} + (-1)^{2}}} = \\frac{5}{\\sqrt{5}}' },
+      { lead: 'Simplify.', tex: 'd = \\sqrt{5}' },
+    ],
+  },
+  {
+    topicId: 'inequalities', subtopicId: 'ineq-quad', difficulty: 5, year: 2019, paper: 'Paper 2', qnum: 8,
+    prompt: 'It is given that $a < b < c < 0$. Consider three statements:\\nI $ac < ab < a^{2}$;\\nII $b(c + a) > 0$;\\nIII $\\frac{c}{b} > \\frac{a}{b}$.\\nWhich statements must be true?',
+    correct: '\\text{I and II only}',
+    wrongs: ['\\text{I only}', '\\text{II only}', '\\text{III only}', '\\text{I and III only}', '\\text{II and III only}', '\\text{I, II and III}'],
+    hints: [
+      { text: 'When you multiply an inequality by a negative number, the inequality sign reverses. All three of $a$, $b$ and $c$ are negative.' },
+      { text: 'Test I with $a = -3$, $b = -2$, $c = -1$: then $ac = 3$, $ab = 6$, $a^{2} = 9$.' },
+      { text: 'For II, $b < 0$ and $c + a < 0$, so the product of two negative numbers is positive. For III, divide $b < c$? No: compare $c$ and $a$ and divide by $b < 0$.' },
+    ],
+    steps: [
+      { lead: 'Statement I: $ac < ab$ because $c > a$ and $b$? Compare $ac$ and $ab$: since $b < 0$, multiply $b < c$ by $a < 0$ to get $ab > ac$, that is $ac < ab$. Also multiply $a < b$ by $a < 0$ to get $a^{2} > ab$, that is $ab < a^{2}$. So I is true.', tex: 'ac < ab < a^{2}' },
+      { lead: 'Statement II: $b < 0$ and $c + a < 0$, so their product is positive.', tex: 'b(c + a) > 0' },
+      { lead: 'Statement III: $c > a$ and $b < 0$. Dividing by a negative number reverses the sign, so $\\frac{c}{b} < \\frac{a}{b}$, not $>$. So III is false (for $a=-3$, $b=-2$, $c=-1$: $\\frac{c}{b}=\\frac{1}{2}$ and $\\frac{a}{b}=\\frac{3}{2}$).', tex: '\\frac{c}{b} < \\frac{a}{b}' },
+      { lead: 'Only I and II must be true.', tex: '\\text{Answer: I and II only}' },
+    ],
+  },
+  {
+    topicId: 'prob', subtopicId: 'prob-count', difficulty: 5, year: 2019, paper: 'Paper 2', qnum: 9,
+    prompt: 'Forty chairs are equally spaced around a circular table. Some people are already sitting. The next person to arrive is certain to sit in a chair next to someone already seated, whichever empty chair they choose. What is the smallest possible number of people already seated?',
+    correct: '14',
+    wrongs: ['10', '12', '13', '15', '20'],
+    hints: [
+      { text: 'The condition means that every empty chair has at least one neighbour who is seated. There must be no chair with two empty neighbours.' },
+      { text: 'Go round the circle. Between two seated people there can be at most two consecutive empty chairs.' },
+      { text: 'Count: each seated person can have at most two empty neighbours. With $k$ seated people there are $40 - k$ empty chairs, and at most $2k$ of them can be next to a seated person. Solve $40 - k \\le 2k$.' },
+    ],
+    steps: [
+      { lead: 'Every empty chair must have at least one seated neighbour. Each seated person has only two neighbouring chairs, so $k$ seated people can be next to at most $2k$ empty chairs.', tex: '40 - k \\le 2k' },
+      { lead: 'Solve the inequality.', tex: '3k \\ge 40 \\Rightarrow k \\ge 13.\\overline{3} \\Rightarrow k \\ge 14' },
+      { lead: 'Check that $14$ works: go round the circle in blocks of one seated person and two empty chairs (13 blocks give 39 chairs), then one more seated person for the 40th chair. No three empty chairs are next to each other, so every empty chair is beside a seated person.', tex: 'k = 14' },
+    ],
+  },
+  {
+    topicId: 'sequences', subtopicId: 'seq-ap', difficulty: 5, year: 2019, paper: 'Paper 2', qnum: 11,
+    prompt: 'The sum of the first $n$ terms of an arithmetic sequence is $20$, where every term is an integer. Consider three statements:\\nI the first term is even;\\nII $n$ is even;\\nIII the common difference is even.\\nWhich statements must be true?',
+    correct: '\\text{None of them}',
+    wrongs: ['\\text{I only}', '\\text{II only}', '\\text{III only}', '\\text{I and II only}', '\\text{I, II and III}'],
+    hints: [
+      { text: 'Try to find one arithmetic sequence with integer terms and sum $20$ that breaks each statement.' },
+      { text: 'The sequence $-1, 0, 1, 2, 3, 4, 5, 6$ has $8$ terms, first term $-1$, common difference $1$, and sum $20$.' },
+      { text: 'The sequence $2, 3, 4, 5, 6$ has $5$ terms, first term $2$, common difference $1$, and sum $20$.' },
+    ],
+    steps: [
+      { lead: 'For $n = 8$, take $a = -1$ and $d = 1$: the terms are $-1, 0, 1, 2, 3, 4, 5, 6$ and the sum is $20$. Here the first term is odd and the common difference is odd. So I and III need not be true.', tex: '-1 + 0 + 1 + 2 + 3 + 4 + 5 + 6 = 20' },
+      { lead: 'For $n = 5$, take $a = 2$ and $d = 1$: the terms are $2, 3, 4, 5, 6$ and the sum is $20$. Here $n$ is odd. So II need not be true.', tex: '2 + 3 + 4 + 5 + 6 = 20' },
+      { lead: 'Each statement fails for at least one valid sequence, so none must be true.', tex: '\\text{Answer: None of them}' },
+    ],
+  },
+  {
+    topicId: 'logic', subtopicId: 'logic-ded', difficulty: 5, year: 2019, paper: 'Paper 2', qnum: 17,
+    prompt: 'A multiple-choice test question offered the following four options relating to a certain statement:\\nA. The statement is true if and only if $x > 1$.\\nB. The statement is true if $x > 1$.\\nC. The statement is true if and only if $x > 2$.\\nD. The statement is true if $x > 2$.\\nGiven that exactly one of these options was correct, which one was it?',
+    correct: '\\text{Option D}',
+    wrongs: ['\\text{Option A}', '\\text{Option B}', '\\text{Option C}', '\\text{Cannot be determined}'],
+    hints: [
+      { text: 'Treat each option as a logical statement about when the statement is true. If A is correct then the statement is true for every $x > 1$, so B is also correct.' },
+      { text: 'Similarly, if C is correct then the statement is true for every $x > 2$, so B and D are also correct. If B is correct then D is also correct.' },
+      { text: 'So A, B and C cannot be the only correct option. Check that D can be the only correct option: the statement could be true for all $x > 2$, false for $1 < x \\le 2$, and true for some $x \\le 1$.' },
+    ],
+    steps: [
+      { lead: 'Suppose A were the only correct option. Then "true if and only if $x > 1$" holds, so in particular "true if $x > 1$" holds, which is B. That gives two correct options. So A cannot be the only one.', tex: 'A \\Rightarrow B' },
+      { lead: 'If B were correct, then every $x > 2$ is also $x > 1$, so the statement is true for $x > 2$, which is D. If C were correct, then the statement is true for every $x > 2$, so B and D are true too. So none of A, B, C can be the only correct option.', tex: 'B \\Rightarrow D, \\quad C \\Rightarrow B \\text{ and } D' },
+      { lead: 'Check D: the statement is true for all $x > 2$, false for $1 < x \\le 2$, and true for some $x \\le 1$ (say $x = 0$). Then A is false (not true iff $x > 1$, because it is true at $x = 0$), B is false (it fails at $x = 1.5$), C is false (true at $x = 0$ but not at $x = 2$? it is not iff $x > 2$), and D is true. So D alone can be correct.', tex: '\\text{Answer: Option D}' },
+    ],
+  },
+  {
+    topicId: 'functions', subtopicId: 'func-quad', difficulty: 5, year: 2019, paper: 'Paper 2', qnum: 19,
+    prompt: 'Find the value of the expression $\\sqrt{8 - 4\\sqrt{2} + 1} + \\sqrt{9 - 12\\sqrt{2} + 8}$.',
+    correct: '2',
+    wrongs: ['\\sqrt{26 - 16\\sqrt{2}}', '4\\sqrt{2} - 4', '-2', '4 - 4\\sqrt{2}', '\\sqrt{26 - 4\\sqrt{2}}', '1'],
+    hints: [
+      { text: 'Simplify inside each square root first: $8 - 4\\sqrt{2} + 1 = 9 - 4\\sqrt{2}$ and $9 - 12\\sqrt{2} + 8 = 17 - 12\\sqrt{2}$.' },
+      { text: 'Try to write each as $(a - b\\sqrt{2})^{2} = a^{2} + 2b^{2} - 2ab\\sqrt{2}$. Match the rational and surd parts.' },
+      { text: '$9 - 4\\sqrt{2} = (2\\sqrt{2} - 1)^{2}$ and $17 - 12\\sqrt{2} = (3 - 2\\sqrt{2})^{2}$. Take care with signs: each square root is non-negative.' },
+    ],
+    steps: [
+      { lead: 'Simplify inside the roots.', tex: '\\sqrt{9 - 4\\sqrt{2}} + \\sqrt{17 - 12\\sqrt{2}}' },
+      { lead: 'Write each surd as a square.', tex: '9 - 4\\sqrt{2} = (2\\sqrt{2} - 1)^{2}, \\quad 17 - 12\\sqrt{2} = (3 - 2\\sqrt{2})^{2}' },
+      { lead: 'Take the non-negative square roots. Both $2\\sqrt{2} - 1$ and $3 - 2\\sqrt{2}$ are positive.', tex: '\\sqrt{9 - 4\\sqrt{2}} = 2\\sqrt{2} - 1, \\quad \\sqrt{17 - 12\\sqrt{2}} = 3 - 2\\sqrt{2}' },
+      { lead: 'Add.', tex: '(2\\sqrt{2} - 1) + (3 - 2\\sqrt{2}) = 2' },
+    ],
+  },
+  {
+    topicId: 'inequalities', subtopicId: 'ineq-quad', difficulty: 5, year: 2020, paper: 'Paper 1', qnum: 19,
+    prompt: 'Find the lowest positive integer for which $x^{2} - 52x - 52$ is positive.',
+    correct: '53',
+    wrongs: ['26', '27', '51', '52', '54'],
+    hints: [
+      { text: 'The graph $y = x^{2} - 52x - 52$ is an upward parabola. It is negative between its two roots.' },
+      { text: 'For $x$ large and positive the value is positive. Check $x = 52$: $52^{2} - 52(52) - 52 = -52$.' },
+      { text: 'Check $x = 53$: $53^{2} - 52(53) - 52 = 53(53 - 52) - 52 = 1 > 0$. The vertex is at $x = 26$, so the values decrease up to $x = 26$ and then increase; thus $53$ is the lowest positive integer that works.' },
+    ],
+    steps: [
+      { lead: 'Try $x = 52$ and $x = 53$ around the large root.', tex: 'f(52) = 52^{2} - 52^{2} - 52 = -52 < 0' },
+      { lead: 'At $x = 53$, factor out $53$.', tex: 'f(53) = 53^{2} - 52(53) - 52 = 53(53 - 52) - 52 = 53 - 52 = 1 > 0' },
+      { lead: 'The parabola opens upwards and its vertex is at $x = 26$, so $f$ is decreasing for $x < 26$ and increasing for $x > 26$. Once $f(53) > 0$, all larger integers also work. Below $53$, the largest candidate is $52$ with $f(52) < 0$. So the lowest positive integer is $53$.', tex: 'x = 53' },
+    ],
+  },
+  {
+    topicId: 'logic', subtopicId: 'logic-err', difficulty: 5, year: 2020, paper: 'Paper 2', qnum: 3,
+    prompt: 'A student simplifies $4\\left(\\frac{9^{n+1}}{2} - \\frac{3^{n-1}}{2}\\right)$ as follows:\\n(I) $4\\left(\\frac{9^{n+1}}{2} - \\frac{3^{n-1}}{2}\\right) = 2\\left(2\\left(\\frac{9^{n+1}}{2} - \\frac{3^{n-1}}{2}\\right)\\right)$\\n(II) $= 2(9n + 1 - 3n - 1)$\\n(III) $= 2(6n)$\\n(IV) $= 12n$\\nWhich statement about the working is correct?',
+    correct: '\\text{The first invalid step is Step (II).}',
+    wrongs: ['\\text{The expression itself is incorrect, so Step (I) cannot be valid.}', '\\text{The first invalid step is Step (III).}', '\\text{The first invalid step is Step (IV).}', '\\text{All steps are valid and the conclusion is correct.}'],
+    hints: [
+      { text: 'Check Step (I) first: multiplying by $2$ and then by $2$ does equal multiplying by $4$, so Step (I) is valid.' },
+      { text: 'Work out the inside of the bracket in Step (II): $2\\left(\\frac{9^{n+1}}{2} - \\frac{3^{n-1}}{2}\\right) = 9^{n+1} - 3^{n-1}$. Is that the same as $9n + 1 - 3n - 1$?' },
+      { text: '$9^{n+1}$ is a power, not $9n + 1$. So the powers have been wrongly replaced by products.' },
+    ],
+    steps: [
+      { lead: 'Check Step (I): it only rewrites $4$ as $2 \\times 2$, so it is valid.', tex: '4A = 2(2A)' },
+      { lead: 'Simplify the inner bracket correctly.', tex: '2\\left(\\frac{9^{n+1}}{2} - \\frac{3^{n-1}}{2}\\right) = 9^{n+1} - 3^{n-1}' },
+      { lead: 'Step (II) instead writes $9n + 1 - 3n - 1$, treating the exponents as multiplication. So Step (II) is the first invalid step. The later steps correctly simplify that wrong expression, but the argument is invalid.', tex: '9^{n+1} \\ne 9n + 1 \\Rightarrow \\text{first error: Step (II)}' },
+    ],
+  },
+  {
+    topicId: 'number', subtopicId: 'num-proof', difficulty: 5, year: 2020, paper: 'Paper 2', qnum: 4,
+    prompt: 'Consider the statement: "Every positive integer $N$ greater than $6$ can be written as the sum of two non-prime positive integers, each greater than $1$." (Here a non-prime integer means an integer greater than $1$ that is not prime.) Which of $N = 5$ (I), $N = 7$ (II) and $N = 9$ (III) are counterexamples to the statement?',
+    correct: '\\text{II and III only}',
+    wrongs: ['\\text{I only}', '\\text{I and II only}', '\\text{I and III only}', '\\text{II only}', '\\text{III only}', '\\text{I, II and III}'],
+    hints: [
+      { text: 'A counterexample must satisfy the condition "greater than $6$" and make the conclusion false. Check $N = 5$ first.' },
+      { text: 'The non-prime integers greater than $1$ start $4, 6, 8, 9, 10, \\dots$. The smallest sum of two of them is $4 + 4 = 8$.' },
+      { text: 'For $N = 9$, list pairs greater than $1$: $4 + 5$ (5 is prime), $6 + 3$ (3 is prime), $8 + 1$ (1 is not greater than $1$), $9 + 0$ (not positive). So none work.' },
+    ],
+    steps: [
+      { lead: '$N = 5$ is not greater than $6$, so it is not in the scope of the statement. It is not a counterexample.', tex: '5 \\ngtr 6 \\Rightarrow \\text{not a counterexample}' },
+      { lead: '$N = 7 > 6$. The smallest non-prime integer greater than $1$ is $4$, so the smallest possible sum is $4 + 4 = 8 > 7$. Thus $7$ cannot be written this way. It is a counterexample.', tex: '4 + 4 = 8 > 7 \\Rightarrow 7 \\text{ is a counterexample}' },
+      { lead: '$N = 9 > 6$. The pairs of integers greater than $1$ are $4 + 5$ (prime), $6 + 3$ (prime), $8 + 1$ (1 is not greater than $1$, and $8$ is non-prime) and $9 + 0$ (not positive). No pair has two non-primes. So $9$ is a counterexample.', tex: '9 = 4 + 5 = 6 + 3 = 7 + 2 = 8 + 1 \\Rightarrow \\text{none work}' },
+      { lead: 'Only II and III are counterexamples.', tex: '\\text{Answer: II and III only}' },
     ],
   },
 ];
@@ -18554,7 +19022,7 @@ const TOPICS = [
     { id: 'trig-eq', name: 'Trig equations & forms', templates: [trigTemplates[4], trigTemplates[5], trigTemplates[10], trigTemplates[11]] },
   ] },
 ];
-const TOTAL = TOPICS.reduce((s, t) => s + t.count, 0);
+const TOTAL = TOPICS.reduce((s, t) => s + t.count, 0) + REAL_QUESTIONS.length;
 const TOTAL_SUBTOPICS = TOPICS.reduce((s, t) => s + t.subtopics.length, 0);
 const TOPIC_BY_ID = {};
 TOPICS.forEach(t => { TOPIC_BY_ID[t.id] = t; });
@@ -18579,8 +19047,9 @@ function buildBank() {
     const used = types.map(() => 0), weights = types.map(x => x.w || 1);
     const seen = new Set();
     const base = hashStr(t.id);
+    const target = t.count + REAL_QUESTIONS.filter(e => e.topicId === t.id).length;
     const warmQuota = Math.max(1, Math.round(t.count * 0.15));
-    const examTarget = t.count - warmQuota;
+    const examTarget = target - warmQuota;
     let made = 0, attempt = 0;
     REAL_QUESTIONS.forEach((entry, i) => {
       if (entry.topicId !== t.id) return;
@@ -18644,13 +19113,13 @@ function buildBank() {
     const warmPool = warmIdx.length ? warmIdx : allIdx;
     warmFail = types.map(() => 0); warmDead = types.map(() => false);
     guard = 0;
-    while (made < t.count && attempt < cap && guard++ < 200000) {
+    while (made < target && attempt < cap && guard++ < 200000) {
       if (!step(warmPool, false)) break;
     }
     // 3. Safety fill: any question if a slot is still empty.
     warmFail = types.map(() => 0); warmDead = types.map(() => false);
     guard = 0;
-    while (made < t.count && attempt < cap && guard++ < 200000) {
+    while (made < target && attempt < cap && guard++ < 200000) {
       if (!step(allIdx, false)) break;
       if (!step(allIdx, true)) break;
     }
@@ -18789,7 +19258,7 @@ function heroHtml() {
 }
 function noteHtml() {
   return '<div class="tmua-note-card"><span class="tmua-note-tag">About the questions</span><p>' +
-    '<b>Real questions:</b> <b>' + REAL_QUESTIONS.length + ' questions</b> come from the uploaded TMUA Practice Questions sheet. That sheet does not give the year or paper for them, so none is shown. We wrote our own hints and worked solutions for each one. ' +
+    '<b>Real questions:</b> <b>' + REAL_QUESTIONS.length + ' questions</b> come from the uploaded TMUA 2016–2023 past-paper PDF and an earlier practice sheet. Where the year, paper and question number are known, they are shown on the card. We wrote our own hints and worked solutions for each one. ' +
     '<b>Original questions:</b> the other <b>' + (TOTAL - REAL_QUESTIONS.length) + ' questions</b> are written in the style of TMUA Paper 1 (Applications of Mathematical Knowledge) and Paper 2 (Mathematical Reasoning), using the 2026–27 content specification and the topic list of the 2016–2023 past papers. ' +
     'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>. Most are exam style (levels 4–5) and need two or more steps; the rest are warmup (levels 1–3). Each question here uses 5 options, with one correct option; real TMUA questions can have 5 to 8.' +
     '</p></div>';
@@ -18937,7 +19406,7 @@ function cardHtml() {
     '<span class="pill pill-topic">' + esc(t ? t.name : 'TMUA') + '</span>' +
     (q.subtopic ? '<span class="pill tmua-sub-pill">' + esc(q.subtopic) + '</span>' : '') +
     (q.source === 'real'
-      ? '<span class="pill tmua-source-pill tmua-real-pill" title="Real question from the uploaded TMUA Practice Questions sheet. The sheet does not state the year or paper.">Real TMUA question</span>'
+      ? '<span class="pill tmua-source-pill tmua-real-pill" title="Real question from the TMUA 2016–2023 past papers.">' + (q.year ? 'TMUA ' + q.year + ' ' + esc(q.paper) + ' Q' + q.qnum : 'Real TMUA question') + '</span>'
       : '<span class="pill tmua-source-pill" title="Original question, written in the style of ' + (q.paper === 'Paper 2' ? 'TMUA Paper 2 (Mathematical Reasoning)' : 'TMUA Paper 1 (Applications of Mathematical Knowledge)') + ' from the 2016–2023 past papers and the content specification.">Original · ' + esc(q.paper) + ' style</span>') +
     '<span class="qstat-chip nocalc-chip">No calculator</span>' +
     '<span class="qstat-chip tmua-diff-chip ' + ((q.difficulty || 2) >= 4 ? 'is-exam' : 'is-warmup') + '" title="Difficulty (decision load): 1 = routine, 5 = needs a new idea or a long chain of steps.">' + ((q.difficulty || 2) >= 4 ? 'Exam style' : 'Warmup') + ' · Level ' + (q.difficulty || 2) + '/5</span>' +
@@ -23338,7 +23807,7 @@ renderView();
           <a id="sm-download-update" class="btn primary" hidden href="https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html">Download update</a>
         </div>
         <span class="sm-settings-status" id="sm-offline-status" role="status" aria-live="polite">Update check has not run yet.</span>
-        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">4a9c374aaeb793f6e002a19563d28237488cc7e6</code></span><span>Single-file offline build</span></div>
+        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">6b7e61275cd12e3e01ff5cd8decfdb43b5f9ff83</code></span><span>Single-file offline build</span></div>
       </section>
     </div>
   </section>
@@ -23347,7 +23816,7 @@ renderView();
 (function () {
   'use strict';
   var STORE_KEY = 'alevel_maths_v1';
-  var VERSION = '4a9c374aaeb793f6e002a19563d28237488cc7e6';
+  var VERSION = '6b7e61275cd12e3e01ff5cd8decfdb43b5f9ff83';
   var VERSION_URL = 'https://raw.githubusercontent.com/friendcodes/sigmamath/ipad-offline/SigmaMath-Offline.html';
   var DOWNLOAD_URL = 'https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html';
   var modal = document.getElementById('sm-settings-modal');
