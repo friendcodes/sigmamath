@@ -37,7 +37,7 @@ The TMUA section has three separate question sets:
 - **Mega bank (Paper 1) (859):** all Paper 1 topics from the Mega TMUA Question Bank, shown as original question images and marked against the answer key. Click or tap an image to open the lightbox.
 - **Practice questions (generated):** 330 easier local questions with full worked solutions. The 28 written-out real questions also have parametric templates, used by **New practice question**.
 
-Every question has a **3:45 timer** that starts when the question loads. **Pause** stops it and hides the question and options. The timer also pauses automatically when the tab or window loses focus. Each question card has **Whiteboard** and **Present** buttons, and the whiteboard opens beside the current TMUA question.
+Every question has an optional **3:45 timer** that starts when the question loads. Use the **Timer on / Timer off** buttons to turn it on or off. **Pause** stops it and hides the question and options. The timer also pauses automatically when the tab or window loses focus. Each question card has **Whiteboard** and **Present** buttons, and the whiteboard opens beside the current TMUA question.
 
 ## Settings
 

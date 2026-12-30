@@ -831,7 +831,14 @@ function renderQuestionPane(card) {
     '.qpart-actions', '.qpart-tools', '.solution', '.answer-panel', '.mark-panel', '.kbd-hints', '.graph-tools', '.qpart-head',
     '.tmua-card-top', '.tmua-timer-bar', '.tmua-paused'];
   drop.forEach(function (sel) { clone.querySelectorAll(sel).forEach(function (el) { el.remove(); }); });
-  clone.querySelectorAll('button,input,select,textarea,script,noscript').forEach(function (el) { el.remove(); });
+  // Keep a question image that sits inside a zoom button, then remove the buttons.
+  clone.querySelectorAll('button').forEach(function (el) {
+    if (el.querySelector('img')) {
+      while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
+    }
+    el.remove();
+  });
+  clone.querySelectorAll('input,select,textarea,script,noscript').forEach(function (el) { el.remove(); });
   clone.querySelectorAll('.qcard-head').forEach(function (el) { el.remove(); });
   qBody.appendChild(clone);
   questionAvailable = qBody.textContent.trim().length > 0 || !!qBody.querySelector('svg,img,canvas');

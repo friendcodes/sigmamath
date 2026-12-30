@@ -7,8 +7,8 @@ The PDF has a title page, then one question per page (Question 1 to Question 859
 Answers come from scripts/tmua-bank-answers.json, which holds the answer key
 (question number -> option index 0-7) from the solutions PDF.
 
-This script crops each question page to an image, assigns a topic and subtopic
-from the question wording, and writes:
+This script crops each question page to an image (skipped if the image already
+exists), assigns a topic and subtopic from the question wording, and writes:
   assets/tmua-bank/paper1-q*.webp     question images
   assets/tmua-bank-data.js            MC.bankQuestions metadata
 """
@@ -27,27 +27,111 @@ DATA_JS = os.path.join(ROOT, 'assets', 'tmua-bank-data.js')
 ANSWER_FILE = os.path.join(ROOT, 'scripts', 'tmua-bank-answers.json')
 DPI = 120
 
+# Topic rules: (topic, [(regex, weight), ...]). Weights let specific phrases
+# (like "exactly three distinct roots" -> poly) beat generic words ("function").
 TOPIC_RULES = [
-    ('integration', [(r'∫', 6), (r'\bintegral', 6), (r'\bintegrate', 6), (r'area under', 4), (r'd𝑥', 3), (r'\bdx\b', 3)]),
-    ('explog', [(r'log', 6), (r'\bln\b', 5), (r'logarithm', 6), (r'exponential', 6), (r'2\^', 3), (r'𝑒\^', 3), (r'e\^', 2), (r'\b𝐸\s?=', 2)]),
-    ('trig', [(r'\bsin', 6), (r'\bcos', 6), (r'\btan', 6), (r'\bcosec', 6), (r'\bsec\b', 5), (r'\bcot\b', 5), (r'\barcsin', 6), (r'\barccos', 6), (r'\barctan', 6), (r'trigonometric', 6), (r'\bradians?\b', 4), (r'𝜃', 3), (r'𝛼|𝛽|𝛾', 2)]),
-    ('sequences', [(r'\bsequence', 6), (r'\bseries\b', 6), (r'sum to infinity', 6), (r'recurrence', 6), (r'arithmetic progression', 6), (r'geometric', 5), (r'common ratio', 5), (r'common difference', 5), (r'nth term', 5), (r'∑', 3), (r'𝑢𝑛|𝑥𝑛|𝑢\s?𝑛\+1|𝑥\s?𝑛\+1', 4), (r'\binfinite sum', 4), (r'term of the (sequence|series)', 4), (r'𝑟𝑛−1', 5)]),
-    ('prob', [(r'probability', 8), (r'\brandom', 6), (r'\bdice\b', 6), (r'\bdie\b', 5), (r'\bcards?\b', 5), (r'\bcoins?\b', 5), (r'\bmean\b', 4), (r'\bmedian\b', 4), (r'\bvariance\b', 5), (r'standard deviation', 5), (r'permutations?', 5), (r'combinations?', 5), (r'\barrangements?\b', 4), (r'\bchoos', 4), (r'\bballs?\b', 5), (r'\bdrawn?\b', 3), (r'\bdata\b', 3), (r'\bselected\b', 3)]),
-    ('opt', [(r'maximis', 6), (r'minimis', 6), (r'largest possible', 6), (r'smallest possible', 6), (r'maximum possible', 6), (r'minimum possible', 6), (r'greatest possible', 6), (r'least possible', 6), (r'\boptimi', 6), (r'maximum (value|area|volume|length|height|perimeter)', 4), (r'minimum (value|area|volume|length|height|perimeter)', 4)]),
-    ('poly', [(r'binomial', 8), (r'polynomial', 6), (r'coefficient', 4), (r'\bexpan', 4), (r'\bquadratic', 4), (r'\bdiscriminant', 5), (r'\bcubic\b', 4), (r'\bquartic', 4), (r'factor theorem', 6), (r'remainder theorem', 6), (r'\broots?\b', 3), (r'𝑃\(𝑥\)|𝑝\(𝑥\)', 4), (r'repeated root', 5), (r'𝑥\^?[234]', 1)]),
-    ('diff', [(r'differentiat', 7), (r'\bgradient\b', 4), (r'\bstationary', 6), (r'\bdy\s*/\s*d', 6), (r'\bd𝑦', 4), (r'turning point', 4), (r'\btangent\b', 3), (r'\bnormal\b', 3), (r'rate of change', 5), (r'derivative', 5), (r'inflection', 4), (r'particle moves', 3), (r'\bvelocity\b', 3), (r'\bdisplacement\b', 3)]),
-    ('coord', [(r'\bcircle', 4), (r'circular', 3), (r'\bcentre\b', 4), (r'\bcenter\b', 4), (r'\bradius\b', 4), (r'\bmidpoint', 5), (r'\bperpendicular', 5), (r'\bparallel\b', 4), (r'\bstraight line', 5), (r'\bcoordinates?\b', 4), (r'coordinate geometry', 6), (r'\bdiameter\b', 4), (r'\bchord\b', 5), (r'equation of the line', 5), (r'𝑥𝑦-plane', 3), (r'point of intersection', 3), (r'intersection points', 3), (r'intersect at', 2), (r'\bvertices\b', 3), (r'\bvector', 5), (r'position vector', 5)]),
-    ('geometry', [(r'\btriangle', 5), (r'\bsector', 5), (r'\barc length', 5), (r'\bperimeter', 4), (r'\barea\b', 3), (r'\bvolume\b', 4), (r'\bangle', 4), (r'similar', 4), (r'\bpolygon', 5), (r'\bcone\b', 4), (r'\bcylinder', 4), (r'\bsphere', 4), (r'\bsemicircle', 5), (r'\bquadrilateral', 5), (r'\brectangle\b', 4), (r'\bsquare\b', 3), (r'\bregular\b', 3), (r'\bheight\b', 2), (r'\bbase\b', 2), (r'\bprism', 4), (r'\bfrustum', 5)]),
-    ('functions', [(r'𝑓\(𝑥\)|𝑓\s?\(', 4), (r'\bfunction\b', 3), (r'\bdomain\b', 5), (r'\brange of\b', 4), (r'\binverse\b', 5), (r'\bcomposite', 5), (r'translation', 6), (r'\breflection\b', 5), (r'\bsketch', 4), (r'asymptote', 5), (r'transform', 4), (r'\bgraph\b', 5), (r'periodic', 5), (r'\bodd function|\beven function', 5), (r'curve (with|has) equation', 2)]),
-    ('inequalities', [(r'inequalit', 7), (r'\bmodulus\b', 5), (r'absolute value', 5), (r'\|\s*𝑥', 4), (r'region defined by', 6), (r'satisf(y|ies) the inequality', 5), (r'interval', 2), (r'≤|≥', 1)]),
-    ('logic', [(r'\bstatement', 3), (r'\bnecessary\b', 6), (r'\bsufficient\b', 6), (r'counterexample', 7), (r'converse', 6), (r'contrapositive', 6), (r'negation', 6), (r'\bproof\b', 6), (r'\bdeduc', 4), (r'always true', 4), (r'\bvalid\b', 3), (r'\bimplication', 4), (r'\bclaim\b', 3), (r'truth', 3)]),
-    ('number', [(r'\bprime', 5), (r'\bdivisib', 5), (r'\bremainder\b', 4), (r'\bfactor\b', 2), (r'\bmultiple\b', 3), (r'\bintegers?\b', 2), (r'\bdigits?\b', 4), (r'\bmodulo\b', 4), (r'\bodd\b', 2), (r'\beven\b', 2), (r'\bcoprime', 5), (r'\bdivisor', 5), (r'\blcm\b|\bgcd\b', 5)]),
+    ('integration', [
+        (r'∫', 10), (r'\bintegrals?\b', 9), (r'\bintegrate\b', 9), (r'area under', 8),
+        (r'finite region', 8), (r'region bounded', 8), (r'bounded by the curve', 8),
+        (r'enclosed (between|by)', 6), (r'area of the (finite )?region', 8),
+        (r'\bd𝑥\b', 5), (r'\bdx\b', 5), (r'\bd𝑡\b', 5),
+    ]),
+    ('explog', [
+        (r'log', 8), (r'(?<![a-z])ln(?![a-z])', 7), (r'logarithm', 8), (r'exponential', 8),
+        (r'2\^', 3), (r'𝑒\^', 3), (r'(?<![a-z])e\^', 2),
+    ]),
+    ('trig', [
+        (r'(?<![a-z])(sin|cos|tan|cot|sec|cosec|arcsin|arccos|arctan)(?![a-z])', 6),
+        (r'trigonometric', 8), (r'\bradians?\b', 5), (r'𝜃', 3), (r'𝛼|𝛽|𝛾', 2), (r'degrees?\b', 2),
+    ]),
+    ('sequences', [
+        (r'\bsequence', 7), (r'\bseries\b', 8), (r'sum to infinity', 9), (r'recurrence', 8),
+        (r'arithmetic progression', 9), (r'geometric progression', 9), (r'geometric series', 9),
+        (r'geometric', 5), (r'common ratio', 7), (r'common difference', 7), (r'nth term', 7),
+        (r'terms? of (the )?(sequence|series|progression)', 6), (r'infinite (sum|series)', 7),
+        (r'∑', 3), (r'𝑢𝑛|𝑎𝑛|𝑥𝑛|𝑦𝑛|𝑢\s?𝑛\+1|𝑥\s?𝑛\+1|𝑎\s?𝑛\+1', 4), (r'𝑟𝑛−1', 6),
+    ]),
+    ('prob', [
+        (r'probability', 11), (r'at random', 9), (r'random', 7), (r'\bdice\b', 8), (r'\bdie\b', 6),
+        (r'\bcards?\b', 6), (r'\bcoins?\b', 6), (r'\bmean\b', 5), (r'\bmedian\b', 5),
+        (r'\bvariance\b', 7), (r'standard deviation', 7), (r'permutations?', 7), (r'combinations?', 7),
+        (r'\barrangements?\b', 6), (r'\bchoos', 6), (r'\bballs?\b', 6), (r'\bdrawn?\b', 4),
+        (r'\bdata\b', 4), (r'\bselected\b', 4), (r'uniformly', 6),
+    ]),
+    ('opt', [
+        (r'maximis|minimis|optimi', 9), (r'largest possible|smallest possible|greatest possible|least possible', 5),
+        (r'maximum possible|minimum possible', 5), (r'maximum (area|volume|length|height|perimeter)', 6),
+        (r'minimum (area|volume|length|height|perimeter)', 6),
+    ]),
+    ('poly', [
+        (r'binomial', 11), (r'polynomial', 9), (r'coefficient', 5), (r'\bexpansion\b', 8), (r'\bexpand', 6),
+        (r'ascending powers|descending powers', 8), (r'factor theorem|remainder theorem', 8),
+        (r'discriminant', 7), (r'repeated root', 7), (r'exactly three distinct', 8),
+        (r'intersect(s)? the 𝑥-axis in exactly', 7), (r'\bquadratic\b', 5), (r'\bcubic\b', 4),
+        (r'\bquartic\b', 4), (r'\broots?\b', 3), (r'𝑃\(𝑥\)|𝑝\(𝑥\)', 4), (r'𝑥\^?[234]', 1),
+    ]),
+    ('diff', [
+        (r'differentiat', 9), (r'differential equation', 11), (r'\bgradient\b', 5),
+        (r'gradient at any point', 8), (r'\bstationary', 8), (r'([d𝑑]𝑦\s*/?\s*[d𝑑]𝑥)', 8),
+        (r'turning point', 6), (r'\btangent\b', 4), (r'\bnormal\b', 4), (r'rate of change', 7),
+        (r'derivative', 7), (r'inflection', 7), (r'particle moves', 5), (r'\bvelocity\b', 4),
+        (r'\bdisplacement\b', 4), (r'\bacceleration\b', 4),
+    ]),
+    ('coord', [
+        (r'circle[^.]{0,40}equation', 8), (r'equation[^.]{0,30}circle', 7), (r'\bcentre\b', 6),
+        (r'\bcenter\b', 6), (r'\bradius\b', 4), (r'\bmidpoint', 7), (r'\bperpendicular', 7),
+        (r'\bparallel\b', 5), (r'\bstraight line', 7), (r'\bcoordinates?\b', 6),
+        (r'coordinate geometry', 8), (r'\bdiameter\b', 5), (r'\bchord\b', 6),
+        (r'equation of the (line|tangent)', 7), (r'𝑥𝑦-plane', 4), (r'intersection', 4),
+        (r'\bvertices\b', 4), (r'\bvector', 7), (r'position vector', 7), (r'\bcircle\b', 3),
+        (r'circular', 2), (r'\bparabola\b', 4),
+    ]),
+    ('geometry', [
+        (r'\bsector', 9), (r'\barc length', 9), (r'\btriangle', 6), (r'\bperimeter', 6),
+        (r'\bvolume\b', 5), (r'\bangle', 5), (r'\bsimilar', 6), (r'\bpolygon', 6),
+        (r'\bcone\b', 5), (r'\bcylinder\b', 5), (r'\bsphere\b', 5), (r'\bsemicircle', 7),
+        (r'\bquadrilateral\b', 7), (r'\brectangle\b', 6), (r'\bsquare\b', 5), (r'\bregular\b', 4),
+        (r'\bheight\b', 3), (r'\bbase\b', 2), (r'\bprism\b', 5), (r'\bfrustum\b', 7),
+        (r'\barea\b', 2), (r'\bcircle\b', 2), (r'\bcircular\b', 2),
+    ]),
+    ('functions', [
+        (r'translation|reflection|transform', 8), (r'\binverse\b', 8), (r'\bcomposite', 8),
+        (r'\bdomain\b', 8), (r'\brange of\b', 5), (r'asymptote', 8), (r'periodic', 8),
+        (r'odd function|even function', 7), (r'\bsketch', 6), (r'\bgraph\b', 5),
+        (r'minimum point|maximum point|local minimum|local maximum|same minimum', 7),
+        (r'𝑓\(𝑥\)|𝑓\s?\(', 4), (r'\bfunction\b', 2), (r'maximum and minimum values', 5),
+        (r'\bmodulus\b', 2),
+    ]),
+    ('inequalities', [
+        (r'inequalit', 10), (r'defined by the inequality', 12), (r'satisf(y|ying|ies) the inequality', 8),
+        (r'absolute value', 7), (r'\bmodulus\b', 7), (r'\|\s*𝑥', 4),
+        (r'\bregion [a-z0-9]+ (is )?(defined|satisf)', 6), (r'≤|≥', 1),
+    ]),
+    ('logic', [
+        (r'\bnecessary\b', 9), (r'\bsufficient\b', 9), (r'counterexample', 10), (r'converse', 9),
+        (r'contrapositive', 9), (r'negation', 9), (r'\bproof\b', 9), (r'\bdeduc', 6),
+        (r'always true', 6), (r'\bimplication', 6), (r'\bstatement', 4), (r'\bclaim\b', 5),
+        (r'which of the following is/are true', 4),
+    ]),
+    ('number', [
+        (r'\bprime\b', 7), (r'\bdivisib', 7), (r'\bremainder\b', 7), (r'\bfactor\b', 3),
+        (r'\bmultiple of\b', 4), (r'\bintegers?\b', 2), (r'\bdigits?\b', 7), (r'\bmodulo\b', 7),
+        (r'\bodd\b', 3), (r'\beven\b', 3), (r'\bcoprime', 7), (r'\bdivisor', 7), (r'\blcm\b|\bgcd\b', 7),
+        (r'\bremainders\b', 5),
+    ]),
 ]
 TOPIC_ORDER = [t for t, _ in TOPIC_RULES]
 
 
+def norm(t):
+    for a, b in [('ﬀ', 'ff'), ('ﬁ', 'fi'), ('ﬂ', 'fl'), ('ﬃ', 'ffi'), ('ﬄ', 'ffl'), ('ﬅ', 'st'), ('ﬆ', 'st')]:
+        t = t.replace(a, b)
+    return t
+
+
 def stem(text):
-    t = re.sub(r'^Question \d+\s*', '', text)
+    t = norm(text)
+    t = re.sub(r'^Question \d+\s*', '', t)
     t = re.sub(r'\s+\d{1,3}$', '', t)
     m = re.search(r'(?<![A-Za-z])A\.\s', t)
     if m:
@@ -56,7 +140,7 @@ def stem(text):
 
 
 def classify(t):
-    low = ' ' + t.lower() + ' '
+    low = ' ' + norm(t).lower() + ' '
     scores = {}
     for topic, pats in TOPIC_RULES:
         s = 0
@@ -67,14 +151,14 @@ def classify(t):
         if s:
             scores[topic] = s
     if not scores:
-        return 'functions' if re.search(r'curve|parameter|point', low) else 'poly'
+        return 'functions' if re.search(r'curve|parameter|point|graph', low) else 'poly'
     return max(scores.items(), key=lambda kv: (kv[1], -TOPIC_ORDER.index(kv[0])))[0]
 
 
 def subtopic(topic, t):
     low = t.lower()
     if topic == 'coord':
-        if re.search(r'\bcircle|circular|\bcentre|\bcenter|\bradius|\bdiameter|\bchord|\barc\b|intersection points', low):
+        if re.search(r'\bcircle|circular|\bcentre|\bcenter|\bradius|\bdiameter|\bchord|intersection points', low):
             return 'coord-circles'
         if re.search(r'midpoint|distance|perpendicular|area|triangle|vertices', low):
             return 'coord-dist'
@@ -82,7 +166,7 @@ def subtopic(topic, t):
     if topic == 'diff':
         if re.search(r'stationary|turning point|tangent|\bnormal\b|maximum|minimum', low):
             return 'diff-stat'
-        if re.search(r'differentiat|dy\s*/?\s*d|product|quotient|chain|derivative', low):
+        if re.search(r'differentiat|differential equation|dy\s*/?\s*d|product|quotient|chain|derivative', low):
             return 'diff-rules'
         return 'diff-poly'
     if topic == 'explog':
@@ -94,11 +178,11 @@ def subtopic(topic, t):
     if topic == 'functions':
         if re.search(r'inverse|composite|\bf\s?g\b|\bg\s?f\b', low):
             return 'func-comp'
-        if re.search(r'quadratic|discriminant', low):
+        if re.search(r'quadratic|discriminant|minimum value|maximum value', low):
             return 'func-quad'
         return 'func-graphs'
     if topic == 'geometry':
-        if re.search(r'\bcircle|sector|arc|semicircle|radius', low):
+        if re.search(r'\bcircle|circular|sector|arc|semicircle|radius', low):
             return 'geo-sectors'
         if re.search(r'similar|\bangle|triangle', low):
             return 'geo-angles'
@@ -150,11 +234,13 @@ def subtopic(topic, t):
             return 'prob-stats'
         return 'prob-prob'
     if topic == 'sequences':
-        if re.search(r'geometric|common ratio|sum to infinity|infinite|∑', low):
-            return 'seq-gp'
         if re.search(r'arithmetic|common difference', low):
             return 'seq-ap'
-        return 'seq-rec'
+        if re.search(r'geometric|common ratio|sum to infinity|infinite|∑', low):
+            return 'seq-gp'
+        if re.search(r'recurrence|𝑢𝑛\+1|𝑢\s?𝑛|𝑎\s?𝑛|𝑥\s?𝑛', low):
+            return 'seq-rec'
+        return 'seq-ap'
     if topic == 'trig':
         if re.search(r'equation|solve|solutions|identity', low):
             return 'trig-eq'
@@ -222,7 +308,9 @@ def main():
         topic = classify(st)
         sub = subtopic(topic, st)
         fname = 'paper1-q%d.webp' % qn
-        crop_page(doc, pno + 1).save(os.path.join(OUT_DIR, fname), 'WEBP', quality=64, method=6)
+        img_path = os.path.join(OUT_DIR, fname)
+        if not os.path.exists(img_path):
+            crop_page(doc, pno + 1).save(img_path, 'WEBP', quality=64, method=6)
         entries.append({
             'qnum': qn, 'topicId': topic, 'subtopicId': sub,
             'answer': ans, 'options': count,
@@ -241,8 +329,10 @@ def main():
     total_bytes = sum(os.path.getsize(os.path.join(OUT_DIR, e['img'].split('/')[-1])) for e in entries)
     from collections import Counter
     dist = Counter(e['topicId'] for e in entries)
+    subs = Counter(e['subtopicId'] for e in entries)
     print('questions written:', len(entries), 'total MB: %.2f' % (total_bytes / 1048576))
     print('topics:', dict(sorted(dist.items())))
+    print('subtopics:', dict(sorted(subs.items())))
 
 
 if __name__ == '__main__':

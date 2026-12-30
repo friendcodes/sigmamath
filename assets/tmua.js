@@ -3996,9 +3996,18 @@ function loadProgress() {
     topics: (p.topics && typeof p.topics === 'object') ? p.topics : {},
     subtopics: (p.subtopics && typeof p.subtopics === 'object') ? p.subtopics : {},
     mistakes: Array.isArray(p.mistakes) ? p.mistakes.filter(m => m && m.id && m.snapshot) : [],
+    timerOn: p.timerOn !== false,
   };
 }
 let progress = loadProgress();
+function timerEnabled() { return progress.timerOn !== false; }
+function setTimer(on) {
+  progress.timerOn = !!on;
+  saveProgress();
+  timer.qid = null; timer.left = TIMER_TOTAL; timer.endsAt = 0;
+  timer.running = false; timer.paused = false; timer.expired = false;
+  render();
+}
 function saveProgress() { try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) {} }
 function bump(map, key, field) {
   const s = map[key] || (map[key] = { answered: 0, right: 0, wrong: 0, firstTry: 0 });
@@ -4254,7 +4263,7 @@ function noteHtml() {
     '<b>Real TMUA questions (' + paperCount + '):</b> all 360 questions from the 2016–2023 and Specimen past papers: 28 written out in full with hints and worked solutions, and 332 shown as the original question images and marked against the official answer key. ' +
     '<b>Mega bank (' + megaCount + '):</b> Paper 1 questions from the Mega TMUA Question Bank across all Paper 1 topics, shown as original question images and marked against the answer key. ' +
     '<b>Practice questions (' + (TOTAL - REAL_QUESTIONS.length) + '):</b> generated on this device, easier than the real papers, and every one has a full worked solution. The 28 written-out real questions also have templates, so <b>New practice question</b> can make endless variants. ' +
-    'Each question has a 3:45 timer. It starts when the question loads and pauses when this tab loses focus. ' +
+    'Each question has an optional 3:45 timer. It starts when the question loads and pauses when this tab loses focus. Use the Timer buttons above to turn it on or off. ' +
     'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>.' +
     '</p></div>';
 }
@@ -4296,6 +4305,10 @@ function setupHtml() {
     h += '<button type="button" class="tmua-seg-btn tmua-diff-btn' + (on ? ' on' : '') + '" data-tmua-diff="' + d[0] + '" aria-pressed="' + on + '"><b>' + d[1] + '</b><span>' + d[2] + ' · ' + n + '</span></button>';
   });
   h += '</div></div>';
+  h += '<div class="tmua-field"><span class="tmua-field-label">Timer</span><div class="tmua-seg" role="radiogroup" aria-label="Timer">' +
+    '<button type="button" role="radio" class="tmua-seg-btn' + (timerEnabled() ? ' on' : '') + '" data-tmua-timer="on" aria-checked="' + timerEnabled() + '"><b>Timer on</b><span>3:45 per question · pauses when this tab loses focus</span></button>' +
+    '<button type="button" role="radio" class="tmua-seg-btn' + (!timerEnabled() ? ' on' : '') + '" data-tmua-timer="off" aria-checked="' + (!timerEnabled()) + '"><b>Timer off</b><span>No timer · work at your own pace</span></button>' +
+    '</div></div>';
   h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><div class="tmua-topic-grid">';
   h += topicCardHtml('all', isReal ? 'All real TMUA questions' : isMega ? 'All Mega bank questions' : 'All practice questions', all.length, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
   TOPICS.forEach(t => {
@@ -4421,7 +4434,7 @@ function timerStartForCurrent() {
   if (timer.qid === qid) return;
   timer.qid = qid; timer.left = TIMER_TOTAL; timer.endsAt = 0;
   timer.running = false; timer.paused = false; timer.expired = false;
-  if (!q) return;
+  if (!q || !timerEnabled()) return;
   timer.running = true; timer.endsAt = Date.now() + TIMER_TOTAL * 1000;
   if (!timerHandle) timerHandle = setInterval(timerTick, 200);
 }
@@ -4430,7 +4443,7 @@ function timerStop() {
   timer.running = false;
 }
 function timerTick() {
-  if (timer.running && !timer.paused && state.current && (state.current.id || state.current.prompt) === timer.qid && !state.solved) {
+  if (timerEnabled() && timer.running && !timer.paused && state.current && (state.current.id || state.current.prompt) === timer.qid && !state.solved) {
     timer.left = Math.max(0, (timer.endsAt - Date.now()) / 1000);
     if (timer.left <= 0) { timerExpire(); return; }
   }
@@ -4460,13 +4473,13 @@ function timerExpire() {
   render();
 }
 function pauseTimer() {
-  if (!state.current || !timer.running || timer.paused || timer.expired) return;
+  if (!timerEnabled() || !state.current || !timer.running || timer.paused || timer.expired) return;
   timer.left = Math.max(0, (timer.endsAt - Date.now()) / 1000);
   timer.running = false; timer.paused = true;
   render();
 }
 function resumeTimer() {
-  if (!state.current || !timer.paused || timer.expired) return;
+  if (!timerEnabled() || !state.current || !timer.paused || timer.expired) return;
   timer.paused = false; timer.running = true; timer.endsAt = Date.now() + Math.max(1, timer.left) * 1000;
   render();
 }
@@ -4492,7 +4505,10 @@ function updateTmuaPresentBar() {
   const bar = document.getElementById('tmuaPresentBar');
   if (!bar || bar.hidden) return;
   const pBtn = bar.querySelector('[data-tmua-pause]');
-  if (pBtn) pBtn.innerHTML = (timer.paused ? 'Resume' : 'Pause') + ' <kbd>P</kbd>';
+  if (pBtn) {
+    pBtn.innerHTML = (timer.paused ? 'Resume' : 'Pause') + ' <kbd>P</kbd>';
+    pBtn.hidden = !timerEnabled();
+  }
   const hBtn = bar.querySelector('#tmuaPresentHint');
   if (hBtn) {
     const q = state.current;
@@ -4522,10 +4538,11 @@ function cardHtml() {
   const q = state.current;
   if (!q) return '<article class="tmua-card"><div class="empty-card inline"><h2>No question yet</h2><p>No question matches this topic and difficulty. Pick another topic or difficulty above.</p></div></article>';
   const t = TOPIC_BY_ID[q.topicId];
-  const paused = timer.paused && !timer.expired;
+  const timerOn = timerEnabled();
+  const paused = timerOn && timer.paused && !timer.expired;
   const isGenerated = q.source !== 'real' && q.source !== 'mega';
   let h = '<article class="tmua-card' + (isGenerated ? ' tmua-card-fake' : ' tmua-card-real') + '" id="tmuaCard" data-board-key="' + esc('TMUA ' + (q.id || q.prompt || '')) + '">';
-  h += '<div class="tmua-timer-bar" aria-hidden="true"><span id="tmuaTimeBar"></span></div>';
+  h += timerOn ? '<div class="tmua-timer-bar" aria-hidden="true"><span id="tmuaTimeBar"></span></div>' : '';
   h += '<div class="tmua-card-top"><div class="tmua-tags">' +
     '<span class="pill pill-topic">' + esc(t ? t.name : 'TMUA') + '</span>' +
     (q.subtopic ? '<span class="pill tmua-sub-pill">' + esc(q.subtopic) + '</span>' : '') +
@@ -4539,8 +4556,10 @@ function cardHtml() {
     (state.review ? '<span class="qstat-chip time-chip">Review</span>' : '') +
     '</div>' +
     '<div class="tmua-card-tools">' +
-      '<span class="tmua-timer-chip' + (timer.expired ? ' is-over' : '') + '" title="Time left for this question (3:45)"><span class="tmua-timer-ico" aria-hidden="true">⏱</span><b id="tmuaTime">' + (timer.expired ? '0:00' : fmtTime(timer.left)) + '</b></span>' +
-      '<button type="button" class="tmua-tool-btn" data-tmua-pause' + ((!timer.running && !timer.paused) ? ' disabled' : '') + '>' + (paused ? 'Resume' : 'Pause') + '</button>' +
+      (timerOn
+        ? '<span class="tmua-timer-chip' + (timer.expired ? ' is-over' : '') + '" title="Time left for this question (3:45)"><span class="tmua-timer-ico" aria-hidden="true">⏱</span><b id="tmuaTime">' + (timer.expired ? '0:00' : fmtTime(timer.left)) + '</b></span>' +
+          '<button type="button" class="tmua-tool-btn" data-tmua-pause' + ((!timer.running && !timer.paused) ? ' disabled' : '') + '>' + (paused ? 'Resume' : 'Pause') + '</button>'
+        : '<span class="tmua-timer-chip" title="The timer is off for TMUA questions.">⏱ Timer off</span>') +
       '<button type="button" class="tmua-tool-btn" data-tmua-whiteboard>Whiteboard</button>' +
       '<button type="button" class="tmua-tool-btn" data-tmua-present>Present</button>' +
       '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Practice question' : q.source === 'real' ? 'Real question' : q.source === 'mega' ? 'Bank question' : 'New practice question') + '</span>' +
@@ -4750,6 +4769,8 @@ document.addEventListener('click', function (e) {
     else if (fam === 'fake' && (state.mode === 'real' || state.mode === 'mega')) setMode('fake');
     return;
   }
+  const timerBtn = t.closest('[data-tmua-timer]');
+  if (timerBtn) { setTimer(timerBtn.getAttribute('data-tmua-timer') === 'on'); return; }
   if (t.closest('[data-tmua-pause]')) {
     if (timer.paused) resumeTimer(); else pauseTimer();
     return;
@@ -4828,7 +4849,7 @@ document.addEventListener('keydown', function (e) {
   if (document.body.classList.contains('tmua-presenting') && !document.body.classList.contains('swb-open')) {
     const k = String(e.key || '').toLowerCase();
     if (e.key === 'ArrowRight' || k === 'n') { e.preventDefault(); nextQuestion(); return; }
-    if (k === 'p') { e.preventDefault(); if (timer.paused) resumeTimer(); else pauseTimer(); return; }
+    if (k === 'p') { e.preventDefault(); if (timerEnabled()) { if (timer.paused) resumeTimer(); else pauseTimer(); } return; }
     if (k === 'w' || k === 'b') { e.preventDefault(); toggleWhiteboard(); return; }
     if (k === 'h') {
       e.preventDefault();
