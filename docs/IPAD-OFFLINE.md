@@ -29,6 +29,15 @@ Every question card has a **Whiteboard** button in its header. The whiteboard is
 - **Input:** Apple Pencil, mouse or a finger draws. Two fingers pan and pinch-zoom.
 - **Saving:** each question has its own board, keyed by question code. Boards are stored under `sigmamath_whiteboard_v3`. Older `sigmamath_web_whiteboard_v1` and `sigmamath_ipad_whiteboard_v2` (and v1) drawings are migrated on first load. Corrupt or incomplete saved items are discarded.
 
+## TMUA preparation
+
+The TMUA section has two separate question sets:
+
+- **Real TMUA questions (360):** all questions from the 2016–2023 and Specimen past papers. 28 are written out in full with hints and worked solutions; 332 are shown as the original question images and marked against the official answer key. Click or tap an image to open the lightbox.
+- **Practice questions (generated):** 330 easier local questions with full worked solutions. The 28 written-out real questions also have parametric templates, used by **New practice question**.
+
+Every question has a **3:45 timer** that starts when the question loads. **Pause** stops it and hides the question and options. The timer also pauses automatically when the tab or window loses focus. Each question card has **Whiteboard** and **Present** buttons, and the whiteboard opens beside the current TMUA question.
+
 ## Settings
 
 The gear button in the top bar uses the same `.icon-btn` style as the theme button. The dialog uses the site's colour tokens, display and body fonts and card shadow, and works in light and dark themes.

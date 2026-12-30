@@ -71,7 +71,7 @@ function screenToN(x, y) {
 
 /* ---------- question lookup ---------- */
 function currentCard() {
-  var sels = ['#questionHost .qcard', '#revisitCardHost .qcard', '#testQuestionHost .qcard', '#problemHost .qcard', '#tmuaHost .qcard'];
+  var sels = ['#questionHost .qcard', '#revisitCardHost .qcard', '#testQuestionHost .qcard', '#problemHost .qcard', '#tmuaHost #tmuaCard', '#tmuaHost .qcard'];
   for (var i = 0; i < sels.length; i++) {
     var els = document.querySelectorAll(sels[i]);
     for (var j = 0; j < els.length; j++) {
@@ -82,6 +82,8 @@ function currentCard() {
 }
 function keyForCard(card) {
   if (!card) return 'board';
+  var boardKey = card.getAttribute && card.getAttribute('data-board-key');
+  if (boardKey) return boardKey;
   var code = card.querySelector('.qcode');
   var name = code && code.textContent ? code.textContent.trim() : '';
   if (!name) {
@@ -826,7 +828,8 @@ function renderQuestionPane(card) {
   if (clone.removeAttribute) clone.removeAttribute('id');
   clone.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
   var drop = ['.qcard-head', '.q-watermark', '.answer-box', '.qactions', '.hint-box', '.example-box', '.mistake-box',
-    '.qpart-actions', '.qpart-tools', '.solution', '.answer-panel', '.mark-panel', '.kbd-hints', '.graph-tools', '.qpart-head'];
+    '.qpart-actions', '.qpart-tools', '.solution', '.answer-panel', '.mark-panel', '.kbd-hints', '.graph-tools', '.qpart-head',
+    '.tmua-card-top', '.tmua-timer-bar', '.tmua-paused'];
   drop.forEach(function (sel) { clone.querySelectorAll(sel).forEach(function (el) { el.remove(); }); });
   clone.querySelectorAll('button,input,select,textarea,script,noscript').forEach(function (el) { el.remove(); });
   clone.querySelectorAll('.qcard-head').forEach(function (el) { el.remove(); });

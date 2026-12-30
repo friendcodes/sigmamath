@@ -1819,3 +1819,51 @@ body.presenting .qcard .example-box .answer-panel { display: block !important; }
 .present-bar-btn[aria-pressed="true"] { background: var(--pure-soft); border-color: var(--pure); color: var(--pure-ink); }
 .present-bar-btn:disabled { opacity: 0.5; cursor: default; }
 .present-bar-btn:disabled:hover { background: var(--surface); }
+
+/* TMUA: real vs practice sets, 3:45 timer, pause and present mode */
+.tmua-family-seg .tmua-real-opt.on { background: var(--good); border-color: var(--good); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.tmua-family-seg .tmua-real-opt.on span { color: rgba(255, 255, 255, 0.9); }
+.tmua-fake-pill { background: var(--surface-2); color: var(--ink-2); border-color: var(--line-strong); }
+.tmua-card-real { border-left: 6px solid var(--good); }
+.tmua-card-fake { border-left: 6px solid var(--pure); }
+.tmua-card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.tmua-timer-bar { height: 6px; margin: -6px 0 14px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.tmua-timer-bar span { display: block; height: 100%; width: 100%; background: var(--good); border-radius: 99px; transition: width 0.2s linear; }
+.tmua-timer-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; border: 2px solid var(--line-strong); background: var(--surface-2); color: var(--ink); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.tmua-timer-chip.is-low, .tmua-timer-chip.is-over { border-color: var(--bad); color: var(--bad); background: var(--bad-soft); }
+.tmua-timer-ico { font-size: 0.85rem; }
+.tmua-tool-btn { cursor: pointer; padding: 5px 10px; border-radius: 99px; border: 2px solid var(--ink-border); background: var(--surface); color: var(--ink-2); font: 700 0.78rem var(--sans); line-height: 1.2; box-shadow: 2px 2px 0 var(--shadow-ink); }
+.tmua-tool-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.tmua-tool-btn:disabled { opacity: 0.5; cursor: default; box-shadow: none; }
+.tmua-paused { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 16px; text-align: center; border: 2px dashed var(--line-strong); border-radius: 18px; background: var(--surface-2); }
+.tmua-paused b { font-family: var(--display); font-size: 1.25rem; color: var(--ink); }
+.tmua-paused p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+body.tmua-presenting { overflow: auto; background: var(--paper); }
+body.tmua-presenting .sidebar,
+body.tmua-presenting .topbar,
+body.tmua-presenting .foot,
+body.tmua-presenting .tmua-panel,
+body.tmua-presenting .tmua-bar,
+body.tmua-presenting .tmua-card-top,
+body.tmua-presenting .tmua-timer-bar,
+body.tmua-presenting .tmua-hint-list,
+body.tmua-presenting .tmua-solution-gate,
+body.tmua-presenting .tmua-solution,
+body.tmua-presenting .mc-feedback,
+body.tmua-presenting .mc-actions { display: none !important; }
+body.tmua-presenting .main { margin-left: 0 !important; }
+body.tmua-presenting .view { max-width: none; padding: 72px clamp(16px, 5vw, 72px) 56px; }
+body.tmua-presenting .tmua-page { gap: 0; }
+body.tmua-presenting .tmua-card { border: 0; border-left: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 0; }
+body.tmua-presenting .tmua-card .qprompt { font-size: clamp(1.2rem, 2.2vw, 1.7rem); line-height: 1.5; }
+body.tmua-presenting .tmua-qimg img { max-width: 1100px; }
+body.tmua-presenting .tmua-img-opts { gap: 12px; }
+body.tmua-presenting .tmua-img-opt { padding: 12px 18px 12px 12px; font-size: 1.05rem; }
+body.tmua-presenting .mc-options { gap: 12px; }
+body.tmua-presenting .mc-option { padding: 14px 16px; font-size: 1.05rem; }
+@media (max-width: 640px) {
+  .tmua-card-tools { width: 100%; margin-left: 0; }
+  .tmua-tool-btn { padding: 7px 11px; min-height: 36px; }
+  body.tmua-presenting .view { padding: 64px 14px 40px; }
+}

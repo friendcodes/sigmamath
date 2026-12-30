@@ -1583,143 +1583,9 @@ function buildReal(entry, idx) {
 
 /* Real questions from the uploaded TMUA Practice Questions sheet.
    The sheet gives no year or paper number for them, so none is claimed. */
+/* The 360 real TMUA questions from the 2016-2023 and Specimen past papers.
+   28 are written out in full (2016-2020); the other 332 are added as page images below. */
 const REAL_QUESTIONS = [
-  {
-    topicId: 'coord', subtopicId: 'coord-lines', difficulty: 5,
-    prompt: 'Find the area of the finite triangular region bounded by the three lines $y = \\frac{1}{2}x + 8$, $y = -x + 8$ and $y = -\\frac{1}{4}x + 3$.',
-    correct: '\\frac{100}{3}',
-    wrongs: ['\\frac{25}{3}', '\\frac{25\\sqrt{17}}{3}', '\\frac{100}{9}', '\\frac{100\\sqrt{10}}{9}', '\\frac{100\\sqrt{17}}{3}'],
-    hints: [
-      { text: 'Two of the lines meet at $(0, 8)$. Check that this point is not on the third line. Then the third line contains the side opposite $(0, 8)$.' },
-      { text: 'Find the two points where $y = -\\frac{1}{4}x + 3$ meets the other two lines. These two points are the ends of a base on that line.', tex: 'y = \\tfrac{1}{2}x + 8 \\;\\cap\\; y = -\\tfrac{1}{4}x + 3, \\qquad y = -x + 8 \\;\\cap\\; y = -\\tfrac{1}{4}x + 3' },
-      { text: 'Use area $= \\frac{1}{2} \\times \\text{base} \\times \\text{height}$. The height is the perpendicular distance from $(0, 8)$ to $x + 4y - 12 = 0$, which is $\\frac{|0 + 32 - 12|}{\\sqrt{1 + 16}}$.' },
-    ],
-    steps: [
-      { lead: 'Find the vertex $A$ where $y = \\frac{1}{2}x + 8$ meets $y = -x + 8$. Subtracting gives $\\frac{3}{2}x = 0$, so $x = 0$ and $y = 8$.', tex: 'A(0, 8)' },
-      { lead: 'Find the other two vertices on the third line. For $\\frac{1}{2}x + 8 = -\\frac{1}{4}x + 3$, $x = -\\frac{20}{3}$ and $y = \\frac{14}{3}$. For $-x + 8 = -\\frac{1}{4}x + 3$, $x = \\frac{20}{3}$ and $y = \\frac{4}{3}$.', tex: 'B\\left(-\\frac{20}{3}, \\frac{14}{3}\\right), \\qquad C\\left(\\frac{20}{3}, \\frac{4}{3}\\right)' },
-      { lead: 'Take $BC$ as the base. The difference in $x$ is $\\frac{40}{3}$ and the difference in $y$ is $-\\frac{10}{3}$.', tex: 'BC = \\sqrt{\\left(\\frac{40}{3}\\right)^{2} + \\left(\\frac{10}{3}\\right)^{2}} = \\frac{10\\sqrt{17}}{3}' },
-      { lead: 'The third line is $x + 4y - 12 = 0$. The height is the distance from $A(0, 8)$ to it.', tex: 'h = \\frac{|0 + 4(8) - 12|}{\\sqrt{1^{2} + 4^{2}}} = \\frac{20}{\\sqrt{17}}' },
-      { lead: 'Multiply. The $\\sqrt{17}$ cancels.', tex: '\\text{Area} = \\frac{1}{2} \\times \\frac{10\\sqrt{17}}{3} \\times \\frac{20}{\\sqrt{17}} = \\frac{100}{3}' },
-    ],
-  },
-  {
-    topicId: 'number', subtopicId: 'num-primes', difficulty: 5,
-    prompt: 'Let $f(n) = n!$ where $n$ is a positive integer. For which one of the following values of $n$ does $f(n)$ have exactly $2023$ trailing zeroes?',
-    correct: '8106', wrongs: ['7992', '7999', '8000', '8113', '\\text{There is no such value of } n'],
-    hints: [
-      { text: 'A trailing zero comes from a factor $10 = 2 \\times 5$. In $n!$ there are always more factors of $2$ than of $5$, so count the factors of $5$ only.' },
-      { text: 'Count multiples of $5$, then multiples of $25$, then $125$, and so on, and add them.', tex: 'Z(n) = \\left\\lfloor \\frac{n}{5} \\right\\rfloor + \\left\\lfloor \\frac{n}{25} \\right\\rfloor + \\left\\lfloor \\frac{n}{125} \\right\\rfloor + \\left\\lfloor \\frac{n}{625} \\right\\rfloor + \\left\\lfloor \\frac{n}{3125} \\right\\rfloor' },
-      { text: 'Work backwards too: estimate $n \\approx \\frac{2023 \\times 5}{?}$. Since $\\frac{1}{5} + \\frac{1}{25} + \\cdots = \\frac{1}{4}$, about $2023 \\times 4 \\approx 8100$ is a good first guess. Check near it.' },
-    ],
-    steps: [
-      { lead: 'Trailing zeroes are pairs of factors $2 \\times 5$. Factors of $2$ are plentiful, so the number of zeroes is the number of factors of $5$ in $n!$.', tex: 'Z(n) = \\sum_{k \\ge 1} \\left\\lfloor \\frac{n}{5^{k}} \\right\\rfloor' },
-      { lead: 'For $n = 8106$: $1621$ multiples of $5$, $324$ of $25$, $64$ of $125$, $12$ of $625$, $2$ of $3125$.', tex: '1621 + 324 + 64 + 12 + 2 = 2023' },
-      { lead: 'Check the other options the same way.', tex: 'Z(7992) = 1994,\\quad Z(7999) = 1995,\\quad Z(8000) = 1998,\\quad Z(8113) = 2024' },
-      { lead: 'The count rises by 1 at each multiple of $5$ and jumps at multiples of $25$ and higher. It equals $2023$ for $8105 \\le n \\le 8109$, so $8106$ is a valid value.', tex: 'Z(8106) = 2023' },
-    ],
-  },
-  {
-    topicId: 'logic', subtopicId: 'logic-err', difficulty: 5, paper: 'Paper 2',
-    prompt: 'A student attempts to solve two equations. Problem 1: solve $\\sin x = \\cos x$ for $0 \\le x \\le 2\\pi$. The student divides by $\\cos x$ to get $\\tan x = 1$, so $x = \\frac{\\pi}{4}, \\frac{5\\pi}{4}$. Problem 2: solve $\\sin x \\sin 2x = \\cos x \\cos 2x$ for $0 \\le x \\le 2\\pi$. The student divides by $\\cos x \\cos 2x$ to get $\\tan x \\tan 2x = 1$, then $\\tan x \\cdot \\frac{2\\tan x}{1 - \\tan^{2}x} = 1$, so $3\\tan^{2}x = 1$ and $x = \\frac{\\pi}{6}, \\frac{5\\pi}{6}, \\frac{7\\pi}{6}, \\frac{11\\pi}{6}$. Which statement is correct?',
-    correct: '\\text{Problem 1 is correct, but the student missed some solutions of Problem 2}',
-    wrongs: [
-      '\\text{Both problems are correct}',
-      '\\text{Problem 1 is correct, but the student has too many solutions for Problem 2}',
-      '\\text{Problem 2 is correct, but the student has too many solutions for Problem 1}',
-      '\\text{Problem 2 is correct, but the student missed some solutions of Problem 1}',
-      '\\text{Both problems are wrong because the student missed solutions}',
-      '\\text{Both problems are wrong because the student has too many solutions}',
-    ],
-    hints: [
-      { text: 'Dividing by an expression is only safe when that expression is not zero. Check what happens where $\\cos x = 0$, or where $\\cos x \\cos 2x = 0$.' },
-      { text: 'In Problem 1, at $x = \\frac{\\pi}{2}$ we have $\\cos x = 0$ but $\\sin x = 1$, so $x = \\frac{\\pi}{2}$ is not a solution. No solution is lost by dividing.' },
-      { text: 'Do not divide in Problem 2. Move everything to one side and use the addition formula for $\\cos(A + B)$.' },
-    ],
-    steps: [
-      { lead: 'Check Problem 1. Dividing by $\\cos x$ could only lose solutions with $\\cos x = 0$. At $x = \\frac{\\pi}{2}$ and $x = \\frac{3\\pi}{2}$, $\\sin x = \\pm 1 \\ne 0$, so these are not solutions. The two answers $\\frac{\\pi}{4}$ and $\\frac{5\\pi}{4}$ are all the solutions. Problem 1 is correct.', tex: '\\sin x = \\cos x \\iff \\tan x = 1, \\quad x = \\frac{\\pi}{4}, \\frac{5\\pi}{4}' },
-      { lead: 'Rewrite Problem 2 without dividing.', tex: '\\cos x \\cos 2x - \\sin x \\sin 2x = 0 \\iff \\cos(x + 2x) = 0' },
-      { lead: 'Solve $\\cos 3x = 0$ for $0 \\le x \\le 2\\pi$. Then $3x = \\frac{\\pi}{2} + k\\pi$, so $x = \\frac{\\pi}{6} + \\frac{k\\pi}{3}$ for $k = 0, 1, 2, 3, 4, 5$.', tex: 'x = \\frac{\\pi}{6},\\ \\frac{\\pi}{2},\\ \\frac{5\\pi}{6},\\ \\frac{7\\pi}{6},\\ \\frac{3\\pi}{2},\\ \\frac{11\\pi}{6}' },
-      { lead: 'The attempt found only four of the six solutions. The two missing ones, $x = \\frac{\\pi}{2}$ and $x = \\frac{3\\pi}{2}$, are where $\\cos x \\cos 2x = 0$, so the division lost them. Therefore Problem 1 is correct and Problem 2 has too few solutions (it missed some).', tex: '\\text{Answer: Problem 1 correct; Problem 2 missed some solutions}' },
-    ],
-  },
-  {
-    topicId: 'functions', subtopicId: 'func-graphs', difficulty: 5,
-    prompt: 'The graph of the equation $\\tan(x^{2} + y^{2}) = 1$ is shown in which one of the following diagrams?',
-    correct: svgRings(radiiSqrt()), wrongs: [svgRings([1, 2, 3, 4]), svgRings(radiiSqrt().slice(0, 3)), svgRings([1, 2, 3, 4].map(k => k * Math.sqrt(Math.PI / 4))), svgRings(radiiStep())],
-    hints: [
-      { text: 'Let $u = x^{2} + y^{2}$. Solve $\\tan u = 1$ for $u \\ge 0$.' },
-      { text: 'The first solution is $u = \\frac{\\pi}{4}$, and the next is $u = \\frac{\\pi}{4} + \\pi$. Each value of $u$ gives a circle $x^{2} + y^{2} = u$ with radius $\\sqrt{u}$.' },
-      { text: 'Check the first radius: $\\sqrt{\\frac{\\pi}{4}} \\approx 0.89$. Then check the gaps: the radii grow like $\\sqrt{k}$, so the rings get closer together as you move out.' },
-    ],
-    steps: [
-      { lead: 'Solve $\\tan u = 1$ for $u \\ge 0$.', tex: 'u = \\frac{\\pi}{4} + k\\pi, \\quad k = 0, 1, 2, \\dots' },
-      { lead: 'Replace $u$ by $x^{2} + y^{2}$. Each value of $k$ gives a circle centred at the origin.', tex: 'x^{2} + y^{2} = \\frac{\\pi}{4} + k\\pi \\;\\Longrightarrow\\; r = \\sqrt{\\frac{\\pi}{4} + k\\pi}' },
-      { lead: 'The radii are $\\sqrt{\\frac{\\pi}{4}} \\approx 0.89$, $\\sqrt{\\frac{5\\pi}{4}} \\approx 1.98$, $\\sqrt{\\frac{9\\pi}{4}} \\approx 2.66$, and so on. They are not equally spaced: gaps shrink. There is no circle of radius $0$, and the smallest circle is not at the origin. The matching diagram has five rings with the smallest near the centre, and the gaps get smaller outwards.', tex: 'r = \\sqrt{\\frac{\\pi}{4} + k\\pi}, \\quad k = 0, 1, 2, \\dots' },
-    ],
-  },
-  {
-    topicId: 'geometry', subtopicId: 'geo-angles', difficulty: 5,
-    prompt: 'The triangle $ABC$ is isosceles with $AB = AC$. The circle with diameter $AB$ intersects the straight line through $B$ and $C$ at the point $P$ (other than $B$). What is the ratio $BC : BP$?',
-    correct: '2 : 1', wrongs: ['1 : 2', '\\sqrt{2} : 2', '1 : 1', '2 : \\sqrt{2}', '\\text{The ratio cannot be determined}'],
-    hints: [
-      { text: 'Join $A$ to $P$. Angle $APB$ is the angle in a semicircle.' },
-      { text: 'So $AP$ is perpendicular to $BC$: it is the altitude from $A$ to the base $BC$.' },
-      { text: 'In a triangle with $AB = AC$, the altitude from $A$ meets $BC$ at its midpoint. So where is $P$ on $BC$?' },
-    ],
-    steps: [
-      { lead: 'Join $A$ to $P$. The angle in a semicircle is a right angle, so $\\angle APB = 90^\\circ$ and $AP \\perp BC$.', tex: '\\angle APB = 90^\\circ' },
-      { lead: 'In the isosceles triangle $AB = AC$, the altitude from $A$ bisects the base $BC$. So $P$ is the midpoint of $BC$.', tex: 'BP = PC = \\frac{1}{2} BC' },
-      { lead: 'Divide $BC$ by $BP$.', tex: 'BC : BP = BC : \\frac{BC}{2} = 2 : 1' },
-    ],
-  },
-  {
-    topicId: 'coord', subtopicId: 'coord-circles', difficulty: 5,
-    prompt: 'Circle $C_1$ has equation $(x + 7)^{2} + (y - 6)^{2} = 9$. Circle $C_2$ has equation $(x - 5)^{2} + (y + 10)^{2} = 49$. The lines $L_1$ and $L_2$ are the two common tangents that do not cross between the circles. The point $P$ is the intersection of $L_1$ and $L_2$. What are the coordinates of $P$?',
-    correct: '(-16, 18)', wrongs: ['(-10, 10)', '(-13, 14)', '(-19, 22)', '(-22, 26)', '(16, -18)'],
-    hints: [
-      { text: 'By symmetry, $P$ lies on the line through the two centres. Find the centres and radii first.' },
-      { text: 'From $P$, the two tangents to each circle have equal length. The right triangles at the points of contact are similar, so $PO_1 : PO_2$ equals the ratio of the radii, $3 : 7$.' },
-      { text: 'The centres are $O_1(-7, 6)$ and $O_2(5, -10)$. Their distance is $20$. $P$ is outside the segment $O_1O_2$, on the side of $O_1$, so $PO_1 = \\frac{3}{7 - 3} \\times 20 = 15$.' },
-    ],
-    steps: [
-      { lead: 'Read off the centres and radii.', tex: 'O_1(-7, 6),\\ r_1 = 3; \\qquad O_2(5, -10),\\ r_2 = 7' },
-      { lead: 'The tangent lengths from $P$ to a circle are equal, and the radii at the contact points are perpendicular to the tangents. So the two right triangles $PO_1T_1$ and $PO_2T_2$ are similar.', tex: '\\frac{PO_1}{PO_2} = \\frac{r_1}{r_2} = \\frac{3}{7}' },
-      { lead: 'The distance between the centres is $\\sqrt{12^{2} + 16^{2}} = 20$. Since $PO_2 - PO_1 = 20$ and $PO_1 : PO_2 = 3 : 7$, we get $PO_1 = 15$ and $PO_2 = 35$.', tex: 'O_1O_2 = \\sqrt{(5 + 7)^{2} + (-10 - 6)^{2}} = 20' },
-      { lead: 'The point $P$ is on the line from $O_2$ through $O_1$, extended past $O_1$. The vector from $O_2$ to $O_1$ is $(-12, 16)$, and $P = O_1 + \\frac{15}{20}(-12, 16)$.', tex: 'P = (-7, 6) + \\frac{3}{4}(-12, 16) = (-7 - 9,\\ 6 + 12) = (-16, 18)' },
-    ],
-  },
-  {
-    topicId: 'inequalities', subtopicId: 'ineq-mod', difficulty: 5,
-    prompt: 'Which one of the following expressions is equivalent to $\\max\\{x, y\\}$ for all real numbers $x$ and $y$?',
-    correct: '\\frac{x + y}{2} + \\frac{|x - y|}{2}',
-    wrongs: ['\\frac{|x| + |y|}{2} + \\frac{|x - y|}{2}', '\\frac{|x + y|}{2} + \\frac{|x - y|}{2}', '\\frac{|x + y|}{2} - \\frac{|x - y|}{2}', '\\frac{x + y}{2} - \\frac{|x - y|}{2}', '\\frac{x + y}{2} - \\frac{x - y}{2}'],
-    hints: [
-      { text: 'Split into two cases: $x \\ge y$ and $x < y$. In each case decide what $|x - y|$ equals.' },
-      { text: 'If $x \\ge y$, then $|x - y| = x - y$. The expression must give $x$ in this case. If $x < y$, it must give $y$.' },
-      { text: 'Test the options with $x = 3, y = 1$ (answer must be 3) and with $x = 1, y = 3$ (answer must be 3).' },
-    ],
-    steps: [
-      { lead: 'Case $x \\ge y$: then $|x - y| = x - y$. Test the expression $\\frac{x + y}{2} + \\frac{|x - y|}{2}$.', tex: '\\frac{x + y}{2} + \\frac{x - y}{2} = \\frac{2x}{2} = x = \\max\\{x, y\\}' },
-      { lead: 'Case $x < y$: then $|x - y| = y - x$. The same expression gives:', tex: '\\frac{x + y}{2} + \\frac{y - x}{2} = \\frac{2y}{2} = y = \\max\\{x, y\\}' },
-      { lead: 'It works in both cases. The similar expression with a minus sign gives $\\min\\{x, y\\}$. Checking $x = 3, y = 1$ rules out the options with $|x + y|$ or $|x| + |y|$.', tex: '\\max\\{x, y\\} = \\frac{x + y + |x - y|}{2}' },
-    ],
-  },
-  {
-    topicId: 'coord', subtopicId: 'coord-circles', difficulty: 5,
-    prompt: 'Circle $C_1$ has equation $x^{2} + \\left(y - 4c^{2} - \\frac{1}{4}\\right)^{2} = \\frac{c^{2}}{4}$, where $c$ is a constant with $c > \\frac{1}{4}$. Curve $C_2$ has equation $y = x^{2}$. Find the shortest distance between $C_1$ and $C_2$.',
-    correct: '\\frac{3c}{2}', wrongs: ['0', 'c - \\frac{1}{2}', 'c', '\\frac{3c}{2} - \\frac{1}{4}', '\\frac{9c^{2}}{4} - \\frac{1}{4}', '16c^{2}'],
-    hints: [
-      { text: 'The centre of $C_1$ is $O\\left(0, 4c^{2} + \\frac{1}{4}\\right)$ and its radius is $\\frac{c}{2}$. The shortest distance is the smallest distance from $O$ to the parabola, minus the radius.' },
-      { text: 'For a point $(x, x^{2})$ on the parabola, write the square of its distance from $O$.', tex: 'D^{2} = x^{2} + \\left(x^{2} - 4c^{2} - \\frac{1}{4}\\right)^{2}' },
-      { text: 'Put $u = x^{2} \\ge 0$ and complete the square in $u$. Check that the best $u$ is in the allowed range $u \\ge 0$. Then subtract the radius.' },
-    ],
-    steps: [
-      { lead: 'The centre is $O\\left(0, h\\right)$ with $h = 4c^{2} + \\frac{1}{4}$, and the radius is $\\frac{c}{2}$.', tex: 'O\\left(0, 4c^{2} + \\tfrac{1}{4}\\right), \\quad r = \\frac{c}{2}' },
-      { lead: 'Let $(x, x^{2})$ be a point on the parabola. Its squared distance from $O$ is', tex: 'D^{2} = x^{2} + \\left(x^{2} - h\\right)^{2}' },
-      { lead: 'Put $u = x^{2} \\ge 0$. Then $D^{2} = u + (u - h)^{2} = u^{2} + (1 - 2h)u + h^{2}$. This quadratic in $u$ is smallest when $u = h - \\frac{1}{2} = 4c^{2} - \\frac{1}{4}$, which is positive because $c > \\frac{1}{4}$.', tex: 'D^{2}_{\\min} = h - \\frac{1}{4} = 4c^{2}' },
-      { lead: 'So the smallest distance from $O$ to the parabola is $\\sqrt{4c^{2}} = 2c$. Subtract the radius of the circle to get the gap between the circle and the parabola.', tex: 'd = 2c - \\frac{c}{2} = \\frac{3c}{2}' },
-    ],
-  },
   {
     topicId: 'diff', subtopicId: 'diff-poly', difficulty: 5, year: 2016, paper: 'Paper 1', qnum: 15,
     prompt: 'The least possible value of the gradient of the curve $y = (2x + a)(x - 2a)^{2}$ at the point where $x = 1$, as $a$ varies, is',
@@ -4000,8 +3866,6 @@ function buildBank() {
     const seen = new Set();
     const base = hashStr(t.id);
     const target = t.count + REAL_QUESTIONS.filter(e => e.topicId === t.id).length;
-    const warmQuota = Math.max(1, Math.round(t.count * 0.15));
-    const examTarget = target - warmQuota;
     let made = 0, attempt = 0;
     REAL_QUESTIONS.forEach((entry, i) => {
       if (entry.topicId !== t.id) return;
@@ -4053,27 +3917,20 @@ function buildBank() {
       used[ti]++; made++; subCount[type.sub.id] = (subCount[type.sub.id] || 0) + 1;
       return true;
     };
-    // 1. Fill most of the topic with exam-style questions (level 4-5).
+    // Generated practice questions are local warmup questions (level 1-3) with full worked solutions.
     let examFail = types.map(() => 0), examDead = types.map(() => false);
     let warmFail = types.map(() => 0), warmDead = types.map(() => false);
     let guard = 0;
-    while (made < examTarget && attempt < cap && guard++ < 400000) {
-      if (!step(allIdx, true)) break;
-    }
-    // 2. Fill the small warmup share (level 1-3), preferring the original warmup templates.
-    const warmIdx = allIdx.filter(i => weights[i] <= 1);
-    const warmPool = warmIdx.length ? warmIdx : allIdx;
-    warmFail = types.map(() => 0); warmDead = types.map(() => false);
-    guard = 0;
-    while (made < target && attempt < cap && guard++ < 200000) {
-      if (!step(warmPool, false)) break;
-    }
-    // 3. Safety fill: any question if a slot is still empty.
-    warmFail = types.map(() => 0); warmDead = types.map(() => false);
-    guard = 0;
-    while (made < target && attempt < cap && guard++ < 200000) {
+    while (made < target && attempt < cap && guard++ < 400000) {
       if (!step(allIdx, false)) break;
-      if (!step(allIdx, true)) break;
+    }
+    // Safety fill: if easy templates run out, allow any generated question.
+    if (made < target) {
+      warmFail = types.map(() => 0); warmDead = types.map(() => false);
+      guard = 0;
+      while (made < target && attempt < cap && guard++ < 200000) {
+        if (!step(allIdx, true)) break;
+      }
     }
   });
   return bank;
@@ -4150,12 +4007,16 @@ function fixCount(topicId, subtopicId) {
 
 /* ---------- view state and rendering ---------- */
 const state = {
-  topic: 'all', subtopic: 'all', mode: 'bank', diff: 'all',
+  topic: 'all', subtopic: 'all', mode: 'real', diff: 'all',
   current: null, bankPos: 0,
   wrongPicks: [], solved: false, correctNow: false,
   hintsShown: 0, solutionOpen: false, revealed: 1,
   review: false, reviewPos: 0,
 };
+/* Per-question timer: 3 minutes 45 seconds, like one TMUA question. */
+const TIMER_TOTAL = 225;
+const timer = { qid: null, left: TIMER_TOTAL, endsAt: 0, running: false, paused: false, expired: false };
+let timerHandle = null;
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const ICON_BULB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2v.1h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -4167,8 +4028,14 @@ function subtopicName(topicId, subId) {
   return s ? s.name : '';
 }
 function inDiff(q) { const d = q.difficulty || 2; return state.diff === 'all' || (state.diff === 'warm' ? d <= 3 : d === Number(state.diff)); }
-function bankList() {
+function familyList() {
   const all = buildBank().filter(inDiff);
+  if (state.mode === 'real') return all.filter(q => q.source === 'real');
+  if (state.mode === 'fake') return all.filter(q => q.source === 'bank');
+  return [];
+}
+function bankList() {
+  const all = familyList();
   if (state.topic === 'all') return all;
   return all.filter(q => q.topicId === state.topic && (state.subtopic === 'all' || q.subtopicId === state.subtopic));
 }
@@ -4176,6 +4043,7 @@ function bankList() {
 function resetQuestionState() {
   state.wrongPicks = []; state.solved = false; state.correctNow = false;
   state.hintsShown = 0; state.solutionOpen = false; state.revealed = 1;
+  timer.qid = null;
 }
 function ensureCurrent() {
   if (state.review) {
@@ -4187,7 +4055,7 @@ function ensureCurrent() {
     }
   }
   if (state.current) return;
-  if (state.mode === 'bank') {
+  if (state.mode === 'real' || state.mode === 'fake') {
     const list = bankList();
     if (!list.length) { state.current = null; return; }
     if (state.bankPos >= list.length) state.bankPos = 0;
@@ -4366,11 +4234,11 @@ function heroHtml() {
     '</div></header>';
 }
 function noteHtml() {
-  return '<div class="tmua-note-card"><span class="tmua-note-tag">About the questions</span><p>' +
-    '<b>Real questions:</b> <b>' + REAL_QUESTIONS.length + ' questions</b>. All <b>360</b> questions from the uploaded TMUA 2016–2023 and Specimen past-paper PDF are here: 28 written out in full with hints and worked solutions, and 332 shown as the original question images and marked against the official answer key. The other 8 come from an earlier practice sheet. ' +
-    '<b>Original questions:</b> the other <b>' + (TOTAL - REAL_QUESTIONS.length) + ' questions</b> are written in the style of TMUA Paper 1 (Applications of Mathematical Knowledge) and Paper 2 (Mathematical Reasoning), using the 2026–27 content specification and the topic list of the 2016–2023 past papers. ' +
-    '<b>Fresh questions:</b> the 28 written-out real questions also each have a random template, so <b>New question</b> mode can make endless versions of them. ' +
-    'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>. Most are exam style (levels 4–5) and need two or more steps; the rest are warmup (levels 1–3).' +
+  return '<div class="tmua-note-card"><span class="tmua-note-tag">Real vs practice</span><p>' +
+    '<b>Real TMUA questions (' + REAL_QUESTIONS.length + '):</b> all 360 questions from the 2016–2023 and Specimen past papers: 28 written out in full with hints and worked solutions, and 332 shown as the original question images and marked against the official answer key. ' +
+    '<b>Practice questions (' + (TOTAL - REAL_QUESTIONS.length) + '):</b> generated on this device, easier than the real papers, and every one has a full worked solution. The 28 written-out real questions also have templates, so <b>New practice question</b> can make endless variants. ' +
+    'Each question has a 3:45 timer. It starts when the question loads and pauses when this tab loses focus. ' +
+    'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>.' +
     '</p></div>';
 }
 function topicCardHtml(id, name, count, meta, fixes) {
@@ -4383,22 +4251,32 @@ function topicCardHtml(id, name, count, meta, fixes) {
 }
 function setupHtml() {
   const full = buildBank();
-  const all = full.filter(inDiff);
+  const isReal = state.mode === 'real';
+  const realAll = full.filter(q => q.source === 'real');
+  const fakeAll = full.filter(q => q.source === 'bank');
+  const family = isReal ? realAll : fakeAll;
+  const all = family.filter(inDiff);
   let h = '<section class="tmua-setup">';
-  h += '<div class="tmua-field"><span class="tmua-field-label">Question source</span><div class="tmua-seg" role="radiogroup" aria-label="Question source">' +
-    '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'bank' ? ' on' : '') + '" data-tmua-mode="bank" aria-checked="' + (state.mode === 'bank') + '"><b>Question bank</b><span>' + all.length + ' questions, sorted by subtopic</span></button>' +
-    '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'fresh' ? ' on' : '') + '" data-tmua-mode="fresh" aria-checked="' + (state.mode === 'fresh') + '"><b>New question</b><span>Fresh numbers every time, same question types</span></button>' +
+  h += '<div class="tmua-field"><span class="tmua-field-label">Question set</span><div class="tmua-seg tmua-family-seg" role="radiogroup" aria-label="Question set">' +
+    '<button type="button" role="radio" class="tmua-seg-btn tmua-real-opt' + (isReal ? ' on' : '') + '" data-tmua-family="real" aria-checked="' + isReal + '"><b>Real TMUA questions</b><span>' + realAll.length + ' official past-paper questions · 2016–2023 and Specimen</span></button>' +
+    '<button type="button" role="radio" class="tmua-seg-btn tmua-fake-opt' + (!isReal ? ' on' : '') + '" data-tmua-family="fake" aria-checked="' + (!isReal) + '"><b>Practice questions (generated)</b><span>' + fakeAll.length + ' local questions · full worked solutions · easier</span></button>' +
     '</div></div>';
+  if (!isReal) {
+    h += '<div class="tmua-field"><span class="tmua-field-label">Practice mode</span><div class="tmua-seg" role="radiogroup" aria-label="Practice mode">' +
+      '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'fake' ? ' on' : '') + '" data-tmua-mode="fake" aria-checked="' + (state.mode === 'fake') + '"><b>Practice bank</b><span>' + fakeAll.length + ' local questions, sorted by subtopic</span></button>' +
+      '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'fresh' ? ' on' : '') + '" data-tmua-mode="fresh" aria-checked="' + (state.mode === 'fresh') + '"><b>New practice question</b><span>Fresh numbers every time from the question templates</span></button>' +
+      '</div></div>';
+  }
   h += '<div class="tmua-field"><span class="tmua-field-label">Difficulty</span><div class="tmua-diff-picks" role="group" aria-label="Difficulty">';
   const diffs = [['all', 'All levels', 'Mixed'], ['warm', 'Warmup', 'Level 1–3'], ['4', 'Level 4', 'Exam style'], ['5', 'Level 5', 'Exam style']];
   diffs.forEach(d => {
     const on = state.diff === d[0];
-    const n = d[0] === 'all' ? full.length : d[0] === 'warm' ? full.filter(q => (q.difficulty || 2) <= 3).length : full.filter(q => (q.difficulty || 2) === Number(d[0])).length;
+    const n = d[0] === 'all' ? family.length : d[0] === 'warm' ? family.filter(q => (q.difficulty || 2) <= 3).length : family.filter(q => (q.difficulty || 2) === Number(d[0])).length;
     h += '<button type="button" class="tmua-seg-btn tmua-diff-btn' + (on ? ' on' : '') + '" data-tmua-diff="' + d[0] + '" aria-pressed="' + on + '"><b>' + d[1] + '</b><span>' + d[2] + ' · ' + n + '</span></button>';
   });
   h += '</div></div>';
   h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><div class="tmua-topic-grid">';
-  h += topicCardHtml('all', 'Mixed practice', all.length, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
+  h += topicCardHtml('all', isReal ? 'All real TMUA questions' : 'All practice questions', all.length, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
   TOPICS.forEach(t => {
     h += topicCardHtml(t.id, t.name, all.filter(q => q.topicId === t.id).length, t.subtopics.length + ' subtopics', fixCount(t.id, null));
   });
@@ -4429,10 +4307,10 @@ function barHtml() {
   const t = state.topic === 'all' ? 'All topics' : topicName(state.topic);
   const sub = state.topic !== 'all' && state.subtopic !== 'all' ? ' / ' + subtopicName(state.topic, state.subtopic) : '';
   let where;
-  if (state.mode === 'bank') {
+  if (state.mode === 'real' || state.mode === 'fake') {
     const list = bankList();
-    where = 'bank question ' + (list.length ? state.bankPos + 1 : 0) + ' of ' + list.length;
-  } else where = 'newly generated';
+    where = (state.mode === 'real' ? 'real question ' : 'practice question ') + (list.length ? state.bankPos + 1 : 0) + ' of ' + list.length;
+  } else where = 'newly generated practice';
   return '<div class="tmua-bar"><span class="tmua-bar-set"><b>' + esc(t) + esc(sub) + '</b> · ' + where + '</span>' +
     (reviewBtn ? '<div class="tmua-bar-actions">' + reviewBtn + '</div>' : '') + '</div>';
 }
@@ -4458,6 +4336,10 @@ function feedbackHtml(q) {
       'The answer is <b>' + LETTERS[q.answer] + '</b>.' + ((second || state.review) ? ' This question is now off your review list.' : '') + '</div>';
   }
   if (state.solved && !state.correctNow) {
+    if (timer.expired) {
+      return '<div class="mc-feedback bad" role="status"><strong>Time is up.</strong> The answer is <b>' + LETTERS[q.answer] + '</b>. ' +
+        (q.image ? ' The correct option is marked in green.' : (q.steps && q.steps.length ? ' Open the worked solution to see why.' : '')) + '</div>';
+    }
     const letters = state.wrongPicks.map(i => LETTERS[i]).join(' and ');
     return '<div class="mc-feedback bad" role="status"><strong>Not quite.</strong> The answer is <b>' + LETTERS[q.answer] + '</b>. ' +
       'Options ' + letters + ' were not right.' + (q.image ? ' The correct option is marked in green.' : ' Open the worked solution to see why.') + '</div>';
@@ -4507,22 +4389,144 @@ function actionsHtml(q) {
   h += '</div></div>';
   return h;
 }
+function fmtTime(sec) {
+  const whole = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(whole / 60), s = whole % 60;
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+function timerStartForCurrent() {
+  const q = state.current;
+  const qid = q ? (q.id || q.prompt) : null;
+  if (timer.qid === qid) return;
+  timer.qid = qid; timer.left = TIMER_TOTAL; timer.endsAt = 0;
+  timer.running = false; timer.paused = false; timer.expired = false;
+  if (!q) return;
+  timer.running = true; timer.endsAt = Date.now() + TIMER_TOTAL * 1000;
+  if (!timerHandle) timerHandle = setInterval(timerTick, 200);
+}
+function timerStop() {
+  if (timer.running) timer.left = Math.max(0, (timer.endsAt - Date.now()) / 1000);
+  timer.running = false;
+}
+function timerTick() {
+  if (timer.running && !timer.paused && state.current && (state.current.id || state.current.prompt) === timer.qid && !state.solved) {
+    timer.left = Math.max(0, (timer.endsAt - Date.now()) / 1000);
+    if (timer.left <= 0) { timerExpire(); return; }
+  }
+  updateTimerUI();
+}
+function updateTimerUI() {
+  const tm = document.getElementById('tmuaTime');
+  if (tm) tm.textContent = timer.expired ? '0:00' : fmtTime(timer.left);
+  const bar = document.getElementById('tmuaTimeBar');
+  if (bar) bar.style.width = (100 * Math.max(0, timer.left) / TIMER_TOTAL).toFixed(2) + '%';
+  const chip = document.querySelector('#tmuaCard .tmua-timer-chip');
+  if (chip) {
+    chip.classList.toggle('is-low', !timer.expired && timer.left <= 30);
+    chip.classList.toggle('is-over', timer.expired);
+  }
+}
+function timerExpire() {
+  const q = state.current;
+  if (!q) return;
+  timer.left = 0; timer.running = false; timer.expired = true; timer.paused = false;
+  if (!state.solved) {
+    state.solved = true; state.correctNow = false;
+    progress.answered++; bumpQuestion(q, 'answered'); bumpQuestion(q, 'wrong');
+    addMistake(q); saveProgress();
+    state.solutionOpen = false; state.revealed = 0;
+  }
+  render();
+}
+function pauseTimer() {
+  if (!state.current || !timer.running || timer.paused || timer.expired) return;
+  timer.left = Math.max(0, (timer.endsAt - Date.now()) / 1000);
+  timer.running = false; timer.paused = true;
+  render();
+}
+function resumeTimer() {
+  if (!state.current || !timer.paused || timer.expired) return;
+  timer.paused = false; timer.running = true; timer.endsAt = Date.now() + Math.max(1, timer.left) * 1000;
+  render();
+}
+function toggleWhiteboard() {
+  const w = typeof window !== 'undefined' ? window : root;
+  if (w.SigmaWhiteboard && typeof w.SigmaWhiteboard.toggle === 'function') w.SigmaWhiteboard.toggle();
+}
+function tmuaPresentBar() {
+  let bar = document.getElementById('tmuaPresentBar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'tmuaPresentBar'; bar.className = 'present-bar tmua-present-bar'; bar.hidden = true;
+  bar.innerHTML = '<span class="present-label">Presenting · TMUA</span>' +
+    '<button type="button" class="present-bar-btn" data-tmua-pause>Pause <kbd>P</kbd></button>' +
+    '<button type="button" class="present-bar-btn" id="tmuaPresentHint" data-tmua-hint>Hint <kbd>H</kbd></button>' +
+    '<button type="button" class="present-bar-btn" data-tmua-whiteboard>Whiteboard <kbd>W</kbd></button>' +
+    '<button type="button" class="present-bar-btn" data-tmua-next>Next question <kbd>N</kbd></button>' +
+    '<button type="button" class="present-bar-btn" data-tmua-present-exit>Exit <kbd>Esc</kbd></button>';
+  document.body.appendChild(bar);
+  return bar;
+}
+function updateTmuaPresentBar() {
+  const bar = document.getElementById('tmuaPresentBar');
+  if (!bar || bar.hidden) return;
+  const pBtn = bar.querySelector('[data-tmua-pause]');
+  if (pBtn) pBtn.innerHTML = (timer.paused ? 'Resume' : 'Pause') + ' <kbd>P</kbd>';
+  const hBtn = bar.querySelector('#tmuaPresentHint');
+  if (hBtn) {
+    const q = state.current;
+    const hints = q && q.hints ? q.hints : [];
+    hBtn.hidden = !hints.length;
+    hBtn.disabled = state.hintsShown >= hints.length;
+    hBtn.innerHTML = (state.hintsShown >= hints.length ? 'Hints shown' : 'Hint') + ' <kbd>H</kbd>';
+  }
+}
+function enterTmuaPresent() {
+  if (!state.current) return;
+  const bar = tmuaPresentBar();
+  bar.hidden = false;
+  document.body.classList.add('tmua-presenting');
+  updateTmuaPresentBar();
+  try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+  const exit = bar.querySelector('[data-tmua-present-exit]');
+  if (exit && exit.focus) exit.focus({ preventScroll: true });
+}
+function exitTmuaPresent() {
+  if (!document.body.classList.contains('tmua-presenting')) return;
+  document.body.classList.remove('tmua-presenting');
+  const bar = document.getElementById('tmuaPresentBar');
+  if (bar) bar.hidden = true;
+}
 function cardHtml() {
   const q = state.current;
   if (!q) return '<article class="tmua-card"><div class="empty-card inline"><h2>No question yet</h2><p>No question matches this topic and difficulty. Pick another topic or difficulty above.</p></div></article>';
   const t = TOPIC_BY_ID[q.topicId];
-  let h = '<article class="tmua-card" id="tmuaCard">';
+  const paused = timer.paused && !timer.expired;
+  const isGenerated = q.source !== 'real';
+  let h = '<article class="tmua-card' + (isGenerated ? ' tmua-card-fake' : ' tmua-card-real') + '" id="tmuaCard" data-board-key="' + esc('TMUA ' + (q.id || q.prompt || '')) + '">';
+  h += '<div class="tmua-timer-bar" aria-hidden="true"><span id="tmuaTimeBar"></span></div>';
   h += '<div class="tmua-card-top"><div class="tmua-tags">' +
     '<span class="pill pill-topic">' + esc(t ? t.name : 'TMUA') + '</span>' +
     (q.subtopic ? '<span class="pill tmua-sub-pill">' + esc(q.subtopic) + '</span>' : '') +
     (q.source === 'real'
-      ? '<span class="pill tmua-source-pill tmua-real-pill" title="Real question from the TMUA 2016–2023 past papers.">' + (q.year ? 'TMUA ' + q.year + ' ' + esc(q.paper) + ' Q' + q.qnum : 'Real TMUA question') + '</span>'
-      : '<span class="pill tmua-source-pill" title="Original question, written in the style of ' + (q.paper === 'Paper 2' ? 'TMUA Paper 2 (Mathematical Reasoning)' : 'TMUA Paper 1 (Applications of Mathematical Knowledge)') + ' from the 2016–2023 past papers and the content specification.">Original · ' + esc(q.paper) + ' style</span>') +
+      ? '<span class="pill tmua-source-pill tmua-real-pill" title="Real question from the TMUA 2016–2023 or Specimen past papers.">' + (q.year ? 'Real · TMUA ' + q.year + ' ' + esc(q.paper) + ' Q' + q.qnum : 'Real TMUA question') + '</span>'
+      : '<span class="pill tmua-source-pill tmua-fake-pill" title="Practice question generated on this device. It is not a real past-paper question. Every generated question has a full worked solution.">Practice · generated</span>') +
     '<span class="qstat-chip nocalc-chip">No calculator</span>' +
     '<span class="qstat-chip tmua-diff-chip ' + ((q.difficulty || 2) >= 4 ? 'is-exam' : 'is-warmup') + '" title="Difficulty (decision load): 1 = routine, 5 = needs a new idea or a long chain of steps.">' + ((q.difficulty || 2) >= 4 ? 'Exam style' : 'Warmup') + ' · Level ' + (q.difficulty || 2) + '/5</span>' +
     (state.review ? '<span class="qstat-chip time-chip">Review</span>' : '') +
     '</div>' +
-    '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Bank question' : q.source === 'real' ? 'Real question' : 'New question') + '</span></div>';
+    '<div class="tmua-card-tools">' +
+      '<span class="tmua-timer-chip' + (timer.expired ? ' is-over' : '') + '" title="Time left for this question (3:45)"><span class="tmua-timer-ico" aria-hidden="true">⏱</span><b id="tmuaTime">' + (timer.expired ? '0:00' : fmtTime(timer.left)) + '</b></span>' +
+      '<button type="button" class="tmua-tool-btn" data-tmua-pause' + ((!timer.running && !timer.paused) ? ' disabled' : '') + '>' + (paused ? 'Resume' : 'Pause') + '</button>' +
+      '<button type="button" class="tmua-tool-btn" data-tmua-whiteboard>Whiteboard</button>' +
+      '<button type="button" class="tmua-tool-btn" data-tmua-present>Present</button>' +
+      '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Practice question' : q.source === 'real' ? 'Real question' : 'New practice question') + '</span>' +
+    '</div></div>';
+  if (paused) {
+    h += '<div class="tmua-paused" role="status"><b>Paused</b><p>The question and options are hidden. The timer is stopped.</p>' +
+      '<button type="button" class="btn practice" data-tmua-pause>Resume question</button></div></article>';
+    return h;
+  }
   if (q.image) {
     h += '<p class="qprompt tmua-img-prompt">' + inline(q.prompt) + '</p>';
     const imgAlt = 'TMUA ' + (q.year || '') + ' ' + (q.paper || '') + ' Q' + (q.qnum || '') + ' question and answer options';
@@ -4564,10 +4568,13 @@ function render() {
   const host = document.getElementById('tmuaHost');
   if (!host) return;
   ensureCurrent();
+  timerStartForCurrent();
   host.innerHTML = '<div class="tmua-page">' +
     '<section class="tmua-panel">' + heroHtml() + noteHtml() + setupHtml() + '</section>' +
     '<section class="tmua-panel tmua-ma-panel" id="tmuaMental">' + mentalHtml() + '</section>' +
     barHtml() + cardHtml() + '</div>';
+  updateTimerUI();
+  if (document.body.classList.contains('tmua-presenting')) updateTmuaPresentBar();
 }
 
 function setTopic(topicId) {
@@ -4590,7 +4597,7 @@ function setDiff(diff) {
   resetQuestionState(); ensureCurrent(); render();
 }
 function setMode(mode) {
-  if (mode !== 'bank' && mode !== 'fresh') return;
+  if (mode !== 'real' && mode !== 'fake' && mode !== 'fresh') return;
   if (state.mode === mode) return;
   state.mode = mode; state.review = false; state.current = null; state.bankPos = 0;
   resetQuestionState(); ensureCurrent(); render();
@@ -4610,6 +4617,7 @@ function pickOption(idx) {
   if (idx === q.answer) {
     const firstTry = state.wrongPicks.length === 0;
     state.solved = true; state.correctNow = true;
+    timerStop();
     if (firstTry) {
       progress.answered++; progress.right++; progress.firstTry++;
       bumpQuestion(q, 'answered'); bumpQuestion(q, 'right'); bumpQuestion(q, 'firstTry');
@@ -4630,6 +4638,7 @@ function pickOption(idx) {
   } else {
     state.wrongPicks.push(idx);
     state.solved = true; state.correctNow = false;
+    timerStop();
     bumpQuestion(q, 'wrong');
     saveProgress();
     state.solutionOpen = false; state.revealed = 0;
@@ -4670,11 +4679,12 @@ function openZoom(path, alt) {
 }
 function closeZoom() {
   const m = document.getElementById('tmuaZoomModal');
-  if (!m || m.hidden) return;
+  if (!m || m.hidden) return false;
   m.hidden = true;
   document.body.classList.remove('tmua-zoom-open');
   if (zoomLastFocus && zoomLastFocus.focus) zoomLastFocus.focus({ preventScroll: true });
   zoomLastFocus = null;
+  return true;
 }
 
 function nextQuestion() {
@@ -4690,7 +4700,7 @@ function nextQuestion() {
       else if (state.reviewPos >= list.length) state.reviewPos = 0;
       state.current = list[state.reviewPos].snapshot;
     }
-  } else if (state.mode === 'bank') {
+  } else if (state.mode === 'real' || state.mode === 'fake') {
     const list = bankList();
     if (list.length) { state.bankPos = (state.bankPos + 1) % list.length; state.current = list[state.bankPos]; }
     else state.current = null;
@@ -4698,13 +4708,31 @@ function nextQuestion() {
     state.current = makeFresh();
   }
   render();
-  const card = document.getElementById('tmuaCard');
-  if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (document.body.classList.contains('tmua-presenting')) {
+    try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+  } else {
+    const card = document.getElementById('tmuaCard');
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 document.addEventListener('click', function (e) {
   const t = e.target instanceof Element ? e.target : null;
-  if (!t || !t.closest('#tmuaHost')) return;
+  if (!t || (!t.closest('#tmuaHost') && !t.closest('#tmuaPresentBar'))) return;
+  const famBtn = t.closest('[data-tmua-family]');
+  if (famBtn) {
+    const fam = famBtn.getAttribute('data-tmua-family');
+    if (fam === 'real' && state.mode !== 'real') setMode('real');
+    else if (fam === 'fake' && state.mode === 'real') setMode('fake');
+    return;
+  }
+  if (t.closest('[data-tmua-pause]')) {
+    if (timer.paused) resumeTimer(); else pauseTimer();
+    return;
+  }
+  if (t.closest('[data-tmua-whiteboard]')) { toggleWhiteboard(); return; }
+  if (t.closest('[data-tmua-present-exit]')) { exitTmuaPresent(); return; }
+  if (t.closest('[data-tmua-present]')) { enterTmuaPresent(); return; }
   const topicBtn = t.closest('[data-tmua-topic]');
   if (topicBtn) { setTopic(topicBtn.getAttribute('data-tmua-topic')); return; }
   const subBtn = t.closest('[data-tmua-subtopic]');
@@ -4768,11 +4796,32 @@ document.addEventListener('click', function (e) {
   if (t.closest('[data-tmua-zoom-close]')) closeZoom();
 });
 document.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape') { closeZoom(); return; }
+  if (e.key === 'Escape') {
+    if (closeZoom()) return;
+    if (document.body.classList.contains('tmua-presenting')) { e.preventDefault(); exitTmuaPresent(); }
+    return;
+  }
+  if (document.body.classList.contains('tmua-presenting') && !document.body.classList.contains('swb-open')) {
+    const k = String(e.key || '').toLowerCase();
+    if (e.key === 'ArrowRight' || k === 'n') { e.preventDefault(); nextQuestion(); return; }
+    if (k === 'p') { e.preventDefault(); if (timer.paused) resumeTimer(); else pauseTimer(); return; }
+    if (k === 'w' || k === 'b') { e.preventDefault(); toggleWhiteboard(); return; }
+    if (k === 'h') {
+      e.preventDefault();
+      const q = state.current;
+      if (!timer.paused && q && state.hintsShown < (q.hints || []).length) { state.hintsShown++; render(); }
+      return;
+    }
+  }
   if (e.key !== 'Enter') return;
   const t = e.target;
   if (t && t.id === 'maInput' && t.closest && t.closest('#tmuaHost')) { e.preventDefault(); maSubmit(); }
 });
+/* Auto pause when the tab or window loses focus. */
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('blur', function () { pauseTimer(); });
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden) pauseTimer(); });
 
-MC.tmua = { render, topics: TOPICS, total: TOTAL, subtopics: TOTAL_SUBTOPICS, bank: buildBank };
+MC.tmua = { render, topics: TOPICS, total: TOTAL, subtopics: TOTAL_SUBTOPICS, bank: buildBank, exitPresent: exitTmuaPresent };
 })(typeof window !== 'undefined' ? window : globalThis);
