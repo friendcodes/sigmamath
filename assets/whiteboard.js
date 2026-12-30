@@ -1,7 +1,9 @@
 /* SigmaMath whiteboard. Shared by the website and the iPad offline edition.
-   One full-screen board with the current question shown beside it on wide screens.
-   Supports pen, highlighter, erasers, shapes, text, zoom and pan, graph paper,
-   and images (add, paste, drag and drop, move, resize and crop). */
+   One full-screen board with the current question shown in the middle, behind
+   your ink, like a picture on the board. Supports pen, highlighter, erasers,
+   shapes, text, zoom and pan (Pan tool, right-click drag, middle-click drag,
+   wheel, or two-finger touch), graph paper, and images (add, paste, drag and
+   drop, move, resize and crop). */
 (function (root) {
 'use strict';
 
@@ -53,7 +55,6 @@ var dom = null, cv = null, g = null, stage = null, qPane = null, qBody = null, t
 var saveTimer = 0, drawQueued = false;
 var questionAvailable = false;
 var questionShown = false;
-var questionAuto = true;
 
 function uid() { return 'w' + Math.random().toString(36).slice(2, 10); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -204,6 +205,7 @@ function getImage(src, onload) {
     img = new Image();
     img.src = src;
     imgCache[src] = img;
+    img.addEventListener('load', function () { queueDraw(); });
   }
   if (onload) img.onload = onload;
   return img;
@@ -332,7 +334,6 @@ function draw() {
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.clearRect(0, 0, d.w, d.h);
-  g.fillStyle = '#fffdf6'; g.fillRect(0, 0, d.w, d.h);
   if (paper === 'graph') drawGrid(d.w, d.h);
   for (var i = 0; i < items.length; i++) paint(items[i]);
   if (active) paint(active);
@@ -544,13 +545,14 @@ function onDown(e) {
     touches[e.pointerId] = { x: e.clientX, y: e.clientY };
     if (Object.keys(touches).length === 2) { cancelActive(); startGesture(); return; }
     if (gesture) return;
-  } else if (e.button !== undefined && e.button !== 0) return;
+  } else if (e.button !== undefined && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
   var p = pos(e);
-  pointer = { id: e.pointerId, start: p, mode: '', snapped: false };
+  pointer = { id: e.pointerId, start: p, mode: '', snapped: false, button: e.button || 0 };
   try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  if (tool === 'pan') {
+  if (tool === 'pan' || e.button === 1 || e.button === 2) {
     pointer.mode = 'pan'; pointer.vx = view.x; pointer.vy = view.y;
     cv.style.cursor = 'grabbing';
+    if (e.preventDefault) e.preventDefault();
     return;
   }
   if (tool === 'select') {
@@ -750,8 +752,10 @@ function updateControls() {
   var gridWrap = dom.querySelector('#swb-grid-wrap');
   if (cropBtn) { cropBtn.disabled = !hasImg; cropBtn.setAttribute('aria-pressed', String(!!cropMode && hasImg)); }
   if (delBtn) delBtn.disabled = !hasImg;
-  if (size) size.disabled = tool === 'eraser-pixel' || tool === 'eraser-stroke' || tool === 'text' || tool === 'select' || tool === 'pan';
-  if (erase) erase.disabled = tool !== 'eraser-pixel' && tool !== 'eraser-stroke';
+  var sizeOff = tool === 'eraser-pixel' || tool === 'eraser-stroke' || tool === 'text' || tool === 'select' || tool === 'pan';
+  if (size) { size.disabled = sizeOff; if (size.closest) { var sl = size.closest('.swb-size'); if (sl) sl.hidden = sizeOff; } }
+  var eraseOff = tool !== 'eraser-pixel' && tool !== 'eraser-stroke';
+  if (erase) { erase.disabled = eraseOff; if (erase.closest) { var el = erase.closest('.swb-size'); if (el) el.hidden = eraseOff; } }
   if (gridWrap) gridWrap.hidden = paper !== 'graph';
   if (textRow) textRow.hidden = tool !== 'text';
 }
@@ -805,31 +809,49 @@ function clearBoard(force) {
   return true;
 }
 
-/* ---------- question pane ---------- */
-function autoQuestionVisible() { return (root.innerWidth || 0) >= 960; }
+/* ---------- question sheet (shown in the middle of the board, behind the ink) ---------- */
 function updateQuestionUI() {
-  if (!qPane) return;
-  qPane.hidden = !(questionAvailable && questionShown);
+  var show = !!(questionAvailable && questionShown);
+  if (qPane) qPane.hidden = !show;
   if (dom) {
     var btn = dom.querySelector('#swb-question-toggle');
     if (btn) {
       btn.hidden = !questionAvailable;
-      btn.setAttribute('aria-pressed', String(!!(questionAvailable && questionShown)));
+      btn.setAttribute('aria-pressed', String(show));
     }
   }
-  if (questionAvailable && questionShown) queueDraw();
+  if (show) requestAnimationFrame(fitQuestionSheet);
+  queueDraw();
+}
+function fitQuestionSheet() {
+  if (!qPane || !qBody || qPane.hidden) return;
+  var d = dims();
+  if (!d.w || !d.h) return;
+  qBody.style.transform = 'none';
+  var availW = Math.max(140, d.w - 28);
+  var availH = Math.max(140, d.h - 28);
+  qBody.style.width = Math.min(840, Math.max(240, d.w - 36)) + 'px';
+  var iw = qBody.offsetWidth || 1;
+  var ih = qBody.offsetHeight || 1;
+  var k = Math.min(1, availW / iw, availH / ih);
+  if (!isFinite(k) || k <= 0) k = 1;
+  qBody.style.transform = 'scale(' + k.toFixed(4) + ')';
 }
 function renderQuestionPane(card) {
   if (!qBody || !qPane) return;
   qBody.innerHTML = '';
+  qBody.style.transform = '';
+  qBody.style.width = '';
   questionAvailable = false;
   if (!card) { updateQuestionUI(); return; }
   var clone = card.cloneNode(true);
   if (clone.removeAttribute) clone.removeAttribute('id');
   clone.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
-  var drop = ['.qcard-head', '.q-watermark', '.answer-box', '.qactions', '.hint-box', '.example-box', '.mistake-box',
-    '.qpart-actions', '.qpart-tools', '.solution', '.answer-panel', '.mark-panel', '.kbd-hints', '.graph-tools', '.qpart-head',
-    '.tmua-card-top', '.tmua-timer-bar', '.tmua-paused'];
+  var drop = ['.q-watermark', '.qcard-head', '.qactions', '.qparts-actions', '.qpart-head', '.qpart-tools',
+    '.qpart-actions', '.answer-box', '.answer-row', '.answer-fields', '.answer-tools', '.answer-panel', '.mark-panel',
+    '.hint-box', '.example-box', '.mistake-box', '.solution', '.kbd-hints', '.graph-tools', '.qpart-answer',
+    '.tmua-card-top', '.tmua-timer-bar', '.tmua-paused', '.tmua-hint-list', '.tmua-solution', '.tmua-solution-gate',
+    '.mc-feedback', '.tmua-actions', '.tmua-card-pos', '.tmua-img-opts', '.tmua-img-prompt', 'figcaption'];
   drop.forEach(function (sel) { clone.querySelectorAll(sel).forEach(function (el) { el.remove(); }); });
   // Keep a question image that sits inside a zoom button, then remove the buttons.
   clone.querySelectorAll('button').forEach(function (el) {
@@ -839,8 +861,11 @@ function renderQuestionPane(card) {
     el.remove();
   });
   clone.querySelectorAll('input,select,textarea,script,noscript').forEach(function (el) { el.remove(); });
-  clone.querySelectorAll('.qcard-head').forEach(function (el) { el.remove(); });
   qBody.appendChild(clone);
+  qBody.querySelectorAll('img').forEach(function (img) {
+    img.removeAttribute('loading');
+    if (!img.complete) img.addEventListener('load', fitQuestionSheet);
+  });
   questionAvailable = qBody.textContent.trim().length > 0 || !!qBody.querySelector('svg,img,canvas');
   updateQuestionUI();
 }
@@ -894,16 +919,15 @@ function build() {
     '</div>' +
     '<div class="swb-text-row" id="swb-text-row" hidden><input id="swb-text" type="text" maxlength="120" placeholder="Type a label, then click the board to place it" aria-label="Text to place on the board"><button type="button" class="swb-btn" id="swb-text-cancel">Cancel</button></div>' +
     '<div class="swb-main" id="swb-main">' +
-      '<aside class="swb-question" id="swb-question" aria-label="Current question" hidden>' +
-        '<div class="swb-question-head"><strong>Question</strong><button type="button" class="swb-btn" id="swb-question-hide">Hide</button></div>' +
-        '<div class="swb-question-body" id="swb-question-body"></div>' +
-      '</aside>' +
       '<div class="swb-stage" id="swb-stage">' +
+        '<div class="swb-qsheet" id="swb-question" aria-label="Current question" hidden>' +
+          '<div class="swb-qsheet-inner" id="swb-question-body"></div>' +
+        '</div>' +
         '<canvas id="swb-canvas" aria-label="Drawing surface"></canvas>' +
         '<div class="swb-hint">Paste a picture with Ctrl+V, or drag an image here.</div>' +
       '</div>' +
     '</div>' +
-    '<p class="swb-foot">Use Select to move, resize and crop pictures. Two fingers pan and pinch-zoom on a touch screen. Your work is saved on this device.</p>';
+    '<p class="swb-foot">Right-click drag (or middle-click drag) moves the board. Use Select to move, resize and crop pictures. Two fingers pan and pinch-zoom on a touch screen. Your work is saved on this device.</p>';
   document.body.appendChild(wrap);
   dom = wrap;
   cv = wrap.querySelector('#swb-canvas');
@@ -943,8 +967,7 @@ function bind() {
     else if (id === 'swb-zoom-out') setZoom(view.scale / 1.2);
     else if (id === 'swb-zoom-reset') resetView();
     else if (id === 'swb-text-cancel') { if (textInput) textInput.value = ''; setTool('pen'); }
-    else if (id === 'swb-question-toggle') { questionShown = !questionShown; questionAuto = false; updateQuestionUI(); }
-    else if (id === 'swb-question-hide') { questionShown = false; questionAuto = false; updateQuestionUI(); }
+    else if (id === 'swb-question-toggle') { questionShown = !questionShown; updateQuestionUI(); }
   });
   dom.addEventListener('change', function (e) {
     var t = e.target;
@@ -966,11 +989,17 @@ function bind() {
   cv.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
   window.addEventListener('pointerup', function (e) { if (pointer && pointer.id === e.pointerId) onUp(e); });
   window.addEventListener('pointercancel', function (e) { if (pointer && pointer.id === e.pointerId) onUp(e); });
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   cv.addEventListener('wheel', function (e) {
-    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    var rect = cv.getBoundingClientRect();
-    setZoom(view.scale * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - rect.left, e.clientY - rect.top);
+    if (e.ctrlKey || e.metaKey) {
+      var rect = cv.getBoundingClientRect();
+      setZoom(view.scale * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - rect.left, e.clientY - rect.top);
+      return;
+    }
+    view.x -= e.deltaX;
+    view.y -= e.deltaY;
+    queueDraw();
   }, { passive: false });
   ['dragenter', 'dragover'].forEach(function (name) {
     stage.addEventListener(name, function (e) { e.preventDefault(); stage.classList.add('drop'); });
@@ -1009,14 +1038,11 @@ function bind() {
   }
   window.addEventListener('resize', function () {
     if (!dom || dom.hidden) return;
-    if (questionAuto) {
-      var next = autoQuestionVisible() && questionAvailable;
-      if (next !== questionShown) { questionShown = next; updateQuestionUI(); }
-    }
+    fitQuestionSheet();
     queueDraw();
   });
   if (typeof ResizeObserver !== 'undefined') {
-    try { new ResizeObserver(function () { if (dom && !dom.hidden) queueDraw(); }).observe(stage); } catch (e) { /* ignore */ }
+    try { new ResizeObserver(function () { if (dom && !dom.hidden) { fitQuestionSheet(); queueDraw(); } }).observe(stage); } catch (e) { /* ignore */ }
   }
 }
 
@@ -1053,17 +1079,16 @@ function open() {
   touches = {}; gesture = null;
   view.x = 0; view.y = 0; view.scale = 1;
   cancelSaveTimer();
+  questionShown = true;
   renderQuestionPane(card);
-  questionAuto = true;
-  questionShown = questionAvailable && autoQuestionVisible();
   updateQuestionUI();
   dom.hidden = false;
   document.body.classList.add('swb-open');
   syncControls();
   setTool('pen');
   setStatus('Saved');
-  requestAnimationFrame(function () { resizeCanvas(); draw(); });
-  setTimeout(function () { if (dom && !dom.hidden) { resizeCanvas(); draw(); } }, 60);
+  requestAnimationFrame(function () { resizeCanvas(); fitQuestionSheet(); draw(); });
+  setTimeout(function () { if (dom && !dom.hidden) { resizeCanvas(); fitQuestionSheet(); draw(); } }, 60);
   return true;
 }
 function cancelSaveTimer() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; } }

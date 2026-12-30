@@ -2073,6 +2073,8 @@ if (root.MC && root.MC.bankQuestions) {
   root.MC.bankQuestions.forEach(function (p) {
     REAL_QUESTIONS.push({
       topicId: p.topicId, subtopicId: p.subtopicId, difficulty: p.difficulty || 5,
+      topics: Array.isArray(p.topics) && p.topics.length ? p.topics : [p.topicId],
+      subtopics: Array.isArray(p.subtopics) && p.subtopics.length ? p.subtopics : [p.subtopicId],
       paper: 'Paper 1', year: 'Question Bank', qnum: p.qnum, source: 'mega',
       prompt: 'Answer the question shown below.',
       image: p.img, optionCount: p.options, answer: p.answer,
@@ -3885,6 +3887,8 @@ function buildBank() {
       const src = entry.source || 'real';
       q.id = t.id + (src === 'mega' ? '-bank-' : '-real-') + (i + 1);
       q.source = src;
+      q.topics = Array.isArray(entry.topics) && entry.topics.length ? entry.topics.slice() : [entry.topicId];
+      q.subtopics = Array.isArray(entry.subtopics) && entry.subtopics.length ? entry.subtopics.slice() : [entry.subtopicId];
       seen.add(q.prompt + '|' + q.options[q.answer]);
       bank.push(q); made++;
     });
@@ -4057,10 +4061,18 @@ function familyList() {
   if (state.mode === 'fake') return all.filter(q => q.source === 'bank');
   return [];
 }
+function qTopicsOf(q) {
+  return q && Array.isArray(q.topics) && q.topics.length ? q.topics : (q && q.topicId ? [q.topicId] : []);
+}
+function qSubtopicsOf(q) {
+  return q && Array.isArray(q.subtopics) && q.subtopics.length ? q.subtopics : (q && q.subtopicId ? [q.subtopicId] : []);
+}
+function hasTopic(q, id) { return qTopicsOf(q).indexOf(id) !== -1; }
+function hasSubtopic(q, id) { return qSubtopicsOf(q).indexOf(id) !== -1; }
 function bankList() {
   const all = familyList();
   if (state.topic === 'all') return all;
-  return all.filter(q => q.topicId === state.topic && (state.subtopic === 'all' || q.subtopicId === state.subtopic));
+  return all.filter(q => hasTopic(q, state.topic) && (state.subtopic === 'all' || hasSubtopic(q, state.subtopic)));
 }
 
 function resetQuestionState() {
@@ -4312,16 +4324,16 @@ function setupHtml() {
   h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><div class="tmua-topic-grid">';
   h += topicCardHtml('all', isReal ? 'All real TMUA questions' : isMega ? 'All Mega bank questions' : 'All practice questions', all.length, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
   TOPICS.forEach(t => {
-    h += topicCardHtml(t.id, t.name, all.filter(q => q.topicId === t.id).length, t.subtopics.length + ' subtopics', fixCount(t.id, null));
+    h += topicCardHtml(t.id, t.name, all.filter(q => hasTopic(q, t.id)).length, t.subtopics.length + ' subtopics', fixCount(t.id, null));
   });
   h += '</div></div>';
   if (state.topic !== 'all') {
     const t = TOPIC_BY_ID[state.topic];
-    const list = all.filter(q => q.topicId === t.id);
+    const list = all.filter(q => hasTopic(q, t.id));
     h += '<div class="tmua-field"><span class="tmua-field-label">Subtopic in ' + esc(t.name) + '</span><div class="tmua-subtopics" role="group" aria-label="Subtopic">';
     h += '<button type="button" class="chip tmua-subtopic-chip' + (state.subtopic === 'all' ? ' on' : '') + '" data-tmua-subtopic="all" aria-pressed="' + (state.subtopic === 'all') + '">All subtopics <b>' + list.length + '</b></button>';
     t.subtopics.forEach(sub => {
-      const n = list.filter(q => q.subtopicId === sub.id).length;
+      const n = list.filter(q => hasSubtopic(q, sub.id)).length;
       const on = state.subtopic === sub.id;
       h += '<button type="button" class="chip tmua-subtopic-chip' + (on ? ' on' : '') + '" data-tmua-subtopic="' + sub.id + '" aria-pressed="' + on + '">' + esc(sub.name) + ' <b>' + n + '</b></button>';
     });
@@ -4543,9 +4555,11 @@ function cardHtml() {
   const isGenerated = q.source !== 'real' && q.source !== 'mega';
   let h = '<article class="tmua-card' + (isGenerated ? ' tmua-card-fake' : ' tmua-card-real') + '" id="tmuaCard" data-board-key="' + esc('TMUA ' + (q.id || q.prompt || '')) + '">';
   h += timerOn ? '<div class="tmua-timer-bar" aria-hidden="true"><span id="tmuaTimeBar"></span></div>' : '';
+  const extraTopics = qTopicsOf(q).filter(id => id !== q.topicId && TOPIC_BY_ID[id]);
   h += '<div class="tmua-card-top"><div class="tmua-tags">' +
     '<span class="pill pill-topic">' + esc(t ? t.name : 'TMUA') + '</span>' +
     (q.subtopic ? '<span class="pill tmua-sub-pill">' + esc(q.subtopic) + '</span>' : '') +
+    extraTopics.map(id => '<span class="pill tmua-extra-pill" title="This question also uses this topic">Also: ' + esc(topicName(id)) + '</span>').join('') +
     (q.source === 'real'
       ? '<span class="pill tmua-source-pill tmua-real-pill" title="Real question from the TMUA 2016–2023 or Specimen past papers.">' + (q.year ? 'Real · TMUA ' + q.year + ' ' + esc(q.paper) + ' Q' + q.qnum : 'Real TMUA question') + '</span>'
       : q.source === 'mega'

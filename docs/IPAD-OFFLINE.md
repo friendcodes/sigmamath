@@ -18,9 +18,9 @@ The iPad edition is generated from the same source files as the main SigmaMath s
 
 Every question card has a **Whiteboard** button in its header. The whiteboard is the same shared module as the website (`assets/whiteboard.js` and the whiteboard styles in `assets/styles.css`), so drawings behave the same online and offline. It opens full screen and is saved locally on the device.
 
-- **Question:** on desktop and other wide screens the current question is shown beside the board automatically. **Question** or **Hide** shows or hides it. On narrow screens it starts hidden and opens over the top of the board.
+- **Question:** the current question sits in the middle of the board, behind your ink, like a picture on the board. **Question** shows or hides it.
 - **Draw:** pen, highlighter, pixel eraser and whole-stroke eraser.
-- **Shapes:** line, arrow, rectangle, ellipse, text labels and a pan tool.
+- **Shapes:** line, arrow, rectangle, ellipse, text labels and a pan tool. Hold the right mouse button (or the middle button) and drag to pan with any tool. The mouse wheel also pans.
 - **Colours and size:** seven colours, pen thickness and eraser size sliders.
 - **Pictures:** **Add image**, paste with Ctrl+V, or drag an image onto the board. **Select** moves and resizes a picture with the corner handles. **Crop** crops the selected picture. **Delete** removes it.
 - **Paper:** plain or graph paper, with a grid-size slider for the graph paper.
@@ -34,10 +34,10 @@ Every question card has a **Whiteboard** button in its header. The whiteboard is
 The TMUA section has three separate question sets:
 
 - **Real TMUA questions (360):** all questions from the 2016–2023 and Specimen past papers. 28 are written out in full with hints and worked solutions; 332 are shown as the original question images and marked against the official answer key. Click or tap an image to open the lightbox.
-- **Mega bank (Paper 1) (859):** all Paper 1 topics from the Mega TMUA Question Bank, shown as original question images and marked against the answer key. Click or tap an image to open the lightbox.
+- **Mega bank (Paper 1) (859):** all Paper 1 topics from the Mega TMUA Question Bank, shown as original question images and marked against the answer key. A question can have more than one topic tag. Click or tap an image to open the lightbox.
 - **Practice questions (generated):** 330 easier local questions with full worked solutions. The 28 written-out real questions also have parametric templates, used by **New practice question**.
 
-Every question has an optional **3:45 timer** that starts when the question loads. Use the **Timer on / Timer off** buttons to turn it on or off. **Pause** stops it and hides the question and options. The timer also pauses automatically when the tab or window loses focus. Each question card has **Whiteboard** and **Present** buttons, and the whiteboard opens beside the current TMUA question.
+Every question has an optional **3:45 timer** that starts when the question loads. Use the **Timer on / Timer off** buttons to turn it on or off. **Pause** stops it and hides the question and options. The timer also pauses automatically when the tab or window loses focus. Each question card has **Whiteboard** and **Present** buttons, and the whiteboard shows the current TMUA question in the middle of the board.
 
 ## Settings
 
