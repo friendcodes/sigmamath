@@ -40,6 +40,23 @@ const fontCss = fontFiles.map((font) => {
   return '@font-face{font-family:"' + font.family + '";font-style:' + font.style + ';font-weight:' + font.weight + ';font-display:swap;src:url(data:font/woff2;base64,' + base64 + ') format("woff2");}';
 }).join('\n');
 
+// Embed every TMUA past-paper question image as a data URI so the offline file has no external image files.
+const paperDataFile = 'assets/tmua-papers-data.js';
+const paperData = fs.readFileSync(path.join(root, paperDataFile), 'utf8');
+const paperImagePaths = [...paperData.matchAll(/"img":\s*"([^"]+)"/g)].map((match) => match[1]);
+if (!paperImagePaths.length) throw new Error('No TMUA paper images found in ' + paperDataFile + '.');
+const paperImageMap = {};
+for (const rel of paperImagePaths) {
+  const full = path.join(root, rel);
+  if (!fs.existsSync(full)) throw new Error('Missing TMUA paper image: ' + rel);
+  const ext = path.extname(rel).toLowerCase();
+  const mime = ext === '.png' ? 'image/png' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/webp';
+  paperImageMap[rel] = 'data:' + mime + ';base64,' + fs.readFileSync(full).toString('base64');
+}
+const paperImagesScript = '<script data-inline-source="assets/tmua-papers">\n' +
+  '(function(root){root.MC=root.MC||{};root.MC.paperImages=' + JSON.stringify(paperImageMap) + ';})(typeof window!=="undefined"?window:globalThis);\n' +
+  '</script>';
+
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 // Keep the standalone build in sync with the actual app entry point.
@@ -70,7 +87,10 @@ for (const file of jsFiles) {
   }
   const tag = '<script src="' + file + '"></script>';
   if (!html.includes(tag)) throw new Error('Missing script reference in index.html: ' + file);
-  html = html.replace(tag, () => '<script data-inline-source="' + file + '">\n' + content + '\n</script>');
+  let inline = '<script data-inline-source="' + file + '">\n' + content + '\n</script>';
+  // Load the embedded image map right after the paper data, before tmua.js reads it.
+  if (file === paperDataFile) inline += '\n' + paperImagesScript;
+  html = html.replace(tag, () => inline);
 }
 
 html = html
@@ -382,6 +402,8 @@ if (html.includes('id="reportModal"')) throw new Error('Report modal was not rem
 if (/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(html)) throw new Error('A Google Fonts request remains in the offline edition.');
 if (!html.includes('data-inline-source="scripts/fonts"') || !html.includes('data:font/woff2;base64,')) throw new Error('Embedded offline fonts are missing.');
 if (!/<meta name="mobile-web-app-capable" content="yes">/.test(html)) throw new Error('Mobile web app meta tag is missing.');
+if (!html.includes('root.MC.paperImages=') || !html.includes('data:image/webp;base64,')) throw new Error('Embedded TMUA paper images are missing.');
+if (!html.includes('tmuaZoomModal') || !html.includes('data-tmua-zoom')) throw new Error('TMUA image lightbox is missing.');
 if (!html.includes("wrap.id = 'swb'") || !html.includes('swb-clear') || !html.includes('swb-undo') || !html.includes('swb-redo')) throw new Error('Shared whiteboard is missing.');
 if (!html.includes("['highlighter',") || !html.includes('data-paper="graph"') || !html.includes('swb-zoom-in') || !html.includes('swb-image') || !html.includes('swb-crop')) {
   throw new Error('Shared whiteboard tools are incomplete.');
@@ -443,5 +465,10 @@ if (/<iframe[^>]+src=/i.test(markupOnly)) throw new Error('An external iframe re
 if (/<(?:img|source|video|audio)[^>]+src=["']https?:/i.test(markupOnly)) throw new Error('An external media request remains in the offline edition.');
 if (/<link[^>]+href=["']https?:\/\/(?!github\.com)/i.test(markupOnly) && !/rel=["']noopener["']/.test(markupOnly)) throw new Error('An external resource link remains in the offline edition.');
 
+// Every embedded image key must match a path used in the paper data, so no TMUA image can point to a missing file.
+for (const rel of paperImagePaths) {
+  if (!paperImageMap[rel] || !paperImageMap[rel].startsWith('data:image/')) throw new Error('TMUA paper image was not embedded: ' + rel);
+}
+
 fs.writeFileSync(path.join(root, 'SigmaMath-Offline.html'), html);
-console.log('Built single-file SigmaMath iPad edition for ' + sourceSha + ' (' + html.length + ' characters).');
+console.log('Built single-file SigmaMath iPad edition for ' + sourceSha + ' (' + html.length + ' characters, ' + paperImagePaths.length + ' embedded TMUA images).');

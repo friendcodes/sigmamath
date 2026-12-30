@@ -4,6 +4,8 @@
 const MC = root.MC, U = MC.U;
 
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+/* The offline build embeds paper images as data URIs in MC.paperImages; the live site uses the file path. */
+function imgSrc(path) { return (MC.paperImages && MC.paperImages[path]) || path; }
 function K(tex, display) {
   if (tex === undefined || tex === null || tex === '') return '';
   try { return root.katex ? root.katex.renderToString(String(tex), { displayMode: !!display, throwOnError: false, strict: 'ignore' }) : esc(tex); }
@@ -4524,7 +4526,7 @@ function cardHtml() {
   if (q.image) {
     h += '<p class="qprompt tmua-img-prompt">' + inline(q.prompt) + '</p>';
     const imgAlt = 'TMUA ' + (q.year || '') + ' ' + (q.paper || '') + ' Q' + (q.qnum || '') + ' question and answer options';
-    h += '<figure class="tmua-qimg"><a href="' + esc(q.image) + '" target="_blank" rel="noopener" title="Open the full-size question image"><img src="' + esc(q.image) + '" alt="' + esc(imgAlt) + '" loading="lazy"></a><figcaption>Tap or click the image to open it larger.</figcaption></figure>';
+    h += '<figure class="tmua-qimg"><button type="button" class="tmua-qimg-open" data-tmua-zoom aria-label="Open the question image larger" title="Open the question image larger"><img src="' + esc(imgSrc(q.image)) + '" alt="' + esc(imgAlt) + '" loading="lazy"></button><figcaption>Tap or click the image to open it larger.</figcaption></figure>';
   } else {
     h += '<p class="qprompt">' + inline(q.prompt) + '</p>';
     if (q.tex) h += '<div class="qplate">' + K(q.tex, true) + '</div>';
@@ -4634,6 +4636,47 @@ function pickOption(idx) {
   }
   render();
 }
+/* enlarged question image lightbox */
+let zoomLastFocus = null;
+function zoomModal() {
+  let m = document.getElementById('tmuaZoomModal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.id = 'tmuaZoomModal';
+  m.className = 'tmua-zoom-modal';
+  m.hidden = true;
+  m.innerHTML = '<div class="tmua-zoom-backdrop" data-tmua-zoom-close></div>' +
+    '<div class="tmua-zoom-dialog" role="dialog" aria-modal="true" aria-label="Question image, larger view">' +
+    '<div class="tmua-zoom-tools"><button type="button" class="btn ghost small" data-tmua-zoom-toggle aria-pressed="false">Zoom in</button>' +
+    '<button type="button" class="icon-btn tmua-zoom-close" data-tmua-zoom-close aria-label="Close larger image" title="Close">&#10005;</button></div>' +
+    '<div class="tmua-zoom-stage"><img class="tmua-zoom-img" src="" alt=""></div></div>';
+  document.body.appendChild(m);
+  return m;
+}
+function openZoom(path, alt) {
+  if (!path) return;
+  const m = zoomModal();
+  const img = m.querySelector('.tmua-zoom-img');
+  img.src = imgSrc(path);
+  img.alt = alt || 'Question image';
+  m.classList.remove('is-actual');
+  const toggle = m.querySelector('[data-tmua-zoom-toggle]');
+  if (toggle) { toggle.textContent = 'Zoom in'; toggle.setAttribute('aria-pressed', 'false'); }
+  zoomLastFocus = document.activeElement;
+  m.hidden = false;
+  document.body.classList.add('tmua-zoom-open');
+  const close = m.querySelector('.tmua-zoom-close');
+  if (close) close.focus({ preventScroll: true });
+}
+function closeZoom() {
+  const m = document.getElementById('tmuaZoomModal');
+  if (!m || m.hidden) return;
+  m.hidden = true;
+  document.body.classList.remove('tmua-zoom-open');
+  if (zoomLastFocus && zoomLastFocus.focus) zoomLastFocus.focus({ preventScroll: true });
+  zoomLastFocus = null;
+}
+
 function nextQuestion() {
   const currentId = state.current ? state.current.id : null;
   resetQuestionState();
@@ -4672,6 +4715,14 @@ document.addEventListener('click', function (e) {
   if (diffBtn) { setDiff(diffBtn.getAttribute('data-tmua-diff')); return; }
   const optBtn = t.closest('[data-tmua-opt]');
   if (optBtn) { pickOption(Number(optBtn.getAttribute('data-tmua-opt'))); return; }
+  if (t.closest('[data-tmua-zoom]')) {
+    const q = state.current;
+    if (q && q.image) {
+      const alt = 'TMUA ' + (q.year || '') + ' ' + (q.paper || '') + ' Q' + (q.qnum || '') + ' question and answer options';
+      openZoom(q.image, alt);
+    }
+    return;
+  }
   if (t.closest('[data-tmua-hint]')) {
     const hints = state.current && state.current.hints ? state.current.hints : [];
     state.hintsShown = Math.min(hints.length, state.hintsShown + 1);
@@ -4703,7 +4754,21 @@ document.addEventListener('click', function (e) {
     return;
   }
 });
+document.addEventListener('click', function (e) {
+  const m = document.getElementById('tmuaZoomModal');
+  if (!m || m.hidden) return;
+  const t = e.target instanceof Element ? e.target : null;
+  if (!t) return;
+  if (t.closest('[data-tmua-zoom-toggle]') || t.classList.contains('tmua-zoom-img')) {
+    const on = m.classList.toggle('is-actual');
+    const toggle = m.querySelector('[data-tmua-zoom-toggle]');
+    if (toggle) { toggle.textContent = on ? 'Fit to screen' : 'Zoom in'; toggle.setAttribute('aria-pressed', String(on)); }
+    return;
+  }
+  if (t.closest('[data-tmua-zoom-close]')) closeZoom();
+});
 document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { closeZoom(); return; }
   if (e.key !== 'Enter') return;
   const t = e.target;
   if (t && t.id === 'maInput' && t.closest && t.closest('#tmuaHost')) { e.preventDefault(); maSubmit(); }

@@ -7,6 +7,7 @@ The iPad edition is generated from the same source files as the main SigmaMath s
 - One self-contained HTML file. Open it from OneDrive or Files on the iPad with no internet connection.
 - All question generators and topic data from `assets/`.
 - KaTeX and its styles, bundled locally in the HTML.
+- All 332 TMUA past-paper question images embedded as base64 WebP data URIs, so TMUA image questions display offline.
 - The full practice interface, hints, worked examples, step-by-step solutions, review list, tests, progress tracking, adaptive difficulty, custom topics and themes.
 - The site fonts (Fraunces and Outfit, variable WOFF2) embedded as base64 data inside the HTML, so headings and body text match the live site offline. Font files and their SIL Open Font Licence texts live in `scripts/fonts/`.
 - No first-party or third-party CSS, JavaScript, font or iframe requests at runtime.
@@ -66,7 +67,7 @@ The build script fails if:
 - index.html no longer references an asset the build expects to inline;
 - any first-party CSS/JS asset, Google Fonts request, external script, external stylesheet, external iframe or external media source remains;
 - the CAPTCHA script or report/CAPTCHA endpoints remain configured;
-- the report modal, offline version meta, settings dialog, progress tools or whiteboard tools are missing.
+- the report modal, offline version meta, settings dialog, progress tools, whiteboard tools, embedded TMUA images or the TMUA image lightbox are missing.
 
 After each build, the generated file should be opened in the target iPad preview and on a desktop browser.
 
