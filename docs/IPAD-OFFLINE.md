@@ -7,7 +7,7 @@ The iPad edition is generated from the same source files as the main SigmaMath s
 - One self-contained HTML file. Open it from OneDrive or Files on the iPad with no internet connection.
 - All question generators and topic data from `assets/`.
 - KaTeX and its styles, bundled locally in the HTML.
-- All 332 TMUA past-paper question images embedded as base64 WebP data URIs, so TMUA image questions display offline.
+- All 1,191 TMUA image questions (332 past-paper images and 859 Mega bank Paper 1 images) embedded as base64 WebP data URIs, so TMUA image questions display offline.
 - The full practice interface, hints, worked examples, step-by-step solutions, review list, tests, progress tracking, adaptive difficulty, custom topics and themes.
 - The site fonts (Fraunces and Outfit, variable WOFF2) embedded as base64 data inside the HTML, so headings and body text match the live site offline. Font files and their SIL Open Font Licence texts live in `scripts/fonts/`.
 - No first-party or third-party CSS, JavaScript, font or iframe requests at runtime.
@@ -31,9 +31,10 @@ Every question card has a **Whiteboard** button in its header. The whiteboard is
 
 ## TMUA preparation
 
-The TMUA section has two separate question sets:
+The TMUA section has three separate question sets:
 
 - **Real TMUA questions (360):** all questions from the 2016–2023 and Specimen past papers. 28 are written out in full with hints and worked solutions; 332 are shown as the original question images and marked against the official answer key. Click or tap an image to open the lightbox.
+- **Mega bank (Paper 1) (859):** all Paper 1 topics from the Mega TMUA Question Bank, shown as original question images and marked against the answer key. Click or tap an image to open the lightbox.
 - **Practice questions (generated):** 330 easier local questions with full worked solutions. The 28 written-out real questions also have parametric templates, used by **New practice question**.
 
 Every question has a **3:45 timer** that starts when the question loads. **Pause** stops it and hides the question and options. The timer also pauses automatically when the tab or window loses focus. Each question card has **Whiteboard** and **Present** buttons, and the whiteboard opens beside the current TMUA question.

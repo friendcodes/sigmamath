@@ -1823,6 +1823,8 @@ body.presenting .qcard .example-box .answer-panel { display: block !important; }
 /* TMUA: real vs practice sets, 3:45 timer, pause and present mode */
 .tmua-family-seg .tmua-real-opt.on { background: var(--good); border-color: var(--good); box-shadow: 3px 3px 0 var(--shadow-ink); }
 .tmua-family-seg .tmua-real-opt.on span { color: rgba(255, 255, 255, 0.9); }
+.tmua-family-seg .tmua-mega-opt.on { background: var(--pure); border-color: var(--pure); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.tmua-family-seg .tmua-mega-opt.on span { color: rgba(255, 255, 255, 0.9); }
 .tmua-fake-pill { background: var(--surface-2); color: var(--ink-2); border-color: var(--line-strong); }
 .tmua-card-real { border-left: 6px solid var(--good); }
 .tmua-card-fake { border-left: 6px solid var(--pure); }

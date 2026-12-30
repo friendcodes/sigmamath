@@ -2067,6 +2067,18 @@ if (root.MC && root.MC.paperQuestions) {
     });
   });
 }
+/* Mega TMUA Question Bank (Paper 1) shown as original page images (assets/tmua-bank-data.js).
+   The answer key comes from the solutions answer key. */
+if (root.MC && root.MC.bankQuestions) {
+  root.MC.bankQuestions.forEach(function (p) {
+    REAL_QUESTIONS.push({
+      topicId: p.topicId, subtopicId: p.subtopicId, difficulty: p.difficulty || 5,
+      paper: 'Paper 1', year: 'Question Bank', qnum: p.qnum, source: 'mega',
+      prompt: 'Answer the question shown below.',
+      image: p.img, optionCount: p.options, answer: p.answer,
+    });
+  });
+}
 
 /* SVG helpers for the graph-diagram question */
 function svgRings(radii) {
@@ -3870,8 +3882,9 @@ function buildBank() {
     REAL_QUESTIONS.forEach((entry, i) => {
       if (entry.topicId !== t.id) return;
       const q = buildReal(entry, i);
-      q.id = t.id + '-real-' + (i + 1);
-      q.source = 'real';
+      const src = entry.source || 'real';
+      q.id = t.id + (src === 'mega' ? '-bank-' : '-real-') + (i + 1);
+      q.source = src;
       seen.add(q.prompt + '|' + q.options[q.answer]);
       bank.push(q); made++;
     });
@@ -4031,6 +4044,7 @@ function inDiff(q) { const d = q.difficulty || 2; return state.diff === 'all' ||
 function familyList() {
   const all = buildBank().filter(inDiff);
   if (state.mode === 'real') return all.filter(q => q.source === 'real');
+  if (state.mode === 'mega') return all.filter(q => q.source === 'mega');
   if (state.mode === 'fake') return all.filter(q => q.source === 'bank');
   return [];
 }
@@ -4055,7 +4069,7 @@ function ensureCurrent() {
     }
   }
   if (state.current) return;
-  if (state.mode === 'real' || state.mode === 'fake') {
+  if (state.mode !== 'fresh') {
     const list = bankList();
     if (!list.length) { state.current = null; return; }
     if (state.bankPos >= list.length) state.bankPos = 0;
@@ -4234,8 +4248,11 @@ function heroHtml() {
     '</div></header>';
 }
 function noteHtml() {
+  const paperCount = REAL_QUESTIONS.filter(q => (q.source || 'real') === 'real').length;
+  const megaCount = REAL_QUESTIONS.filter(q => q.source === 'mega').length;
   return '<div class="tmua-note-card"><span class="tmua-note-tag">Real vs practice</span><p>' +
-    '<b>Real TMUA questions (' + REAL_QUESTIONS.length + '):</b> all 360 questions from the 2016–2023 and Specimen past papers: 28 written out in full with hints and worked solutions, and 332 shown as the original question images and marked against the official answer key. ' +
+    '<b>Real TMUA questions (' + paperCount + '):</b> all 360 questions from the 2016–2023 and Specimen past papers: 28 written out in full with hints and worked solutions, and 332 shown as the original question images and marked against the official answer key. ' +
+    '<b>Mega bank (' + megaCount + '):</b> Paper 1 questions from the Mega TMUA Question Bank across all Paper 1 topics, shown as original question images and marked against the answer key. ' +
     '<b>Practice questions (' + (TOTAL - REAL_QUESTIONS.length) + '):</b> generated on this device, easier than the real papers, and every one has a full worked solution. The 28 written-out real questions also have templates, so <b>New practice question</b> can make endless variants. ' +
     'Each question has a 3:45 timer. It starts when the question loads and pauses when this tab loses focus. ' +
     'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>.' +
@@ -4252,16 +4269,20 @@ function topicCardHtml(id, name, count, meta, fixes) {
 function setupHtml() {
   const full = buildBank();
   const isReal = state.mode === 'real';
+  const isMega = state.mode === 'mega';
+  const isPractice = state.mode === 'fake' || state.mode === 'fresh';
   const realAll = full.filter(q => q.source === 'real');
+  const megaAll = full.filter(q => q.source === 'mega');
   const fakeAll = full.filter(q => q.source === 'bank');
-  const family = isReal ? realAll : fakeAll;
+  const family = isReal ? realAll : isMega ? megaAll : fakeAll;
   const all = family.filter(inDiff);
   let h = '<section class="tmua-setup">';
   h += '<div class="tmua-field"><span class="tmua-field-label">Question set</span><div class="tmua-seg tmua-family-seg" role="radiogroup" aria-label="Question set">' +
     '<button type="button" role="radio" class="tmua-seg-btn tmua-real-opt' + (isReal ? ' on' : '') + '" data-tmua-family="real" aria-checked="' + isReal + '"><b>Real TMUA questions</b><span>' + realAll.length + ' official past-paper questions · 2016–2023 and Specimen</span></button>' +
-    '<button type="button" role="radio" class="tmua-seg-btn tmua-fake-opt' + (!isReal ? ' on' : '') + '" data-tmua-family="fake" aria-checked="' + (!isReal) + '"><b>Practice questions (generated)</b><span>' + fakeAll.length + ' local questions · full worked solutions · easier</span></button>' +
+    '<button type="button" role="radio" class="tmua-seg-btn tmua-mega-opt' + (isMega ? ' on' : '') + '" data-tmua-family="mega" aria-checked="' + isMega + '"><b>Mega bank (Paper 1)</b><span>' + megaAll.length + ' image questions · all Paper 1 topics · answers included</span></button>' +
+    '<button type="button" role="radio" class="tmua-seg-btn tmua-fake-opt' + (isPractice ? ' on' : '') + '" data-tmua-family="fake" aria-checked="' + isPractice + '"><b>Practice questions (generated)</b><span>' + fakeAll.length + ' local questions · full worked solutions · easier</span></button>' +
     '</div></div>';
-  if (!isReal) {
+  if (isPractice) {
     h += '<div class="tmua-field"><span class="tmua-field-label">Practice mode</span><div class="tmua-seg" role="radiogroup" aria-label="Practice mode">' +
       '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'fake' ? ' on' : '') + '" data-tmua-mode="fake" aria-checked="' + (state.mode === 'fake') + '"><b>Practice bank</b><span>' + fakeAll.length + ' local questions, sorted by subtopic</span></button>' +
       '<button type="button" role="radio" class="tmua-seg-btn' + (state.mode === 'fresh' ? ' on' : '') + '" data-tmua-mode="fresh" aria-checked="' + (state.mode === 'fresh') + '"><b>New practice question</b><span>Fresh numbers every time from the question templates</span></button>' +
@@ -4276,7 +4297,7 @@ function setupHtml() {
   });
   h += '</div></div>';
   h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><div class="tmua-topic-grid">';
-  h += topicCardHtml('all', isReal ? 'All real TMUA questions' : 'All practice questions', all.length, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
+  h += topicCardHtml('all', isReal ? 'All real TMUA questions' : isMega ? 'All Mega bank questions' : 'All practice questions', all.length, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
   TOPICS.forEach(t => {
     h += topicCardHtml(t.id, t.name, all.filter(q => q.topicId === t.id).length, t.subtopics.length + ' subtopics', fixCount(t.id, null));
   });
@@ -4307,9 +4328,9 @@ function barHtml() {
   const t = state.topic === 'all' ? 'All topics' : topicName(state.topic);
   const sub = state.topic !== 'all' && state.subtopic !== 'all' ? ' / ' + subtopicName(state.topic, state.subtopic) : '';
   let where;
-  if (state.mode === 'real' || state.mode === 'fake') {
+  if (state.mode !== 'fresh') {
     const list = bankList();
-    where = (state.mode === 'real' ? 'real question ' : 'practice question ') + (list.length ? state.bankPos + 1 : 0) + ' of ' + list.length;
+    where = (state.mode === 'real' ? 'real question ' : state.mode === 'mega' ? 'bank question ' : 'practice question ') + (list.length ? state.bankPos + 1 : 0) + ' of ' + list.length;
   } else where = 'newly generated practice';
   return '<div class="tmua-bar"><span class="tmua-bar-set"><b>' + esc(t) + esc(sub) + '</b> · ' + where + '</span>' +
     (reviewBtn ? '<div class="tmua-bar-actions">' + reviewBtn + '</div>' : '') + '</div>';
@@ -4502,7 +4523,7 @@ function cardHtml() {
   if (!q) return '<article class="tmua-card"><div class="empty-card inline"><h2>No question yet</h2><p>No question matches this topic and difficulty. Pick another topic or difficulty above.</p></div></article>';
   const t = TOPIC_BY_ID[q.topicId];
   const paused = timer.paused && !timer.expired;
-  const isGenerated = q.source !== 'real';
+  const isGenerated = q.source !== 'real' && q.source !== 'mega';
   let h = '<article class="tmua-card' + (isGenerated ? ' tmua-card-fake' : ' tmua-card-real') + '" id="tmuaCard" data-board-key="' + esc('TMUA ' + (q.id || q.prompt || '')) + '">';
   h += '<div class="tmua-timer-bar" aria-hidden="true"><span id="tmuaTimeBar"></span></div>';
   h += '<div class="tmua-card-top"><div class="tmua-tags">' +
@@ -4510,6 +4531,8 @@ function cardHtml() {
     (q.subtopic ? '<span class="pill tmua-sub-pill">' + esc(q.subtopic) + '</span>' : '') +
     (q.source === 'real'
       ? '<span class="pill tmua-source-pill tmua-real-pill" title="Real question from the TMUA 2016–2023 or Specimen past papers.">' + (q.year ? 'Real · TMUA ' + q.year + ' ' + esc(q.paper) + ' Q' + q.qnum : 'Real TMUA question') + '</span>'
+      : q.source === 'mega'
+      ? '<span class="pill tmua-source-pill tmua-real-pill" title="Question from the Mega TMUA Question Bank (Paper 1).">Bank · Paper 1 Q' + q.qnum + '</span>'
       : '<span class="pill tmua-source-pill tmua-fake-pill" title="Practice question generated on this device. It is not a real past-paper question. Every generated question has a full worked solution.">Practice · generated</span>') +
     '<span class="qstat-chip nocalc-chip">No calculator</span>' +
     '<span class="qstat-chip tmua-diff-chip ' + ((q.difficulty || 2) >= 4 ? 'is-exam' : 'is-warmup') + '" title="Difficulty (decision load): 1 = routine, 5 = needs a new idea or a long chain of steps.">' + ((q.difficulty || 2) >= 4 ? 'Exam style' : 'Warmup') + ' · Level ' + (q.difficulty || 2) + '/5</span>' +
@@ -4520,7 +4543,7 @@ function cardHtml() {
       '<button type="button" class="tmua-tool-btn" data-tmua-pause' + ((!timer.running && !timer.paused) ? ' disabled' : '') + '>' + (paused ? 'Resume' : 'Pause') + '</button>' +
       '<button type="button" class="tmua-tool-btn" data-tmua-whiteboard>Whiteboard</button>' +
       '<button type="button" class="tmua-tool-btn" data-tmua-present>Present</button>' +
-      '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Practice question' : q.source === 'real' ? 'Real question' : 'New practice question') + '</span>' +
+      '<span class="tmua-card-pos">' + (q.source === 'bank' ? 'Practice question' : q.source === 'real' ? 'Real question' : q.source === 'mega' ? 'Bank question' : 'New practice question') + '</span>' +
     '</div></div>';
   if (paused) {
     h += '<div class="tmua-paused" role="status"><b>Paused</b><p>The question and options are hidden. The timer is stopped.</p>' +
@@ -4597,7 +4620,7 @@ function setDiff(diff) {
   resetQuestionState(); ensureCurrent(); render();
 }
 function setMode(mode) {
-  if (mode !== 'real' && mode !== 'fake' && mode !== 'fresh') return;
+  if (mode !== 'real' && mode !== 'mega' && mode !== 'fake' && mode !== 'fresh') return;
   if (state.mode === mode) return;
   state.mode = mode; state.review = false; state.current = null; state.bankPos = 0;
   resetQuestionState(); ensureCurrent(); render();
@@ -4700,7 +4723,7 @@ function nextQuestion() {
       else if (state.reviewPos >= list.length) state.reviewPos = 0;
       state.current = list[state.reviewPos].snapshot;
     }
-  } else if (state.mode === 'real' || state.mode === 'fake') {
+  } else if (state.mode !== 'fresh') {
     const list = bankList();
     if (list.length) { state.bankPos = (state.bankPos + 1) % list.length; state.current = list[state.bankPos]; }
     else state.current = null;
@@ -4723,7 +4746,8 @@ document.addEventListener('click', function (e) {
   if (famBtn) {
     const fam = famBtn.getAttribute('data-tmua-family');
     if (fam === 'real' && state.mode !== 'real') setMode('real');
-    else if (fam === 'fake' && state.mode === 'real') setMode('fake');
+    else if (fam === 'mega' && state.mode !== 'mega') setMode('mega');
+    else if (fam === 'fake' && (state.mode === 'real' || state.mode === 'mega')) setMode('fake');
     return;
   }
   if (t.closest('[data-tmua-pause]')) {

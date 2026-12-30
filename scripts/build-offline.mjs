@@ -20,6 +20,7 @@ const jsFiles = [
   'assets/mistake-detector.js',
   'assets/mistake-topics.js',
   'assets/tmua-papers-data.js',
+  'assets/tmua-bank-data.js',
   'assets/tmua-real-templates.js',
   'assets/tmua.js',
   'assets/whiteboard.js',
@@ -40,11 +41,11 @@ const fontCss = fontFiles.map((font) => {
   return '@font-face{font-family:"' + font.family + '";font-style:' + font.style + ';font-weight:' + font.weight + ';font-display:swap;src:url(data:font/woff2;base64,' + base64 + ') format("woff2");}';
 }).join('\n');
 
-// Embed every TMUA past-paper question image as a data URI so the offline file has no external image files.
-const paperDataFile = 'assets/tmua-papers-data.js';
-const paperData = fs.readFileSync(path.join(root, paperDataFile), 'utf8');
-const paperImagePaths = [...paperData.matchAll(/"img":\s*"([^"]+)"/g)].map((match) => match[1]);
-if (!paperImagePaths.length) throw new Error('No TMUA paper images found in ' + paperDataFile + '.');
+// Embed every TMUA question image as a data URI so the offline file has no external image files.
+const paperDataFiles = ['assets/tmua-papers-data.js', 'assets/tmua-bank-data.js'];
+const paperImagePaths = paperDataFiles.flatMap((file) =>
+  [...fs.readFileSync(path.join(root, file), 'utf8').matchAll(/"img":\s*"([^"]+)"/g)].map((match) => match[1]));
+if (!paperImagePaths.length) throw new Error('No TMUA paper images found in ' + paperDataFiles.join(', ') + '.');
 const paperImageMap = {};
 for (const rel of paperImagePaths) {
   const full = path.join(root, rel);
@@ -89,7 +90,7 @@ for (const file of jsFiles) {
   if (!html.includes(tag)) throw new Error('Missing script reference in index.html: ' + file);
   let inline = '<script data-inline-source="' + file + '">\n' + content + '\n</script>';
   // Load the embedded image map right after the paper data, before tmua.js reads it.
-  if (file === paperDataFile) inline += '\n' + paperImagesScript;
+  if (file === paperDataFiles[paperDataFiles.length - 1]) inline += '\n' + paperImagesScript;
   html = html.replace(tag, () => inline);
 }
 
