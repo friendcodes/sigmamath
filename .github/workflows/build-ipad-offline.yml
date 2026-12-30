@@ -7,7 +7,6 @@ on:
       - 'index.html'
       - 'assets/**'
       - 'scripts/build-offline.mjs'
-      - 'scripts/ipad-whiteboard.html'
       - 'scripts/fonts/**'
       - '.github/workflows/build-ipad-offline.yml'
   workflow_dispatch:

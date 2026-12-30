@@ -1,44 +1,172 @@
-/* online whiteboard: freeform canvas with images, paste, crop and resize */
+/* SigmaMath whiteboard. Shared by the website and the iPad offline edition.
+   One full-screen board with the current question shown beside it on wide screens.
+   Supports pen, highlighter, erasers, shapes, text, zoom and pan, graph paper,
+   and images (add, paste, drag and drop, move, resize and crop). */
 (function (root) {
 'use strict';
-var KEY = 'sigmamath_web_whiteboard_v1';
+
+var STORE_KEY = 'sigmamath_whiteboard_v3';
+var LEGACY_WEB_KEY = 'sigmamath_web_whiteboard_v1';
+var LEGACY_IPAD_KEY = 'sigmamath_ipad_whiteboard_v2';
+var LEGACY_IPAD_V1_KEY = 'sigmamath_ipad_whiteboard_v1';
 var MAX_UNDO = 40;
-var uidN = 0;
-var state = { version: 1, boards: {} };
+var MIN_ZOOM = 0.4;
+var MAX_ZOOM = 4;
+var HANDLE = 14;
+var COLOURS = ['#20223a', '#d93025', '#1a73e8', '#12805c', '#7c3aed', '#ea7a17', '#f2c200'];
+var COLOUR_NAMES = ['Ink black', 'Red', 'Blue', 'Green', 'Purple', 'Orange', 'Yellow'];
+var TOOLS = [
+  ['select', 'Select', 'Select, move, resize and crop pictures'],
+  ['pen', 'Pen', 'Pen'],
+  ['highlighter', 'Highlight', 'Highlighter'],
+  ['eraser-pixel', 'Erase', 'Pixel eraser'],
+  ['eraser-stroke', 'Clear stroke', 'Whole stroke eraser'],
+  ['line', 'Line', 'Line'],
+  ['arrow', 'Arrow', 'Arrow'],
+  ['rect', 'Box', 'Rectangle'],
+  ['ellipse', 'Circle', 'Ellipse'],
+  ['text', 'Text', 'Text'],
+  ['pan', 'Pan', 'Pan the board']
+];
+
+var store = { version: 3, boards: {} };
 var boardKey = 'board';
 var items = [];
-var paper = 'plain', gridSize = 38;
-var tool = 'pen', inkColour = '#20223a', inkWidth = 4;
-var undoStack = [], redoStack = [];
-var active = null, pointer = null, selected = null;
-var cropMode = false, cropRect = null, cropStart = null;
+var paper = 'plain';
+var gridSize = 38;
+var view = { x: 0, y: 0, scale: 1 };
+var tool = 'pen';
+var colour = '#20223a';
+var width = 4;
+var eraserSize = 24;
+var undoStack = [];
+var redoStack = [];
+var active = null;
+var pointer = null;
+var selected = null;
+var cropMode = false;
+var cropRect = null;
+var touches = {};
+var gesture = null;
 var imgCache = {};
-var dom = null, cv = null, g = null, stage = null, textRow = null, textInput = null;
-var saveTimer = 0;
-var HANDLE = 14;
+var dom = null, cv = null, g = null, stage = null, qPane = null, qBody = null, textRow = null, textInput = null;
+var saveTimer = 0, drawQueued = false;
+var questionAvailable = false;
+var questionShown = false;
+var questionAuto = true;
 
-function uid() { return 'w' + (++uidN) + Math.random().toString(36).slice(2, 6); }
+function uid() { return 'w' + Math.random().toString(36).slice(2, 10); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function dims() { var r = cv.getBoundingClientRect(); return { w: r.width, h: r.height }; }
 function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-function npos(p) { var d = dims(); return { x: p.x / Math.max(1, d.w), y: p.y / Math.max(1, d.h) }; }
 function dpr() { return Math.max(1, Math.min(3, window.devicePixelRatio || 1)); }
+function toScreen(p) {
+  var d = dims();
+  return { x: p.x * d.w * view.scale + view.x, y: p.y * d.h * view.scale + view.y };
+}
+function screenToN(x, y) {
+  var d = dims();
+  return { x: (x - view.x) / Math.max(1, d.w * view.scale), y: (y - view.y) / Math.max(1, d.h * view.scale) };
+}
+
+/* ---------- question lookup ---------- */
+function currentCard() {
+  var sels = ['#questionHost .qcard', '#revisitCardHost .qcard', '#testQuestionHost .qcard', '#problemHost .qcard', '#tmuaHost .qcard'];
+  for (var i = 0; i < sels.length; i++) {
+    var els = document.querySelectorAll(sels[i]);
+    for (var j = 0; j < els.length; j++) {
+      if (els[j].offsetParent !== null) return els[j];
+    }
+  }
+  return null;
+}
+function keyForCard(card) {
+  if (!card) return 'board';
+  var code = card.querySelector('.qcode');
+  var name = code && code.textContent ? code.textContent.trim() : '';
+  if (!name) {
+    var topic = card.querySelector('.pill-topic');
+    name = topic ? topic.textContent.trim() : '';
+  }
+  return name || 'question';
+}
 
 /* ---------- persistence ---------- */
-function loadStore() {
-  var raw = null;
-  try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
-  if (!raw) return;
-  try {
-    var parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && parsed.boards && typeof parsed.boards === 'object') {
-      state = { version: 1, boards: parsed.boards };
+function cleanItems(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(function (it) {
+    if (!it || typeof it !== 'object') return false;
+    if (it.type === 'ink' || it.type === 'highlight') {
+      return Array.isArray(it.points) && it.points.length > 0 && it.points.every(function (p) { return p && isFinite(+p.x) && isFinite(+p.y); });
     }
-  } catch (e) { /* ignore corrupt data */ }
+    if (it.type === 'shape') {
+      return typeof it.shape === 'string' && isFinite(+it.x1) && isFinite(+it.y1) && isFinite(+it.x2) && isFinite(+it.y2);
+    }
+    if (it.type === 'text') return typeof it.text === 'string' && isFinite(+it.x) && isFinite(+it.y);
+    if (it.type === 'image') {
+      return typeof it.src === 'string' && it.src.indexOf('data:image') === 0 &&
+        isFinite(+it.x) && isFinite(+it.y) && isFinite(+it.w) && isFinite(+it.h) && +it.w > 0 && +it.h > 0;
+    }
+    return false;
+  });
+}
+function cleanBoard(b) {
+  if (!b || typeof b !== 'object') return null;
+  var cleaned = cleanItems(b.items);
+  var paperMode = b.paper === 'graph' ? 'graph' : 'plain';
+  if (!cleaned.length && paperMode === 'plain') return null;
+  return { items: cleaned, paper: paperMode, grid: clamp(Number(b.grid) || 38, 12, 120) };
+}
+function migrateLegacy() {
+  var web = null;
+  try { web = JSON.parse(localStorage.getItem(LEGACY_WEB_KEY) || 'null'); } catch (e) { web = null; }
+  if (web && typeof web === 'object' && web.boards && typeof web.boards === 'object') {
+    Object.keys(web.boards).forEach(function (k) {
+      var b = cleanBoard(web.boards[k]);
+      if (b) store.boards[k] = b;
+    });
+    if (Object.keys(store.boards).length) return;
+  }
+  var ipad = null;
+  try { ipad = JSON.parse(localStorage.getItem(LEGACY_IPAD_KEY) || 'null'); } catch (e) { ipad = null; }
+  if (ipad && typeof ipad === 'object' && !Array.isArray(ipad)) {
+    var shared = cleanBoard({ items: ipad.items, paper: ipad.bg === 'graph' ? 'graph' : 'plain', grid: 38 });
+    if (shared) store.boards.__shared__ = shared;
+    if (Object.keys(store.boards).length) return;
+  }
+  var old = null;
+  try { old = JSON.parse(localStorage.getItem(LEGACY_IPAD_V1_KEY) || 'null'); } catch (e) { old = null; }
+  if (Array.isArray(old)) {
+    var strokes = old.filter(function (s) { return s && Array.isArray(s.points) && s.points.length; }).map(function (s) {
+      return {
+        id: uid(), type: 'ink', colour: s.colour || '#20223a', width: clamp(Number(s.width) || 4, 1, 40),
+        points: s.points.map(function (p) { return { x: Number(p.x) || 0, y: Number(p.y) || 0 }; })
+      };
+    });
+    if (strokes.length) store.boards.__shared__ = { items: strokes, paper: 'plain', grid: 38 };
+  }
+}
+function loadStore() {
+  store = { version: 3, boards: {} };
+  var raw = null;
+  try { raw = localStorage.getItem(STORE_KEY); } catch (e) { raw = null; }
+  if (raw) {
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.boards && typeof parsed.boards === 'object') {
+        Object.keys(parsed.boards).forEach(function (k) {
+          var b = cleanBoard(parsed.boards[k]);
+          if (b) store.boards[k] = b;
+        });
+        return;
+      }
+    } catch (e) { /* ignore corrupt data and try the old keys */ }
+  }
+  migrateLegacy();
 }
 function currentBoard() {
-  if (!state.boards[boardKey]) state.boards[boardKey] = { items: [], paper: 'plain', grid: 38 };
-  var b = state.boards[boardKey];
+  if (!store.boards[boardKey]) store.boards[boardKey] = { items: [], paper: 'plain', grid: 38 };
+  var b = store.boards[boardKey];
   if (!Array.isArray(b.items)) b.items = [];
   b.paper = b.paper === 'graph' ? 'graph' : 'plain';
   b.grid = clamp(Number(b.grid) || 38, 12, 120);
@@ -50,16 +178,16 @@ function saveNow() {
   b.paper = paper;
   b.grid = gridSize;
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.setItem(STORE_KEY, JSON.stringify(store));
     setStatus('Saved');
   } catch (e) {
-    setStatus('Not saved: browser storage is full. Delete an image to save again.');
+    setStatus('Not saved: browser storage is full. Delete a picture to save again.');
   }
 }
 function queueSave() {
   setStatus('Saving…');
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveNow, 260);
+  saveTimer = setTimeout(function () { saveTimer = 0; saveNow(); }, 250);
 }
 function setStatus(msg) {
   var el = dom && dom.querySelector('#swb-status');
@@ -68,73 +196,90 @@ function setStatus(msg) {
 
 /* ---------- images ---------- */
 function getImage(src, onload) {
-  if (imgCache[src] && imgCache[src].complete) return imgCache[src];
-  var img = new Image();
-  img.onload = function () { if (onload) onload(); };
-  img.src = src;
-  imgCache[src] = img;
+  var img = imgCache[src];
+  if (img && img.complete) return img;
+  if (!img) {
+    img = new Image();
+    img.src = src;
+    imgCache[src] = img;
+  }
+  if (onload) img.onload = onload;
   return img;
 }
 
 /* ---------- drawing ---------- */
 function drawGrid(w, h) {
+  var step = gridSize * view.scale;
+  while (step < 8) step *= 2;
+  var ox = view.x, oy = view.y;
+  var startX = ox - Math.ceil(ox / step) * step;
+  var startY = oy - Math.ceil(oy / step) * step;
   g.lineWidth = 1;
-  var step = gridSize;
-  var total = Math.ceil(gridSize * 5);
-  for (var x = 0; x <= w; x += step) {
-    var major = Math.round(x / step) % 5 === 0;
-    g.strokeStyle = major ? '#c8d7f3' : '#e4ebfa';
+  for (var x = startX; x <= w + step; x += step) {
+    var major = Math.round((x - ox) / step) % 5 === 0;
+    g.strokeStyle = major ? '#c8d7f3' : '#e2eafb';
     g.beginPath(); g.moveTo(Math.round(x) + 0.5, 0); g.lineTo(Math.round(x) + 0.5, h); g.stroke();
   }
-  for (var y = 0; y <= h; y += step) {
-    var majorY = Math.round(y / step) % 5 === 0;
-    g.strokeStyle = majorY ? '#c8d7f3' : '#e4ebfa';
+  for (var y = startY; y <= h + step; y += step) {
+    var majorY = Math.round((y - oy) / step) % 5 === 0;
+    g.strokeStyle = majorY ? '#c8d7f3' : '#e2eafb';
     g.beginPath(); g.moveTo(0, Math.round(y) + 0.5); g.lineTo(w, Math.round(y) + 0.5); g.stroke();
   }
-  if (total <= 0) return;
+  g.strokeStyle = '#8fa8da'; g.lineWidth = 2;
+  if (ox >= 0 && ox <= w) { g.beginPath(); g.moveTo(Math.round(ox) + 0.5, 0); g.lineTo(Math.round(ox) + 0.5, h); g.stroke(); }
+  if (oy >= 0 && oy <= h) { g.beginPath(); g.moveTo(0, Math.round(oy) + 0.5); g.lineTo(w, Math.round(oy) + 0.5); g.stroke(); }
 }
 function paint(it) {
   if (!it) return;
-  var d = dims(), W = d.w, H = d.h;
+  var d = dims();
   g.save();
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = it.colour || '#20223a'; g.fillStyle = it.colour || '#20223a';
   if (it.type === 'image') {
-    var img = getImage(it.src, draw);
-    if (!img.complete) { g.restore(); return; }
-    var sx = (it.crop ? it.crop.x : 0) * img.naturalWidth;
-    var sy = (it.crop ? it.crop.y : 0) * img.naturalHeight;
-    var sw = (it.crop ? it.crop.w : 1) * img.naturalWidth;
-    var sh = (it.crop ? it.crop.h : 1) * img.naturalHeight;
-    try { g.drawImage(img, sx, sy, sw, sh, it.x * W, it.y * H, it.w * W, it.h * H); } catch (e) { /* not loaded */ }
+    var img = getImage(it.src);
+    if (!img.complete || !img.naturalWidth) { g.restore(); return; }
+    var c = it.crop && isFinite(it.crop.x) && isFinite(it.crop.w) ? it.crop : { x: 0, y: 0, w: 1, h: 1 };
+    if (!(c.w > 0) || !(c.h > 0)) c = { x: 0, y: 0, w: 1, h: 1 };
+    var p = toScreen({ x: it.x, y: it.y });
+    var iw = it.w * d.w * view.scale, ih = it.h * d.h * view.scale;
+    try {
+      g.drawImage(img, c.x * img.naturalWidth, c.y * img.naturalHeight, c.w * img.naturalWidth, c.h * img.naturalHeight, p.x, p.y, iw, ih);
+    } catch (e) { /* image is not ready yet */ }
   } else if (it.type === 'text') {
-    g.font = '700 ' + (it.size || 24) + 'px "Outfit","Trebuchet MS","Segoe UI",sans-serif';
+    var tp = toScreen({ x: it.x, y: it.y });
+    g.font = '700 ' + Math.max(10, (it.size || 24) * view.scale) + 'px "Outfit","Trebuchet MS","Segoe UI",sans-serif';
     g.textAlign = 'left'; g.textBaseline = 'top';
-    g.fillText(it.text || '', it.x * W, it.y * H);
+    g.fillText(it.text || '', tp.x, tp.y);
   } else if (it.type === 'shape') {
-    var ax = it.x1 * W, ay = it.y1 * H, bx = it.x2 * W, by = it.y2 * H;
-    g.lineWidth = it.width || 3;
+    var a = toScreen({ x: it.x1, y: it.y1 }), b = toScreen({ x: it.x2, y: it.y2 });
+    g.lineWidth = Math.max(0.8, (it.width || 3) * view.scale);
     if (it.shape === 'line' || it.shape === 'arrow') {
-      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
       if (it.shape === 'arrow') {
-        var ang = Math.atan2(by - ay, bx - ax), head = Math.max(10, (it.width || 3) * 3.2);
-        g.beginPath(); g.moveTo(bx, by);
-        g.lineTo(bx - head * Math.cos(ang - 0.42), by - head * Math.sin(ang - 0.42));
-        g.lineTo(bx - head * Math.cos(ang + 0.42), by - head * Math.sin(ang + 0.42));
+        var ang = Math.atan2(b.y - a.y, b.x - a.x), head = Math.max(10, g.lineWidth * 3.2);
+        g.beginPath(); g.moveTo(b.x, b.y);
+        g.lineTo(b.x - head * Math.cos(ang - 0.42), b.y - head * Math.sin(ang - 0.42));
+        g.lineTo(b.x - head * Math.cos(ang + 0.42), b.y - head * Math.sin(ang + 0.42));
         g.closePath(); g.fill();
       }
     } else if (it.shape === 'rect') {
-      g.beginPath(); g.rect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)); g.stroke();
+      g.beginPath(); g.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)); g.stroke();
     } else if (it.shape === 'ellipse') {
-      g.beginPath(); g.ellipse((ax + bx) / 2, (ay + by) / 2, Math.max(0.5, Math.abs(bx - ax) / 2), Math.max(0.5, Math.abs(by - ay) / 2), 0, 0, Math.PI * 2); g.stroke();
+      g.beginPath();
+      g.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.max(0.5, Math.abs(b.x - a.x) / 2), Math.max(0.5, Math.abs(b.y - a.y) / 2), 0, 0, Math.PI * 2);
+      g.stroke();
     }
   } else {
-    var pts = (it.points || []).map(function (p) { return { x: p.x * W, y: p.y * H }; });
+    var pts = (it.points || []).map(function (pt) { return toScreen(pt); });
     if (!pts.length) { g.restore(); return; }
-    g.lineWidth = it.type === 'highlight' ? Math.max(8, (it.width || 4) * 2.6) : (it.width || 4);
-    if (it.type === 'highlight') g.globalAlpha = 0.3;
+    var lw = Math.max(0.8, (it.width || 4) * view.scale);
+    if (it.type === 'highlight') {
+      g.globalAlpha = clamp(it.alpha === undefined ? 0.32 : it.alpha, 0.08, 0.7);
+      lw = Math.max(8, lw * 2.6);
+    }
+    g.lineWidth = lw;
     if (pts.length === 1) {
-      g.beginPath(); g.arc(pts[0].x, pts[0].y, Math.max(g.lineWidth / 2, 0.5), 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(pts[0].x, pts[0].y, Math.max(lw / 2, 0.5), 0, Math.PI * 2); g.fill();
     } else {
       g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
       for (var i = 1; i < pts.length; i++) {
@@ -148,13 +293,23 @@ function paint(it) {
   }
   g.restore();
 }
-function handlePoints(it, d) {
-  var x = it.x * d.w, y = it.y * d.h, w = it.w * d.w, h = it.h * d.h;
-  return { nw: { x: x, y: y }, ne: { x: x + w, y: y }, sw: { x: x, y: y + h }, se: { x: x + w, y: y + h }, rect: { x: x, y: y, w: w, h: h } };
+function itemRect(it) {
+  var d = dims();
+  return {
+    x: it.x * d.w * view.scale + view.x, y: it.y * d.h * view.scale + view.y,
+    w: it.w * d.w * view.scale, h: it.h * d.h * view.scale
+  };
+}
+function handlePoints(it) {
+  var r = itemRect(it);
+  return {
+    nw: { x: r.x, y: r.y }, ne: { x: r.x + r.w, y: r.y },
+    sw: { x: r.x, y: r.y + r.h }, se: { x: r.x + r.w, y: r.y + r.h }, rect: r
+  };
 }
 function drawSelection() {
   if (!selected) return;
-  var d = dims(), hp = handlePoints(selected, d);
+  var hp = handlePoints(selected);
   g.save();
   g.strokeStyle = '#6a4bf2'; g.lineWidth = 2; g.setLineDash([6, 4]);
   g.strokeRect(hp.rect.x, hp.rect.y, hp.rect.w, hp.rect.h);
@@ -167,7 +322,7 @@ function drawSelection() {
   g.restore();
 }
 function draw() {
-  if (!cv || !g) return;
+  if (!cv || !g || !dom || dom.hidden) return;
   var d = dims();
   if (!d.w || !d.h) return;
   var ratio = dpr();
@@ -177,13 +332,18 @@ function draw() {
   g.clearRect(0, 0, d.w, d.h);
   g.fillStyle = '#fffdf6'; g.fillRect(0, 0, d.w, d.h);
   if (paper === 'graph') drawGrid(d.w, d.h);
-  items.forEach(paint);
+  for (var i = 0; i < items.length; i++) paint(items[i]);
   if (active) paint(active);
-  if (selected) drawSelection();
+  if (selected && tool === 'select') drawSelection();
   if (cropRect) {
     g.save(); g.strokeStyle = '#d93025'; g.lineWidth = 2; g.setLineDash([5, 3]);
     g.strokeRect(cropRect.x, cropRect.y, cropRect.w, cropRect.h); g.restore();
   }
+}
+function queueDraw() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(function () { drawQueued = false; draw(); });
 }
 
 /* ---------- history ---------- */
@@ -193,10 +353,22 @@ function snapshot() {
   redoStack = [];
   updateHistoryButtons();
 }
+function ensureSnapshot() {
+  if (!pointer || pointer.snapped) return;
+  pointer.snapped = true;
+  snapshot();
+}
+function dropSnapshot() {
+  if (!pointer || !pointer.snapped) return;
+  pointer.snapped = false;
+  undoStack.pop();
+  updateHistoryButtons();
+}
 function undo() {
   if (!undoStack.length) return;
   redoStack.push(JSON.stringify(items));
   items = JSON.parse(undoStack.pop());
+  var b = currentBoard(); b.items = items;
   selected = null; cropMode = false; updateControls();
   draw(); queueSave(); updateHistoryButtons();
 }
@@ -204,6 +376,7 @@ function redo() {
   if (!redoStack.length) return;
   undoStack.push(JSON.stringify(items));
   items = JSON.parse(redoStack.pop());
+  var b = currentBoard(); b.items = items;
   selected = null; cropMode = false; updateControls();
   draw(); queueSave(); updateHistoryButtons();
 }
@@ -214,17 +387,18 @@ function updateHistoryButtons() {
 }
 
 /* ---------- hit testing ---------- */
-function inside(p, it, d) {
-  var x = it.x * d.w, y = it.y * d.h, w = it.w * d.w, h = it.h * d.h;
-  return p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
+function inside(p, it) {
+  var r = itemRect(it);
+  return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
 function topImage(p) {
-  var d = dims();
-  for (var i = items.length - 1; i >= 0; i--) if (items[i].type === 'image' && inside(p, items[i], d)) return items[i];
+  for (var i = items.length - 1; i >= 0; i--) {
+    if (items[i].type === 'image' && inside(p, items[i])) return items[i];
+  }
   return null;
 }
 function hitHandle(it, p) {
-  var hp = handlePoints(it, dims());
+  var hp = handlePoints(it);
   var keys = ['nw', 'ne', 'sw', 'se'];
   for (var i = 0; i < keys.length; i++) {
     if (Math.abs(p.x - hp[keys[i]].x) <= HANDLE && Math.abs(p.y - hp[keys[i]].y) <= HANDLE) return keys[i];
@@ -237,38 +411,93 @@ function segDist(p, a, b) {
   var t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l, 0, 1);
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
-
-/* ---------- editing ---------- */
-function splitItem(it, pts) {
-  return { id: uid(), type: it.type, colour: it.colour, width: it.width, points: pts.slice() };
+function lineWidthFor(it) {
+  var w = (it.width || 4) * view.scale;
+  if (it.type === 'highlight') w = Math.max(8, w * 2.6);
+  return w;
 }
-function eraseAt(p) {
-  var d = dims(), R = 20, out = [];
-  items.forEach(function (it) {
-    if (it.type === 'ink' || it.type === 'highlight') {
-      var pts = (it.points || []).map(function (q) { return { x: q.x * d.w, y: q.y * d.h }; });
-      var run = [], hitAny = false;
+function itemDistance(item, p) {
+  if (item.type === 'shape') {
+    return segDist(p, toScreen({ x: item.x1, y: item.y1 }), toScreen({ x: item.x2, y: item.y2 }));
+  }
+  if (item.type === 'text') {
+    var tp = toScreen({ x: item.x, y: item.y });
+    var fs = Math.max(10, (item.size || 24) * view.scale);
+    var wdt = Math.max(12, String(item.text || '').length * fs * 0.55);
+    if (p.x >= tp.x && p.x <= tp.x + wdt && p.y >= tp.y && p.y <= tp.y + fs) return 0;
+    return Math.min(segDist(p, tp, { x: tp.x + wdt, y: tp.y }), segDist(p, { x: tp.x, y: tp.y + fs }, { x: tp.x + wdt, y: tp.y + fs }));
+  }
+  if (item.type === 'image') return Infinity;
+  var pts = (item.points || []).map(function (pt) { return toScreen(pt); });
+  if (!pts.length) return Infinity;
+  if (pts.length === 1) return Math.hypot(p.x - pts[0].x, p.y - pts[0].y);
+  var best = Infinity;
+  for (var i = 1; i < pts.length; i++) best = Math.min(best, segDist(p, pts[i - 1], pts[i]));
+  return best;
+}
+function erasePixel(pathScreen, radius) {
+  var next = [], changed = false;
+  items.forEach(function (item) {
+    if (item.type === 'ink' || item.type === 'highlight') {
+      var parts = [], run = [], pts = item.points || [];
+      function flush() { if (run.length) { parts.push(run); run = []; } }
       for (var i = 0; i < pts.length; i++) {
-        var near = i === 0 ? Math.hypot(pts[0].x - p.x, pts[0].y - p.y) <= R : segDist(p, pts[i - 1], pts[i]) <= R;
-        if (near) {
-          hitAny = true;
-          if (run.length) { out.push(splitItem(it, run)); run = []; }
-        } else run.push(it.points[i]);
+        var sp = toScreen(pts[i]), hit = false;
+        for (var j = 0; j < pathScreen.length; j++) {
+          var d = j === 0 ? Math.hypot(sp.x - pathScreen[j].x, sp.y - pathScreen[j].y) : segDist(sp, pathScreen[j - 1], pathScreen[j]);
+          if (d <= radius) { hit = true; break; }
+        }
+        if (hit) { changed = true; flush(); } else { run.push(pts[i]); }
       }
-      if (run.length) out.push(splitItem(it, run));
-      if (!hitAny) out.push(it);
-    } else if (it.type === 'image' || it.type === 'text') {
-      if (!inside(p, it, d)) out.push(it);
-    } else if (it.type === 'shape') {
-      var a = { x: it.x1 * d.w, y: it.y1 * d.h }, b = { x: it.x2 * d.w, y: it.y2 * d.h };
-      if (segDist(p, a, b) > R) out.push(it);
-    } else out.push(it);
+      flush();
+      parts.forEach(function (runPts) {
+        next.push({ id: uid(), type: item.type, colour: item.colour, width: item.width, alpha: item.alpha, points: runPts });
+      });
+    } else {
+      var hitAny = false;
+      for (var k = 0; k < pathScreen.length; k++) {
+        if (itemDistance(item, pathScreen[k]) <= radius + lineWidthFor(item) / 2) { hitAny = true; break; }
+      }
+      if (hitAny) changed = true; else next.push(item);
+    }
   });
-  items = out;
-  if (selected && items.indexOf(selected) < 0) { selected = null; updateControls(); }
+  if (changed) { items.length = 0; Array.prototype.push.apply(items, next); }
+  return changed;
 }
+function eraseStroke(pathScreen, radius) {
+  var out = [], changed = false;
+  items.forEach(function (item) {
+    var hit = false;
+    for (var k = 0; k < pathScreen.length && !hit; k++) {
+      if (itemDistance(item, pathScreen[k]) <= radius + lineWidthFor(item) / 2) hit = true;
+    }
+    if (hit) changed = true; else out.push(item);
+  });
+  if (changed) { items.length = 0; Array.prototype.push.apply(items, out); }
+  return changed;
+}
+function applyCrop() {
+  if (!selected || !cropRect) return;
+  var r = itemRect(selected), it = selected, d = dims();
+  var x0 = clamp(Math.min(cropRect.x, cropRect.x + cropRect.w), r.x, r.x + r.w);
+  var y0 = clamp(Math.min(cropRect.y, cropRect.y + cropRect.h), r.y, r.y + r.h);
+  var x1 = clamp(Math.max(cropRect.x, cropRect.x + cropRect.w), r.x, r.x + r.w);
+  var y1 = clamp(Math.max(cropRect.y, cropRect.y + cropRect.h), r.y, r.y + r.h);
+  if (x1 - x0 < 8 || y1 - y0 < 8) { cropRect = null; cropMode = false; updateControls(); return; }
+  var fx = (x0 - r.x) / r.w, fy = (y0 - r.y) / r.h, fw = (x1 - x0) / r.w, fh = (y1 - y0) / r.h;
+  snapshot();
+  var c = it.crop && isFinite(it.crop.x) && isFinite(it.crop.w) ? it.crop : { x: 0, y: 0, w: 1, h: 1 };
+  it.crop = { x: clamp(c.x + fx * c.w, 0, 1), y: clamp(c.y + fy * c.h, 0, 1), w: clamp(fw * c.w, 0.001, 1), h: clamp(fh * c.h, 0.001, 1) };
+  var p0 = screenToN(x0, y0), p1 = screenToN(x1, y1);
+  it.x = p0.x; it.y = p0.y; it.w = p1.x - p0.x; it.h = p1.y - p0.y;
+  if (!(d.w > 0) || !(d.h > 0)) { cropRect = null; cropMode = false; return; }
+  cropRect = null; cropMode = false;
+  updateControls(); draw(); queueSave();
+}
+
+/* ---------- images in ---------- */
 function addImage(src) {
-  var img = getImage(src, function () { draw(); });
+  var img = getImage(src, function () { queueDraw(); });
   function place() {
     var d = dims();
     var nw = img.naturalWidth || 1, nh = img.naturalHeight || 1;
@@ -277,13 +506,18 @@ function addImage(src) {
     var drawW = boxW, drawH = drawW / ratio;
     if (drawH > boxH) { drawH = boxH; drawW = drawH * ratio; }
     if (!drawW || !drawH) { drawW = d.w * 0.5; drawH = d.h * 0.5; }
-    var it = { id: uid(), type: 'image', src: src, x: (1 - drawW / d.w) / 2, y: (1 - drawH / d.h) / 2, w: drawW / d.w, h: drawH / d.h, crop: { x: 0, y: 0, w: 1, h: 1 } };
+    var it = {
+      id: uid(), type: 'image', src: src,
+      x: (1 - drawW / d.w) / 2, y: (1 - drawH / d.h) / 2,
+      w: drawW / d.w, h: drawH / d.h, crop: { x: 0, y: 0, w: 1, h: 1 }
+    };
     snapshot();
     items.push(it);
-    selected = it; tool = 'select'; setTool('select');
+    selected = it; setTool('select');
     updateControls(); draw(); queueSave();
   }
-  if (img.complete) place(); else img.onload = function () { place(); draw(); };
+  if (img.complete && img.naturalWidth) place();
+  else img.onload = function () { place(); draw(); };
 }
 function readFiles(files) {
   Array.prototype.forEach.call(files || [], function (file) {
@@ -293,37 +527,38 @@ function readFiles(files) {
     reader.readAsDataURL(file);
   });
 }
-function applyCrop() {
-  if (!selected || !cropRect) return;
-  var d = dims(), it = selected;
-  var ix = it.x * d.w, iy = it.y * d.h, iw = it.w * d.w, ih = it.h * d.h;
-  var x0 = clamp(Math.min(cropRect.x, cropRect.x + cropRect.w), ix, ix + iw);
-  var y0 = clamp(Math.min(cropRect.y, cropRect.y + cropRect.h), iy, iy + ih);
-  var x1 = clamp(Math.max(cropRect.x, cropRect.x + cropRect.w), ix, ix + iw);
-  var y1 = clamp(Math.max(cropRect.y, cropRect.y + cropRect.h), iy, iy + ih);
-  if (x1 - x0 < 8 || y1 - y0 < 8) { cropRect = null; cropMode = false; updateControls(); return; }
-  var fx = (x0 - ix) / iw, fy = (y0 - iy) / ih, fw = (x1 - x0) / iw, fh = (y1 - y0) / ih;
-  var c = it.crop || { x: 0, y: 0, w: 1, h: 1 };
-  it.crop = { x: c.x + fx * c.w, y: c.y + fy * c.h, w: fw * c.w, h: fh * c.h };
-  it.x = x0 / d.w; it.y = y0 / d.h; it.w = (x1 - x0) / d.w; it.h = (y1 - y0) / d.h;
-  cropRect = null; cropMode = false;
-  updateControls(); draw(); queueSave();
-}
 
-/* ---------- pointer ---------- */
+/* ---------- pointer input ---------- */
+function cancelActive() {
+  if (pointer && pointer.snapped) { pointer.snapped = false; undoStack.pop(); updateHistoryButtons(); }
+  active = null; pointer = null; cropRect = null;
+  if (cv) cv.style.cursor = tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+  queueDraw();
+}
 function onDown(e) {
-  if (e.button !== undefined && e.button !== 0) return;
-  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  if (!dom || dom.hidden) return;
+  if (e.pointerType === 'touch') {
+    if (e.preventDefault) e.preventDefault();
+    touches[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (Object.keys(touches).length === 2) { cancelActive(); startGesture(); return; }
+    if (gesture) return;
+  } else if (e.button !== undefined && e.button !== 0) return;
   var p = pos(e);
-  pointer = { id: e.pointerId, start: p, mode: '' };
+  pointer = { id: e.pointerId, start: p, mode: '', snapped: false };
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  if (tool === 'pan') {
+    pointer.mode = 'pan'; pointer.vx = view.x; pointer.vy = view.y;
+    cv.style.cursor = 'grabbing';
+    return;
+  }
   if (tool === 'select') {
-    if (cropMode && selected && inside(p, selected, dims())) {
-      cropStart = p; cropRect = { x: p.x, y: p.y, w: 0, h: 0 };
-      pointer.mode = 'crop'; draw(); return;
+    if (cropMode && selected && inside(p, selected)) {
+      pointer.mode = 'crop';
+      cropRect = { x: p.x, y: p.y, w: 0, h: 0 };
+      draw(); return;
     }
     var handle = selected ? hitHandle(selected, p) : null;
     if (handle) {
-      snapshot();
       pointer.mode = 'resize'; pointer.handle = handle; pointer.item = selected;
       pointer.box = { x: selected.x, y: selected.y, w: selected.w, h: selected.h };
       return;
@@ -331,165 +566,298 @@ function onDown(e) {
     var it = topImage(p);
     if (it) {
       if (selected !== it) { selected = it; updateControls(); }
-      snapshot();
       pointer.mode = 'move'; pointer.item = it;
       pointer.box = { x: it.x, y: it.y };
       draw(); return;
     }
-    selected = null; cropMode = false; updateControls(); draw(); return;
+    selected = null; cropMode = false; pointer = null; updateControls(); draw(); return;
   }
-  if (tool === 'eraser') { snapshot(); pointer.mode = 'erase'; eraseAt(p); draw(); return; }
   if (tool === 'text') {
     var txt = textInput ? textInput.value.trim() : '';
-    if (!txt) { if (textInput) textInput.focus(); return; }
-    var d = dims();
+    if (!txt) { if (textInput) setTimeout(function () { textInput.focus({ preventScroll: true }); }, 0); pointer = null; return; }
+    var tp = screenToN(p.x, p.y);
     snapshot();
-    items.push({ id: uid(), type: 'text', text: txt, colour: inkColour, size: Math.max(18, Math.round(d.h / 28)), x: p.x / d.w, y: p.y / d.h });
+    items.push({ id: uid(), type: 'text', text: txt, colour: colour, size: Math.round(20 + width * 1.4), x: tp.x, y: tp.y });
     if (textInput) textInput.value = '';
-    draw(); queueSave(); return;
+    pointer = null; queueSave(); draw(); return;
   }
-  snapshot();
+  if (tool === 'eraser-pixel' || tool === 'eraser-stroke') {
+    pointer.mode = 'erase'; pointer.path = [p];
+    if (tool === 'eraser-pixel') { ensureSnapshot(); erasePixel(pointer.path, eraserSize / 2); draw(); }
+    return;
+  }
   pointer.mode = 'draw';
-  var n = npos(p);
+  var n = screenToN(p.x, p.y);
   if (tool === 'line' || tool === 'arrow' || tool === 'rect' || tool === 'ellipse') {
-    active = { id: uid(), type: 'shape', shape: tool, colour: inkColour, width: inkWidth, x1: n.x, y1: n.y, x2: n.x, y2: n.y };
+    active = { id: uid(), type: 'shape', shape: tool, colour: colour, width: width, x1: n.x, y1: n.y, x2: n.x, y2: n.y };
   } else {
-    active = { id: uid(), type: tool === 'highlighter' ? 'highlight' : 'ink', colour: inkColour, width: tool === 'highlighter' ? Math.max(8, inkWidth * 2) : inkWidth, points: [n] };
+    active = {
+      id: uid(), type: tool === 'highlighter' ? 'highlight' : 'ink', colour: colour, width: width,
+      alpha: tool === 'highlighter' ? 0.32 : 1, points: [n]
+    };
   }
   draw();
 }
 function onMove(e) {
+  if (e.pointerType === 'touch') {
+    if (touches[e.pointerId]) touches[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (gesture) { updateGesture(); return; }
+  }
   if (!pointer || pointer.id !== e.pointerId) return;
   var p = pos(e);
-  if (pointer.mode === 'draw' && active) {
-    var n = npos(p);
-    if (active.type === 'shape') { active.x2 = n.x; active.y2 = n.y; }
-    else active.points.push(n);
-    draw(); return;
+  if (pointer.mode === 'pan') {
+    if (e.preventDefault) e.preventDefault();
+    view.x = pointer.vx + (p.x - pointer.start.x);
+    view.y = pointer.vy + (p.y - pointer.start.y);
+    queueDraw(); return;
   }
-  if (pointer.mode === 'erase') { eraseAt(p); draw(); return; }
+  if (pointer.mode === 'draw' && active) {
+    if (e.preventDefault) e.preventDefault();
+    var n = screenToN(p.x, p.y);
+    if (active.type === 'shape') { active.x2 = n.x; active.y2 = n.y; }
+    else {
+      var evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
+      if (evs && evs.length) {
+        for (var ci = 0; ci < evs.length; ci++) { var cp = pos(evs[ci]); active.points.push(screenToN(cp.x, cp.y)); }
+      } else active.points.push(n);
+    }
+    queueDraw(); return;
+  }
+  if (pointer.mode === 'erase') {
+    if (e.preventDefault) e.preventDefault();
+    ensureSnapshot();
+    pointer.path.push(p);
+    if (tool === 'eraser-pixel') erasePixel(pointer.path, eraserSize / 2);
+    else eraseStroke(pointer.path, eraserSize / 2);
+    queueDraw(); return;
+  }
   if (pointer.mode === 'crop') {
-    cropRect = { x: Math.min(pointer.start.x, p.x), y: Math.min(pointer.start.y, p.y), w: Math.abs(p.x - pointer.start.x), h: Math.abs(p.y - pointer.start.y) };
-    draw(); return;
+    cropRect = {
+      x: Math.min(pointer.start.x, p.x), y: Math.min(pointer.start.y, p.y),
+      w: Math.abs(p.x - pointer.start.x), h: Math.abs(p.y - pointer.start.y)
+    };
+    queueDraw(); return;
   }
   if (pointer.mode === 'move' && pointer.item) {
-    var d = dims();
-    pointer.item.x = clamp(pointer.box.x + (p.x - pointer.start.x) / d.w, -pointer.item.w + 0.05, 1 - 0.05);
-    pointer.item.y = clamp(pointer.box.y + (p.y - pointer.start.y) / d.h, -pointer.item.h + 0.05, 1 - 0.05);
-    draw(); return;
+    var d = dims(), it = pointer.item;
+    var dx = p.x - pointer.start.x, dy = p.y - pointer.start.y;
+    if (!dx && !dy) return;
+    ensureSnapshot();
+    it.x = clamp(pointer.box.x + dx / Math.max(1, d.w * view.scale), -it.w + 0.05, 0.95);
+    it.y = clamp(pointer.box.y + dy / Math.max(1, d.h * view.scale), -it.h + 0.05, 0.95);
+    queueDraw(); return;
   }
   if (pointer.mode === 'resize' && pointer.item) {
-    var dd = dims(), it = pointer.item, b = pointer.box;
-    var dx = (p.x - pointer.start.x) / dd.w, dy = (p.y - pointer.start.y) / dd.h;
+    var dd = dims(), item = pointer.item, b = pointer.box;
+    var ddx = (p.x - pointer.start.x) / Math.max(1, dd.w * view.scale);
+    var ddy = (p.y - pointer.start.y) / Math.max(1, dd.h * view.scale);
+    if (!ddx && !ddy) return;
     var left = b.x, top = b.y, right = b.x + b.w, bottom = b.y + b.h;
-    if (pointer.handle.indexOf('w') >= 0) left += dx;
-    if (pointer.handle.indexOf('e') >= 0) right += dx;
-    if (pointer.handle.indexOf('n') >= 0) top += dy;
-    if (pointer.handle.indexOf('s') >= 0) bottom += dy;
-    if (right - left > 0.04 && bottom - top > 0.04) { it.x = left; it.y = top; it.w = right - left; it.h = bottom - top; }
-    draw(); return;
+    if (pointer.handle.indexOf('w') >= 0) left += ddx;
+    if (pointer.handle.indexOf('e') >= 0) right += ddx;
+    if (pointer.handle.indexOf('n') >= 0) top += ddy;
+    if (pointer.handle.indexOf('s') >= 0) bottom += ddy;
+    if (right - left > 0.04 && bottom - top > 0.04) {
+      ensureSnapshot();
+      item.x = left; item.y = top; item.w = right - left; item.h = bottom - top;
+    }
+    queueDraw(); return;
   }
 }
 function onUp(e) {
-  if (!pointer || pointer.id !== e.pointerId) return;
+  if (e.pointerType === 'touch') {
+    if (touches[e.pointerId]) delete touches[e.pointerId];
+    if (Object.keys(touches).length < 2) gesture = null;
+  }
+  if (!pointer || pointer.id !== e.pointerId) { if (dom && !dom.hidden) queueDraw(); return; }
   var mode = pointer.mode;
   if (mode === 'draw' && active) {
-    if (active.type === 'shape' && Math.hypot(active.x2 - active.x1, active.y2 - active.y1) < 0.004) undoStack.pop();
-    else items.push(active);
+    var valid = true;
+    if (active.type === 'shape') valid = Math.hypot(active.x2 - active.x1, active.y2 - active.y1) >= 0.004;
+    else if (active.type === 'ink' || active.type === 'highlight') valid = active.points.length > 0;
+    if (valid) { snapshot(); items.push(active); queueSave(); }
     active = null;
-    queueSave();
+  } else if (mode === 'erase') {
+    if (!pointer.snapped) dropSnapshot();
+    else queueSave();
   } else if (mode === 'crop') {
     applyCrop();
   } else if (mode === 'move' || mode === 'resize') {
-    queueSave();
+    if (pointer.snapped) queueSave();
   }
   pointer = null;
   updateHistoryButtons();
   updateControls();
+  cv.style.cursor = tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
   draw();
+}
+function startGesture() {
+  var ids = Object.keys(touches);
+  if (ids.length !== 2) { gesture = null; return; }
+  var a = touches[ids[0]], b = touches[ids[1]];
+  var rect = cv.getBoundingClientRect();
+  var cx = (a.x + b.x) / 2 - rect.left, cy = (a.y + b.y) / 2 - rect.top;
+  var dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  gesture = {
+    d: dist, startScale: view.scale,
+    wx: (cx - view.x) / Math.max(1, rect.width * view.scale),
+    wy: (cy - view.y) / Math.max(1, rect.height * view.scale)
+  };
+}
+function updateGesture() {
+  var ids = Object.keys(touches);
+  if (ids.length !== 2 || !gesture) return;
+  var a = touches[ids[0]], b = touches[ids[1]];
+  var rect = cv.getBoundingClientRect();
+  var cx = (a.x + b.x) / 2 - rect.left, cy = (a.y + b.y) / 2 - rect.top;
+  var dist = Math.hypot(a.x - b.x, a.y - b.y);
+  var next = clamp(gesture.startScale * (dist / gesture.d), MIN_ZOOM, MAX_ZOOM);
+  view.scale = next;
+  view.x = cx - gesture.wx * rect.width * next;
+  view.y = cy - gesture.wy * rect.height * next;
+  updateZoomUI(); queueDraw();
+}
+
+/* ---------- view ---------- */
+function setZoom(next, cx, cy) {
+  next = clamp(next, MIN_ZOOM, MAX_ZOOM);
+  var rect = cv.getBoundingClientRect();
+  if (!rect.width || !rect.height) { view.scale = next; updateZoomUI(); return; }
+  var px = cx === undefined ? rect.width / 2 : cx, py = cy === undefined ? rect.height / 2 : cy;
+  var wx = (px - view.x) / Math.max(1, rect.width * view.scale);
+  var wy = (py - view.y) / Math.max(1, rect.height * view.scale);
+  view.scale = next;
+  view.x = px - wx * rect.width * next;
+  view.y = py - wy * rect.height * next;
+  updateZoomUI(); queueDraw();
+}
+function resetView() { view.x = 0; view.y = 0; view.scale = 1; updateZoomUI(); queueDraw(); }
+function updateZoomUI() {
+  var el = dom && dom.querySelector('#swb-zoom-value');
+  if (el) el.textContent = Math.round(view.scale * 100) + '%';
 }
 
 /* ---------- toolbar ---------- */
+function updateControls() {
+  if (!dom) return;
+  var hasImg = !!selected && tool === 'select';
+  var cropBtn = dom.querySelector('#swb-crop');
+  var delBtn = dom.querySelector('#swb-delete');
+  var size = dom.querySelector('#swb-size');
+  var erase = dom.querySelector('#swb-eraser');
+  var gridWrap = dom.querySelector('#swb-grid-wrap');
+  if (cropBtn) { cropBtn.disabled = !hasImg; cropBtn.setAttribute('aria-pressed', String(!!cropMode && hasImg)); }
+  if (delBtn) delBtn.disabled = !hasImg;
+  if (size) size.disabled = tool === 'eraser-pixel' || tool === 'eraser-stroke' || tool === 'text' || tool === 'select' || tool === 'pan';
+  if (erase) erase.disabled = tool !== 'eraser-pixel' && tool !== 'eraser-stroke';
+  if (gridWrap) gridWrap.hidden = paper !== 'graph';
+  if (textRow) textRow.hidden = tool !== 'text';
+}
 function setTool(next) {
   tool = next;
   active = null;
   if (tool !== 'select') { selected = null; cropMode = false; }
   if (dom) {
     dom.querySelectorAll('[data-tool]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-tool') === tool)); });
-    if (textRow) textRow.hidden = tool !== 'text';
-    if (textInput && tool === 'text') setTimeout(function () { textInput.focus(); }, 0);
+    if (cv) cv.style.cursor = tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+    if (textRow && textInput) {
+      textRow.hidden = tool !== 'text';
+      if (tool === 'text') setTimeout(function () { textInput.focus({ preventScroll: true }); }, 0);
+    }
   }
   updateControls();
-  draw();
+  queueDraw();
 }
 function setColour(c) {
-  inkColour = c;
+  colour = c;
   if (dom) dom.querySelectorAll('[data-colour]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-colour') === c)); });
-  if (selected && (selected.type === 'ink' || selected.type === 'highlight' || selected.type === 'shape' || selected.type === 'text')) { selected.colour = c; draw(); queueSave(); }
 }
 function setPaper(next) {
   paper = next === 'graph' ? 'graph' : 'plain';
-  if (dom) {
-    dom.querySelectorAll('[data-paper]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-paper') === paper)); });
-    var gridWrap = dom.querySelector('#swb-grid-wrap');
-    if (gridWrap) gridWrap.hidden = paper !== 'graph';
-  }
-  draw(); queueSave();
+  if (dom) dom.querySelectorAll('[data-paper]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-paper') === paper)); });
+  updateControls();
+  queueDraw(); queueSave();
 }
 function setGridSize(v) {
   gridSize = clamp(Number(v) || 38, 12, 120);
-  draw(); queueSave();
+  queueDraw(); queueSave();
 }
-function updateControls() {
-  if (!dom) return;
-  var hasImg = !!selected;
-  var cropBtn = dom.querySelector('#swb-crop');
-  var delBtn = dom.querySelector('#swb-delete');
-  var size = dom.querySelector('#swb-size');
-  if (cropBtn) cropBtn.disabled = !hasImg;
-  if (delBtn) delBtn.disabled = !hasImg;
-  if (cropBtn) cropBtn.setAttribute('aria-pressed', String(!!cropMode && !!hasImg));
-  if (size) size.disabled = tool === 'eraser' || tool === 'text' || tool === 'select';
-}
-function clearBoard() {
-  if (!items.length) return;
-  if (!confirm('Clear the whiteboard? You can undo this.')) return;
+function clearBoard(force) {
+  var btn = dom && dom.querySelector('#swb-clear');
+  if (!force && btn) {
+    if (btn.getAttribute('data-armed') !== '1') {
+      btn.setAttribute('data-armed', '1'); btn.textContent = 'Tap again to clear';
+      setTimeout(function () {
+        if (btn.getAttribute('data-armed') === '1') { btn.setAttribute('data-armed', ''); btn.textContent = 'Clear'; }
+      }, 2600);
+      return false;
+    }
+    btn.setAttribute('data-armed', ''); btn.textContent = 'Clear';
+  }
+  if (!items.length) return false;
   snapshot();
-  items = []; selected = null; cropMode = false;
+  items = [];
+  var b = currentBoard(); b.items = items;
+  selected = null; cropMode = false; cropRect = null;
   updateControls(); draw(); queueSave();
+  return true;
 }
 
-/* ---------- build ---------- */
+/* ---------- question pane ---------- */
+function autoQuestionVisible() { return (root.innerWidth || 0) >= 960; }
+function updateQuestionUI() {
+  if (!qPane) return;
+  qPane.hidden = !(questionAvailable && questionShown);
+  if (dom) {
+    var btn = dom.querySelector('#swb-question-toggle');
+    if (btn) {
+      btn.hidden = !questionAvailable;
+      btn.setAttribute('aria-pressed', String(!!(questionAvailable && questionShown)));
+    }
+  }
+  if (questionAvailable && questionShown) queueDraw();
+}
+function renderQuestionPane(card) {
+  if (!qBody || !qPane) return;
+  qBody.innerHTML = '';
+  questionAvailable = false;
+  if (!card) { updateQuestionUI(); return; }
+  var clone = card.cloneNode(true);
+  if (clone.removeAttribute) clone.removeAttribute('id');
+  clone.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+  var drop = ['.qcard-head', '.q-watermark', '.answer-box', '.qactions', '.hint-box', '.example-box', '.mistake-box',
+    '.qpart-actions', '.qpart-tools', '.solution', '.answer-panel', '.mark-panel', '.kbd-hints', '.graph-tools', '.qpart-head'];
+  drop.forEach(function (sel) { clone.querySelectorAll(sel).forEach(function (el) { el.remove(); }); });
+  clone.querySelectorAll('button,input,select,textarea,script,noscript').forEach(function (el) { el.remove(); });
+  clone.querySelectorAll('.qcard-head').forEach(function (el) { el.remove(); });
+  qBody.appendChild(clone);
+  questionAvailable = qBody.textContent.trim().length > 0 || !!qBody.querySelector('svg,img,canvas');
+  updateQuestionUI();
+}
+
+/* ---------- DOM ---------- */
 function build() {
   var wrap = document.createElement('div');
   wrap.className = 'swb';
   wrap.id = 'swb';
   wrap.hidden = true;
+  var toolBtns = TOOLS.map(function (t) {
+    return '<button type="button" class="swb-btn" data-tool="' + t[0] + '" aria-pressed="' + (t[0] === 'pen') + '" title="' + t[2] + '">' + t[1] + '</button>';
+  }).join('');
+  var colourBtns = COLOURS.map(function (c, i) {
+    return '<button type="button" class="swb-colour" data-colour="' + c + '" style="background:' + c + '" aria-label="' + COLOUR_NAMES[i] + '" aria-pressed="' + (c === colour) + '"></button>';
+  }).join('');
   wrap.innerHTML =
     '<div class="swb-bar">' +
       '<div class="swb-brand"><strong>Whiteboard</strong><span class="swb-status" id="swb-status" role="status" aria-live="polite"></span></div>' +
-      '<div class="swb-group" role="group" aria-label="Tools">' +
-        '<button type="button" class="swb-btn" data-tool="pen" aria-pressed="true" title="Pen">Pen</button>' +
-        '<button type="button" class="swb-btn" data-tool="highlighter" aria-pressed="false" title="Highlighter">Highlight</button>' +
-        '<button type="button" class="swb-btn" data-tool="eraser" aria-pressed="false" title="Eraser">Erase</button>' +
-        '<button type="button" class="swb-btn" data-tool="line" aria-pressed="false" title="Line">Line</button>' +
-        '<button type="button" class="swb-btn" data-tool="arrow" aria-pressed="false" title="Arrow">Arrow</button>' +
-        '<button type="button" class="swb-btn" data-tool="rect" aria-pressed="false" title="Rectangle">Box</button>' +
-        '<button type="button" class="swb-btn" data-tool="ellipse" aria-pressed="false" title="Ellipse">Circle</button>' +
-        '<button type="button" class="swb-btn" data-tool="text" aria-pressed="false" title="Text">Text</button>' +
-        '<button type="button" class="swb-btn" data-tool="select" aria-pressed="false" title="Select and move images">Select</button>' +
+      '<div class="swb-group" role="group" aria-label="Tools">' + toolBtns + '</div>' +
+      '<div class="swb-group" role="group" aria-label="Colours">' + colourBtns +
+        '<label class="swb-size">Size <input id="swb-size" type="range" min="1" max="24" value="' + width + '" aria-label="Pen thickness"></label>' +
+        '<label class="swb-size">Eraser <input id="swb-eraser" type="range" min="8" max="72" value="' + eraserSize + '" aria-label="Eraser size"></label>' +
       '</div>' +
-      '<div class="swb-group" role="group" aria-label="Colours">' +
-        '<button type="button" class="swb-colour" data-colour="#20223a" style="background:#20223a" aria-label="Ink black" aria-pressed="true"></button>' +
-        '<button type="button" class="swb-colour" data-colour="#d93025" style="background:#d93025" aria-label="Red" aria-pressed="false"></button>' +
-        '<button type="button" class="swb-colour" data-colour="#1a73e8" style="background:#1a73e8" aria-label="Blue" aria-pressed="false"></button>' +
-        '<button type="button" class="swb-colour" data-colour="#12805c" style="background:#12805c" aria-label="Green" aria-pressed="false"></button>' +
-        '<button type="button" class="swb-colour" data-colour="#7c3aed" style="background:#7c3aed" aria-label="Purple" aria-pressed="false"></button>' +
-        '<span class="swb-size"><label for="swb-size">Size</label><input id="swb-size" type="range" min="1" max="24" value="4"></span>' +
-      '</div>' +
-      '<div class="swb-group" role="group" aria-label="Images">' +
+      '<div class="swb-group" role="group" aria-label="Pictures">' +
         '<button type="button" class="swb-btn" id="swb-image" title="Add a picture">Add image</button>' +
-        '<button type="button" class="swb-btn" id="swb-crop" disabled aria-pressed="false" title="Choose Crop, then drag a box on the picture">Crop</button>' +
+        '<button type="button" class="swb-btn" id="swb-crop" disabled aria-pressed="false" title="Choose Crop, then drag a box on the selected picture">Crop</button>' +
         '<button type="button" class="swb-btn" id="swb-delete" disabled title="Delete the selected picture">Delete</button>' +
         '<input type="file" id="swb-file" accept="image/*" multiple hidden>' +
       '</div>' +
@@ -498,23 +866,41 @@ function build() {
           '<button type="button" data-paper="plain" aria-pressed="true">Plain</button>' +
           '<button type="button" data-paper="graph" aria-pressed="false">Grid</button>' +
         '</span>' +
-        '<label class="swb-size" id="swb-grid-wrap" hidden>Grid <input id="swb-grid" type="range" min="16" max="90" value="38"></label>' +
+        '<label class="swb-size" id="swb-grid-wrap" hidden>Grid <input id="swb-grid" type="range" min="12" max="120" value="' + gridSize + '" aria-label="Graph paper grid size"></label>' +
+        '<button type="button" class="swb-btn" id="swb-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>' +
+        '<span class="swb-zoom-val" id="swb-zoom-value" aria-live="polite">100%</span>' +
+        '<button type="button" class="swb-btn" id="swb-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>' +
+        '<button type="button" class="swb-btn" id="swb-zoom-reset" title="Reset zoom and position">Reset view</button>' +
       '</div>' +
-      '<div class="swb-group">' +
+      '<div class="swb-group" role="group" aria-label="History">' +
         '<button type="button" class="swb-btn" id="swb-undo" title="Undo" disabled>Undo</button>' +
         '<button type="button" class="swb-btn" id="swb-redo" title="Redo" disabled>Redo</button>' +
-        '<button type="button" class="swb-btn" id="swb-clear" title="Clear the board">Clear</button>' +
+        '<button type="button" class="swb-btn" id="swb-clear" title="Clear this board">Clear</button>' +
+      '</div>' +
+      '<div class="swb-group swb-group-end">' +
+        '<button type="button" class="swb-btn" id="swb-question-toggle" aria-pressed="false" title="Show or hide the question" hidden>Question</button>' +
         '<button type="button" class="swb-btn swb-close" id="swb-close" title="Close (Esc)">Close</button>' +
       '</div>' +
     '</div>' +
-    '<div class="swb-text-row" id="swb-text-row" hidden><input id="swb-text" type="text" maxlength="120" placeholder="Type a label, then click the board" aria-label="Text to place on the board"></div>' +
-    '<div class="swb-stage" id="swb-stage"><canvas id="swb-canvas" aria-label="Drawing surface"></canvas><div class="swb-hint">Paste a picture with Ctrl+V, or drag an image here.</div></div>' +
-    '<p class="swb-foot">Use Select to move, resize and crop pictures. Everything is saved on this device.</p>';
+    '<div class="swb-text-row" id="swb-text-row" hidden><input id="swb-text" type="text" maxlength="120" placeholder="Type a label, then click the board to place it" aria-label="Text to place on the board"><button type="button" class="swb-btn" id="swb-text-cancel">Cancel</button></div>' +
+    '<div class="swb-main" id="swb-main">' +
+      '<aside class="swb-question" id="swb-question" aria-label="Current question" hidden>' +
+        '<div class="swb-question-head"><strong>Question</strong><button type="button" class="swb-btn" id="swb-question-hide">Hide</button></div>' +
+        '<div class="swb-question-body" id="swb-question-body"></div>' +
+      '</aside>' +
+      '<div class="swb-stage" id="swb-stage">' +
+        '<canvas id="swb-canvas" aria-label="Drawing surface"></canvas>' +
+        '<div class="swb-hint">Paste a picture with Ctrl+V, or drag an image here.</div>' +
+      '</div>' +
+    '</div>' +
+    '<p class="swb-foot">Use Select to move, resize and crop pictures. Two fingers pan and pinch-zoom on a touch screen. Your work is saved on this device.</p>';
   document.body.appendChild(wrap);
   dom = wrap;
   cv = wrap.querySelector('#swb-canvas');
   g = cv.getContext('2d');
   stage = wrap.querySelector('#swb-stage');
+  qPane = wrap.querySelector('#swb-question');
+  qBody = wrap.querySelector('#swb-question-body');
   textRow = wrap.querySelector('#swb-text-row');
   textInput = wrap.querySelector('#swb-text');
   bind();
@@ -532,29 +918,50 @@ function bind() {
     var id = t.id;
     if (id === 'swb-undo') undo();
     else if (id === 'swb-redo') redo();
-    else if (id === 'swb-clear') clearBoard();
+    else if (id === 'swb-clear') clearBoard(false);
     else if (id === 'swb-close') close();
     else if (id === 'swb-image') dom.querySelector('#swb-file').click();
-    else if (id === 'swb-crop') { cropMode = !cropMode; cropRect = null; updateControls(); draw(); setStatus(cropMode ? 'Drag a box over the selected picture to crop it.' : ''); }
+    else if (id === 'swb-crop') { cropMode = !cropMode; cropRect = null; updateControls(); draw(); setStatus(cropMode ? 'Drag a box over the selected picture to crop it.' : 'Saved'); }
     else if (id === 'swb-delete') {
-      if (selected) { snapshot(); items = items.filter(function (it) { return it !== selected; }); selected = null; cropMode = false; updateControls(); draw(); queueSave(); }
-    }
+      if (selected) {
+        snapshot();
+        items = items.filter(function (it) { return it !== selected; });
+        var b = currentBoard(); b.items = items;
+        selected = null; cropMode = false; updateControls(); draw(); queueSave();
+      }
+    } else if (id === 'swb-zoom-in') setZoom(view.scale * 1.2);
+    else if (id === 'swb-zoom-out') setZoom(view.scale / 1.2);
+    else if (id === 'swb-zoom-reset') resetView();
+    else if (id === 'swb-text-cancel') { if (textInput) textInput.value = ''; setTool('pen'); }
+    else if (id === 'swb-question-toggle') { questionShown = !questionShown; questionAuto = false; updateQuestionUI(); }
+    else if (id === 'swb-question-hide') { questionShown = false; questionAuto = false; updateQuestionUI(); }
   });
   dom.addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'swb-file') { readFiles(t.files); t.value = ''; return; }
-    if (t.id === 'swb-size') { inkWidth = Number(t.value) || 4; }
-    if (t.id === 'swb-grid') { setGridSize(t.value); }
+    if (t.id === 'swb-size') width = Number(t.value) || 4;
+    if (t.id === 'swb-eraser') eraserSize = Number(t.value) || 24;
+    if (t.id === 'swb-grid') setGridSize(t.value);
   });
   dom.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'swb-size') { inkWidth = Number(t.value) || 4; }
-    if (t.id === 'swb-grid') { setGridSize(t.value); }
+    if (t.id === 'swb-size') width = Number(t.value) || 4;
+    if (t.id === 'swb-eraser') eraserSize = Number(t.value) || 24;
+    if (t.id === 'swb-grid') setGridSize(t.value);
   });
   cv.addEventListener('pointerdown', onDown);
   cv.addEventListener('pointermove', onMove);
   cv.addEventListener('pointerup', onUp);
   cv.addEventListener('pointercancel', onUp);
+  cv.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  window.addEventListener('pointerup', function (e) { if (pointer && pointer.id === e.pointerId) onUp(e); });
+  window.addEventListener('pointercancel', function (e) { if (pointer && pointer.id === e.pointerId) onUp(e); });
+  cv.addEventListener('wheel', function (e) {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    var rect = cv.getBoundingClientRect();
+    setZoom(view.scale * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - rect.left, e.clientY - rect.top);
+  }, { passive: false });
   ['dragenter', 'dragover'].forEach(function (name) {
     stage.addEventListener(name, function (e) { e.preventDefault(); stage.classList.add('drop'); });
   });
@@ -580,47 +987,109 @@ function bind() {
     if (e.key === 'Escape') {
       e.preventDefault();
       if (cropMode) { cropMode = false; cropRect = null; updateControls(); draw(); return; }
+      if (selected) { selected = null; updateControls(); draw(); return; }
       close();
     }
   });
-  window.addEventListener('resize', function () { if (dom && !dom.hidden) draw(); });
+  if (textInput) {
+    textInput.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Escape') { textInput.value = ''; setTool('pen'); }
+    });
+  }
+  window.addEventListener('resize', function () {
+    if (!dom || dom.hidden) return;
+    if (questionAuto) {
+      var next = autoQuestionVisible() && questionAvailable;
+      if (next !== questionShown) { questionShown = next; updateQuestionUI(); }
+    }
+    queueDraw();
+  });
+  if (typeof ResizeObserver !== 'undefined') {
+    try { new ResizeObserver(function () { if (dom && !dom.hidden) queueDraw(); }).observe(stage); } catch (e) { /* ignore */ }
+  }
 }
-function boardKeyForPage() {
-  var card = document.querySelector('#questionHost .qcard, #revisitCardHost .qcard, #testQuestionHost .qcard, #problemHost .qcard');
-  var code = card && card.querySelector('.qcode');
-  return code && code.textContent.trim() ? code.textContent.trim() : 'board';
+
+/* ---------- open / close ---------- */
+function syncControls() {
+  if (!dom) return;
+  dom.querySelectorAll('[data-tool]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-tool') === tool)); });
+  dom.querySelectorAll('[data-colour]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-colour') === colour)); });
+  dom.querySelectorAll('[data-paper]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-paper') === paper)); });
+  dom.querySelector('#swb-grid-wrap').hidden = paper !== 'graph';
+  dom.querySelector('#swb-grid').value = String(gridSize);
+  dom.querySelector('#swb-size').value = String(width);
+  dom.querySelector('#swb-eraser').value = String(eraserSize);
+  var clearBtn = dom.querySelector('#swb-clear');
+  if (clearBtn) { clearBtn.setAttribute('data-armed', ''); clearBtn.textContent = 'Clear'; }
+  updateZoomUI();
+  updateHistoryButtons();
+  updateControls();
 }
 function open() {
   if (!dom) build();
-  boardKey = boardKeyForPage();
+  var card = currentCard();
+  boardKey = keyForCard(card);
+  if (!store.boards[boardKey] && store.boards.__shared__) {
+    store.boards[boardKey] = store.boards.__shared__;
+    delete store.boards.__shared__;
+  }
   var b = currentBoard();
   items = b.items;
   paper = b.paper;
   gridSize = b.grid;
   undoStack = []; redoStack = [];
-  selected = null; active = null; cropMode = false; cropRect = null;
+  active = null; pointer = null; selected = null; cropMode = false; cropRect = null;
+  touches = {}; gesture = null;
+  view.x = 0; view.y = 0; view.scale = 1;
+  cancelSaveTimer();
+  renderQuestionPane(card);
+  questionAuto = true;
+  questionShown = questionAvailable && autoQuestionVisible();
+  updateQuestionUI();
   dom.hidden = false;
   document.body.classList.add('swb-open');
-  dom.querySelectorAll('[data-paper]').forEach(function (el) { el.setAttribute('aria-pressed', String(el.getAttribute('data-paper') === paper)); });
-  dom.querySelector('#swb-grid-wrap').hidden = paper !== 'graph';
-  dom.querySelector('#swb-grid').value = String(gridSize);
-  dom.querySelector('#swb-size').value = String(inkWidth);
-  updateHistoryButtons();
-  updateControls();
+  syncControls();
   setTool('pen');
   setStatus('Saved');
-  setTimeout(function () { draw(); }, 30);
+  requestAnimationFrame(function () { resizeCanvas(); draw(); });
+  setTimeout(function () { if (dom && !dom.hidden) { resizeCanvas(); draw(); } }, 60);
+  return true;
+}
+function cancelSaveTimer() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; } }
+function resizeCanvas() {
+  if (!dom || dom.hidden) return;
+  var d = dims();
+  if (!d.w || !d.h) return;
+  var ratio = dpr();
+  cv.width = Math.max(1, Math.round(d.w * ratio));
+  cv.height = Math.max(1, Math.round(d.h * ratio));
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 function close() {
   if (!dom || dom.hidden) return;
+  cancelSaveTimer();
   saveNow();
   dom.hidden = true;
   document.body.classList.remove('swb-open');
-  selected = null; cropMode = false; active = null;
-  if (typeof root.SigmaWhiteboard.onClose === 'function') { try { root.SigmaWhiteboard.onClose(); } catch (e) { /* ignore */ } }
+  selected = null; cropMode = false; active = null; pointer = null;
+  if (root.SigmaWhiteboard && typeof root.SigmaWhiteboard.onClose === 'function') {
+    try { root.SigmaWhiteboard.onClose(); } catch (e) { /* ignore */ }
+  }
 }
 function toggle() {
   if (!dom || dom.hidden) open(); else close();
+}
+function clearAll() {
+  if (!dom) return false;
+  var changed = clearBoard(true);
+  return changed;
+}
+function savedCount() {
+  return Object.keys(store.boards).reduce(function (n, k) {
+    var b = store.boards[k];
+    return n + (b && Array.isArray(b.items) ? b.items.length : 0);
+  }, 0);
 }
 
 loadStore();
@@ -630,6 +1099,10 @@ root.SigmaWhiteboard = {
   close: close,
   toggle: toggle,
   isOpen: function () { return !!(dom && !dom.hidden); },
+  clear: clearAll,
+  saved: savedCount,
   onClose: null
 };
+/* Older offline settings code uses this name. */
+root.SigmaMathWhiteboard = root.SigmaWhiteboard;
 })(typeof window !== 'undefined' ? window : globalThis);

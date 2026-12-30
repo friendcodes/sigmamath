@@ -15,18 +15,18 @@ The iPad edition is generated from the same source files as the main SigmaMath s
 
 ## Whiteboard
 
-Every question card has a **Whiteboard** button in its header. The panel opens below the question and is saved locally on the device.
+Every question card has a **Whiteboard** button in its header. The whiteboard is the same shared module as the website (`assets/whiteboard.js` and the whiteboard styles in `assets/styles.css`), so drawings behave the same online and offline. It opens full screen and is saved locally on the device.
 
+- **Question:** on desktop and other wide screens the current question is shown beside the board automatically. **Question** or **Hide** shows or hides it. On narrow screens it starts hidden and opens over the top of the board.
 - **Draw:** pen, highlighter, pixel eraser and whole-stroke eraser.
 - **Shapes:** line, arrow, rectangle, ellipse, text labels and a pan tool.
 - **Colours and size:** seven colours, pen thickness and eraser size sliders.
-- **Paper:** plain or graph paper. The graph has a labelled origin and grid lines.
-- **View:** zoom in, zoom out and reset (40%–400%). Trackpad pinch or Ctrl/⌘ + scroll zooms around the pointer. On the board, two fingers pan and pinch-zoom.
-- **Question annotations:** **Annotate question** places a transparent layer over the current question card so you can write directly on it. Annotations are stored separately for each question code. **Done annotating** (or Esc) turns the layer off and restores the question buttons.
-- **Expand:** fills the screen with the whiteboard. Esc or **Exit full screen** returns to the page.
-- **History:** undo and redo for strokes, shapes, text and erases. **Clear** asks for a second tap.
-- **Input:** Apple Pencil or a mouse draws; a finger scrolls the page and, with two fingers on the board, pans and pinch-zooms. This follows the earlier iPad behaviour where the Pencil is the drawing tool.
-- **Saving:** drawings and annotations are stored under `sigmamath_ipad_whiteboard_v2`. Older `sigmamath_ipad_whiteboard_v1` strokes are migrated on first load. Corrupt or incomplete saved items are discarded.
+- **Pictures:** **Add image**, paste with Ctrl+V, or drag an image onto the board. **Select** moves and resizes a picture with the corner handles. **Crop** crops the selected picture. **Delete** removes it.
+- **Paper:** plain or graph paper, with a grid-size slider for the graph paper.
+- **View:** zoom in, zoom out and reset view (40%–400%). Trackpad pinch or Ctrl/⌘ + scroll zooms around the pointer. Two fingers pan and pinch-zoom on a touch screen.
+- **History:** undo and redo for strokes, shapes, text, pictures, crops and erases. **Clear** asks for a second tap. Esc closes the board.
+- **Input:** Apple Pencil, mouse or a finger draws. Two fingers pan and pinch-zoom.
+- **Saving:** each question has its own board, keyed by question code. Boards are stored under `sigmamath_whiteboard_v3`. Older `sigmamath_web_whiteboard_v1` and `sigmamath_ipad_whiteboard_v2` (and v1) drawings are migrated on first load. Corrupt or incomplete saved items are discarded.
 
 ## Settings
 
