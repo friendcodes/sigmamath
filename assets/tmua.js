@@ -1558,6 +1558,10 @@ function wrongList(correct, list) {
   (list || []).forEach(v => { if (v === null || v === undefined) return; const s = String(v); if (!seen.has(s)) { seen.add(s); out.push(s); } });
   return out.slice(0, 4);
 }
+function megaDifficulty(entry) {
+  /* Clear rule using the answer key and option count: level 5 for 7+ options or an answer at E or later. */
+  return ((Number(entry.optionCount || entry.options) || 4) >= 7 || (Number(entry.answer) || 0) >= 4) ? 5 : 4;
+}
 function buildReal(entry, idx) {
   if (entry.image) {
     const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].slice(0, entry.optionCount || 4);
@@ -3887,6 +3891,7 @@ function buildBank() {
       const src = entry.source || 'real';
       q.id = t.id + (src === 'mega' ? '-bank-' : '-real-') + (i + 1);
       q.source = src;
+      if (src === 'mega') q.difficulty = megaDifficulty(entry);
       q.topics = Array.isArray(entry.topics) && entry.topics.length ? entry.topics.slice() : [entry.topicId];
       q.subtopics = Array.isArray(entry.subtopics) && entry.subtopics.length ? entry.subtopics.slice() : [entry.subtopicId];
       seen.add(q.prompt + '|' + q.options[q.answer]);
@@ -4032,13 +4037,35 @@ function fixCount(topicId, subtopicId) {
 }
 
 /* ---------- view state and rendering ---------- */
+const VIEW_KEY = 'sigmamath_tmua_view_v1';
+function loadViewState() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch (e) { p = {}; }
+  const topic = (p.topic === 'all' || TOPIC_BY_ID[p.topic]) ? p.topic : 'all';
+  let subtopic = 'all';
+  if (topic !== 'all' && typeof p.subtopic === 'string' && (p.subtopic === 'all' || TOPIC_BY_ID[topic].subtopics.some(s => s.id === p.subtopic))) subtopic = p.subtopic;
+  const mode = ['real', 'mega', 'fake', 'fresh'].indexOf(p.mode) !== -1 ? p.mode : 'real';
+  const diff = ['all', 'warm', '4', '5'].indexOf(p.diff) !== -1 ? p.diff : 'all';
+  const bankPos = Math.max(0, Math.floor(Number(p.bankPos) || 0));
+  const bankCurrentId = typeof p.bankCurrentId === 'string' ? p.bankCurrentId : null;
+  return { topic, subtopic, mode, diff, bankPos, bankCurrentId };
+}
+const savedView = loadViewState();
 const state = {
-  topic: 'all', subtopic: 'all', mode: 'real', diff: 'all',
-  current: null, bankPos: 0,
+  topic: savedView.topic, subtopic: savedView.subtopic, mode: savedView.mode, diff: savedView.diff,
+  current: null, bankPos: savedView.bankPos, restoreId: savedView.bankCurrentId,
   wrongPicks: [], solved: false, correctNow: false,
   hintsShown: 0, solutionOpen: false, revealed: 1,
   review: false, reviewPos: 0,
 };
+function saveViewState() {
+  try {
+    localStorage.setItem(VIEW_KEY, JSON.stringify({
+      topic: state.topic, subtopic: state.subtopic, mode: state.mode, diff: state.diff,
+      bankPos: state.bankPos, bankCurrentId: state.current && state.mode !== 'fresh' && !state.review ? (state.current.id || null) : null
+    }));
+  } catch (e) {}
+}
 /* Per-question timer: 3 minutes 45 seconds, like one TMUA question. */
 const TIMER_TOTAL = 225;
 const timer = { qid: null, left: TIMER_TOTAL, endsAt: 0, running: false, paused: false, expired: false };
@@ -4093,8 +4120,14 @@ function ensureCurrent() {
   if (state.mode !== 'fresh') {
     const list = bankList();
     if (!list.length) { state.current = null; return; }
-    if (state.bankPos >= list.length) state.bankPos = 0;
+    if (state.restoreId) {
+      const at = list.findIndex(q => q.id === state.restoreId);
+      if (at >= 0) state.bankPos = at;
+      state.restoreId = null;
+    }
+    if (state.bankPos < 0 || state.bankPos >= list.length) state.bankPos = 0;
     state.current = list[state.bankPos];
+    saveViewState();
   } else {
     state.current = makeFresh();
   }
@@ -4114,14 +4147,27 @@ function loadMentalBest() {
   } catch (e) { return { easy: 0, medium: 0, hard: 0 }; }
 }
 const mentalBest = loadMentalBest();
-const mental = { level: 'easy', duration: 60, running: false, ended: false, q: null, score: 0, asked: 0, correct: 0, streak: 0, timeLeft: 60, feedback: '', feedbackKind: '', endsAt: 0 };
+const mental = { level: 'easy', duration: 60, running: false, ended: false, q: null, score: 0, asked: 0, correct: 0, streak: 0, timeLeft: 60, feedback: '', feedbackHtml: '', feedbackKind: '', endsAt: 0 };
 let mentalTimer = null;
 function maRound(x) { return Math.round(x * 100) / 100; }
 function maFmt(x) { return String(maRound(x)); }
+function maTex(text) {
+  let t = String(text);
+  t = t.replace(/^Half of (\d+)$/, '\\text{Half of } $1');
+  t = t.replace(/^(\d+)\/(\d+) of (\d+)$/, '\\frac{$1}{$2} \\text{ of } $3');
+  t = t.replace(/^(\d+(?:\.\d+)?)% of (\d+)$/, '$1\\% \\text{ of } $2');
+  t = t.replace(/√(\d+)/g, '\\sqrt{$1}');
+  t = t.replace(/²/g, '^{2}');
+  t = t.replace(/×/g, '\\times ');
+  t = t.replace(/÷/g, '\\div ');
+  t = t.replace(/−/g, '-');
+  t = t.replace(/(\d+)\^(\d+)/g, '$1^{$2}');
+  return t;
+}
 function makeMentalQuestion(level) {
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const pk = (a) => a[Math.floor(Math.random() * a.length)];
-  const mk = (text, answer) => ({ text: text, answer: answer, answerText: maFmt(answer) });
+  const mk = (text, answer) => ({ text: text, tex: maTex(text), answer: answer, answerText: maFmt(answer) });
   if (level === 'easy') {
     const kind = pk(['add', 'sub', 'mul', 'div', 'half', 'pct']);
     if (kind === 'add') { const a = ri(12, 89), b = ri(11, 89); return mk(a + ' + ' + b, a + b); }
@@ -4187,11 +4233,11 @@ function mentalHtml() {
     h += '<div class="tmua-ma-game">' +
       '<div class="tmua-ma-stats"><span><b>' + mental.score + '</b> score</span><span><b>' + mental.streak + '</b> streak</span><span><b>' + mental.asked + '</b> tried</span><span class="tmua-ma-clock"><b id="maTime">' + left.toFixed(1) + 's</b> left</span></div>' +
       '<div class="tmua-ma-track" aria-hidden="true"><span id="maBar" style="width:' + (100 * left / mental.duration).toFixed(2) + '%"></span></div>' +
-      '<div class="tmua-ma-question" aria-live="polite">' + esc(mental.q ? mental.q.text : '') + ' <span class="tmua-ma-eq">=</span> <span class="tmua-ma-qmark">?</span></div>' +
+      '<div class="tmua-ma-question" aria-live="polite">' + (mental.q ? K(mental.q.tex || mental.q.text, false) : '') + ' <span class="tmua-ma-eq">=</span> <span class="tmua-ma-qmark">?</span></div>' +
       '<div class="tmua-ma-answer"><input id="maInput" class="tmua-ma-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer" placeholder="Type your answer">' +
       '<button type="button" class="btn practice" data-ma-check>Check <kbd>Enter</kbd></button>' +
       '<button type="button" class="btn ghost" data-ma-stop>Stop</button></div>' +
-      (mental.feedback ? '<div class="tmua-ma-feedback ' + mental.feedbackKind + '" role="status">' + esc(mental.feedback) + '</div>' : '<div class="tmua-ma-feedback" aria-live="polite">&nbsp;</div>') +
+      (mental.feedback ? '<div class="tmua-ma-feedback ' + mental.feedbackKind + '" role="status">' + (mental.feedbackHtml || esc(mental.feedback)) + '</div>' : '<div class="tmua-ma-feedback" aria-live="polite">&nbsp;</div>') +
       '</div>';
   } else if (mental.ended) {
     const acc = mental.asked ? Math.round(100 * mental.correct / mental.asked) : 0;
@@ -4232,7 +4278,7 @@ function maTick() {
 }
 function maStart() {
   mental.running = true; mental.ended = false; mental.score = 0; mental.asked = 0; mental.correct = 0; mental.streak = 0;
-  mental.feedback = ''; mental.feedbackKind = ''; mental.timeLeft = mental.duration; mental.endsAt = Date.now() + mental.duration * 1000;
+  mental.feedback = ''; mental.feedbackHtml = ''; mental.feedbackKind = ''; mental.timeLeft = mental.duration; mental.endsAt = Date.now() + mental.duration * 1000;
   mental.q = makeMentalQuestion(mental.level);
   clearInterval(mentalTimer); mentalTimer = setInterval(maTick, 100);
   renderMental(); maFocus();
@@ -4253,14 +4299,18 @@ function maSubmit() {
   const raw = inp ? String(inp.value).trim().replace(/,/g, '') : '';
   if (raw === '') { if (inp) inp.focus(); return; }
   const val = Number(raw);
-  if (!isFinite(val)) { mental.feedback = 'Type a number, for example 42.'; mental.feedbackKind = 'warn'; renderMental(); maFocus(); return; }
+  if (!isFinite(val)) { mental.feedback = 'Type a number, for example 42.'; mental.feedbackHtml = ''; mental.feedbackKind = 'warn'; renderMental(); maFocus(); return; }
   mental.asked++;
+  const shownQ = K(mental.q.tex || mental.q.text, false);
+  const shownA = esc(mental.q.answerText);
   if (Math.abs(val - mental.q.answer) < 1e-9) {
     mental.correct++; mental.score++; mental.streak++;
     mental.feedback = 'Correct! ' + mental.q.text + ' = ' + mental.q.answerText; mental.feedbackKind = 'ok';
+    mental.feedbackHtml = 'Correct! ' + shownQ + ' = ' + shownA;
   } else {
     mental.streak = 0;
     mental.feedback = 'Not quite. ' + mental.q.text + ' = ' + mental.q.answerText; mental.feedbackKind = 'bad';
+    mental.feedbackHtml = 'Not quite. ' + shownQ + ' = ' + shownA;
   }
   mental.q = makeMentalQuestion(mental.level);
   renderMental(); maFocus();
@@ -4322,18 +4372,18 @@ function setupHtml() {
       '</div></div>';
   }
   h += '<div class="tmua-field"><span class="tmua-field-label">Difficulty</span><div class="tmua-diff-picks" role="group" aria-label="Difficulty">';
-  const diffs = [['all', 'All levels', 'Mixed'], ['warm', 'Warmup', 'Level 1–3'], ['4', 'Level 4', 'Exam style'], ['5', 'Level 5', 'Exam style']];
+  const diffs = [['all', 'All levels', 'Mixed'], ['warm', 'Warmup', 'Level 1–3'], ['4', 'Level 4', 'Standard'], ['5', 'Level 5', 'Harder']];
   diffs.forEach(d => {
     const on = state.diff === d[0];
     const n = d[0] === 'all' ? family.length : d[0] === 'warm' ? family.filter(q => (q.difficulty || 2) <= 3).length : family.filter(q => (q.difficulty || 2) === Number(d[0])).length;
     h += '<button type="button" class="tmua-seg-btn tmua-diff-btn' + (on ? ' on' : '') + '" data-tmua-diff="' + d[0] + '" aria-pressed="' + on + '"><b>' + d[1] + '</b><span>' + d[2] + ' · ' + n + '</span></button>';
   });
-  h += '</div></div>';
+  h += '</div><span class="tmua-diff-note">Mega bank level 5: 7 or more options, or the correct option is E or later. Real past-paper images level 5: question 11 or later.</span></div>';
   h += '<div class="tmua-field"><span class="tmua-field-label">Timer</span><div class="tmua-seg" role="radiogroup" aria-label="Timer">' +
     '<button type="button" role="radio" class="tmua-seg-btn' + (timerEnabled() ? ' on' : '') + '" data-tmua-timer="on" aria-checked="' + timerEnabled() + '"><b>Timer on</b><span>3:45 per question · pauses when this tab loses focus</span></button>' +
     '<button type="button" role="radio" class="tmua-seg-btn' + (!timerEnabled() ? ' on' : '') + '" data-tmua-timer="off" aria-checked="' + (!timerEnabled()) + '"><b>Timer off</b><span>No timer · work at your own pace</span></button>' +
     '</div></div>';
-  h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><div class="tmua-topic-grid">';
+  h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><span class="tmua-count-note">A question can be in more than one topic, so topic counts add up to more than the total.</span><div class="tmua-topic-grid">';
   h += topicCardHtml('all', isReal ? 'All real TMUA questions' : isMega ? 'All Mega bank questions' : 'All practice questions', all.length, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
   TOPICS.forEach(t => {
     h += topicCardHtml(t.id, t.name, all.filter(q => hasTopic(q, t.id)).length, t.subtopics.length + ' subtopics', fixCount(t.id, null));
@@ -4354,6 +4404,16 @@ function setupHtml() {
   h += '</section>';
   return h;
 }
+function bankNavHtml() {
+  if (state.review || state.mode === 'fresh') return '';
+  const list = bankList();
+  const total = list.length;
+  const pos = total ? Math.min(state.bankPos, total - 1) + 1 : 0;
+  return '<button type="button" class="btn ghost small" data-tmua-prev' + (total ? '' : ' disabled') + '>&#8592; Previous question</button>' +
+    '<span class="tmua-goto"><label for="tmuaGoto">Go to question</label>' +
+    '<input id="tmuaGoto" type="number" min="1" max="' + Math.max(1, total) + '" value="' + pos + '" inputmode="numeric"' + (total ? '' : ' disabled') + '>' +
+    '<button type="button" class="btn ghost small" data-tmua-goto' + (total ? '' : ' disabled') + '>Go</button></span>';
+}
 function barHtml() {
   const reviewBtn = progress.mistakes.length && !state.review
     ? '<button type="button" class="btn practice small" data-tmua-review>Review ' + progress.mistakes.length + (progress.mistakes.length === 1 ? ' mistake' : ' mistakes') + '</button>'
@@ -4369,8 +4429,9 @@ function barHtml() {
     const list = bankList();
     where = (state.mode === 'real' ? 'real question ' : state.mode === 'mega' ? 'bank question ' : 'practice question ') + (list.length ? state.bankPos + 1 : 0) + ' of ' + list.length;
   } else where = 'newly generated practice';
+  const nav = bankNavHtml();
   return '<div class="tmua-bar"><span class="tmua-bar-set"><b>' + esc(t) + esc(sub) + '</b> · ' + where + '</span>' +
-    (reviewBtn ? '<div class="tmua-bar-actions">' + reviewBtn + '</div>' : '') + '</div>';
+    ((nav || reviewBtn) ? '<div class="tmua-bar-actions">' + nav + reviewBtn + '</div>' : '') + '</div>';
 }
 function hintsHtml(q) {
   const hints = q.hints || [];
@@ -4578,7 +4639,7 @@ function cardHtml() {
       ? '<span class="pill tmua-source-pill tmua-real-pill" title="Question from the Mega TMUA Question Bank (Paper 1).">Bank · Paper 1 Q' + q.qnum + '</span>'
       : '<span class="pill tmua-source-pill tmua-fake-pill" title="Practice question generated on this device. It is not a real past-paper question. Every generated question has a full worked solution.">Practice · generated</span>') +
     '<span class="qstat-chip nocalc-chip">No calculator</span>' +
-    '<span class="qstat-chip tmua-diff-chip ' + ((q.difficulty || 2) >= 4 ? 'is-exam' : 'is-warmup') + '" title="Difficulty (decision load): 1 = routine, 5 = needs a new idea or a long chain of steps.">' + ((q.difficulty || 2) >= 4 ? 'Exam style' : 'Warmup') + ' · Level ' + (q.difficulty || 2) + '/5</span>' +
+    '<span class="qstat-chip tmua-diff-chip ' + ((q.difficulty || 2) >= 4 ? 'is-exam' : 'is-warmup') + '" title="Difficulty: 1–3 warmup, 4 standard exam level, 5 harder exam level. Mega bank level 5 means 7 or more options or the answer is E or later.">' + ((q.difficulty || 2) >= 4 ? 'Exam style' : 'Warmup') + ' · Level ' + (q.difficulty || 2) + '/5</span>' +
     (state.review ? '<span class="qstat-chip time-chip">Review</span>' : '') +
     '</div>' +
     '<div class="tmua-card-tools">' +
@@ -4647,27 +4708,27 @@ function render() {
 function setTopic(topicId) {
   if (topicId !== 'all' && !TOPIC_BY_ID[topicId]) return;
   state.topic = topicId; state.subtopic = 'all';
-  state.review = false; state.current = null; state.bankPos = 0;
-  resetQuestionState(); ensureCurrent(); render();
+  state.review = false; state.current = null; state.bankPos = 0; state.restoreId = null;
+  resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function setSubtopic(subId) {
   if (state.topic === 'all') return;
   const t = TOPIC_BY_ID[state.topic];
   if (subId !== 'all' && !t.subtopics.some(s => s.id === subId)) return;
-  state.subtopic = subId; state.review = false; state.current = null; state.bankPos = 0;
-  resetQuestionState(); ensureCurrent(); render();
+  state.subtopic = subId; state.review = false; state.current = null; state.bankPos = 0; state.restoreId = null;
+  resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function setDiff(diff) {
   if (['all', 'warm', '4', '5'].indexOf(diff) === -1) return;
   if (state.diff === diff) return;
-  state.diff = diff; state.review = false; state.current = null; state.bankPos = 0;
-  resetQuestionState(); ensureCurrent(); render();
+  state.diff = diff; state.review = false; state.current = null; state.bankPos = 0; state.restoreId = null;
+  resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function setMode(mode) {
   if (mode !== 'real' && mode !== 'mega' && mode !== 'fake' && mode !== 'fresh') return;
   if (state.mode === mode) return;
-  state.mode = mode; state.review = false; state.current = null; state.bankPos = 0;
-  resetQuestionState(); ensureCurrent(); render();
+  state.mode = mode; state.review = false; state.current = null; state.bankPos = 0; state.restoreId = null;
+  resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function startReview() {
   if (!progress.mistakes.length) return;
@@ -4675,7 +4736,7 @@ function startReview() {
   resetQuestionState(); render();
 }
 function exitReview() {
-  state.review = false; state.current = null; resetQuestionState(); ensureCurrent(); render();
+  state.review = false; state.current = null; resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function pickOption(idx) {
   const q = state.current;
@@ -4754,6 +4815,14 @@ function closeZoom() {
   return true;
 }
 
+function scrollToQuestionCard() {
+  if (document.body.classList.contains('tmua-presenting')) {
+    try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+  } else {
+    const card = document.getElementById('tmuaCard');
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
 function nextQuestion() {
   const currentId = state.current ? state.current.id : null;
   resetQuestionState();
@@ -4769,18 +4838,53 @@ function nextQuestion() {
     }
   } else if (state.mode !== 'fresh') {
     const list = bankList();
-    if (list.length) { state.bankPos = (state.bankPos + 1) % list.length; state.current = list[state.bankPos]; }
+    if (list.length) { state.bankPos = (state.bankPos + 1) % list.length; state.current = list[state.bankPos]; saveViewState(); }
     else state.current = null;
   } else {
     state.current = makeFresh();
   }
   render();
-  if (document.body.classList.contains('tmua-presenting')) {
-    try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+  scrollToQuestionCard();
+}
+function prevQuestion() {
+  resetQuestionState();
+  if (state.review) {
+    const list = progress.mistakes;
+    if (list.length) {
+      state.reviewPos = (state.reviewPos - 1 + list.length) % list.length;
+      state.current = list[state.reviewPos].snapshot;
+    }
+  } else if (state.mode !== 'fresh') {
+    const list = bankList();
+    if (list.length) {
+      state.bankPos = (state.bankPos - 1 + list.length) % list.length;
+      state.current = list[state.bankPos];
+      saveViewState();
+    } else state.current = null;
   } else {
-    const card = document.getElementById('tmuaCard');
-    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    state.current = makeFresh();
   }
+  render();
+  scrollToQuestionCard();
+}
+function goToBankPos(pos) {
+  const list = bankList();
+  if (!list.length) return;
+  pos = Math.max(0, Math.min(list.length - 1, Math.floor(Number(pos))));
+  if (!isFinite(pos)) return;
+  state.bankPos = pos;
+  state.current = list[pos];
+  resetQuestionState();
+  saveViewState();
+  render();
+  scrollToQuestionCard();
+}
+function goToFromInput() {
+  const inp = document.getElementById('tmuaGoto');
+  if (!inp) return;
+  const n = Number(inp.value);
+  if (!isFinite(n) || n < 1) { inp.focus(); return; }
+  goToBankPos(n - 1);
 }
 
 document.addEventListener('click', function (e) {
@@ -4837,18 +4941,20 @@ document.addEventListener('click', function (e) {
   }
   if (t.closest('[data-tmua-review]')) { startReview(); return; }
   if (t.closest('[data-tmua-exit-review]')) { exitReview(); return; }
+  if (t.closest('[data-tmua-prev]')) { prevQuestion(); return; }
+  if (t.closest('[data-tmua-goto]')) { goToFromInput(); return; }
   if (t.closest('[data-tmua-next]')) { nextQuestion(); return; }
   if (t.closest('[data-ma-start]')) { maStart(); return; }
   if (t.closest('[data-ma-check]')) { maSubmit(); return; }
   if (t.closest('[data-ma-stop]')) { maEnd(); return; }
   const maLevel = t.closest('[data-ma-level]');
   if (maLevel) {
-    if (!mental.running) { mental.level = maLevel.getAttribute('data-ma-level'); mental.ended = false; mental.feedback = ''; renderMental(); }
+    if (!mental.running) { mental.level = maLevel.getAttribute('data-ma-level'); mental.ended = false; mental.feedback = ''; mental.feedbackHtml = ''; renderMental(); }
     return;
   }
   const maDur = t.closest('[data-ma-dur]');
   if (maDur) {
-    if (!mental.running) { mental.duration = Number(maDur.getAttribute('data-ma-dur')) || 60; mental.timeLeft = mental.duration; mental.ended = false; mental.feedback = ''; renderMental(); }
+    if (!mental.running) { mental.duration = Number(maDur.getAttribute('data-ma-dur')) || 60; mental.timeLeft = mental.duration; mental.ended = false; mental.feedback = ''; mental.feedbackHtml = ''; renderMental(); }
     return;
   }
 });
@@ -4885,6 +4991,7 @@ document.addEventListener('keydown', function (e) {
   }
   if (e.key !== 'Enter') return;
   const t = e.target;
+  if (t && t.id === 'tmuaGoto' && t.closest && t.closest('#tmuaHost')) { e.preventDefault(); goToFromInput(); return; }
   if (t && t.id === 'maInput' && t.closest && (t.closest('#tmuaHost') || t.closest('#mentalHost'))) { e.preventDefault(); maSubmit(); }
 });
 /* Auto pause when the tab or window loses focus. */

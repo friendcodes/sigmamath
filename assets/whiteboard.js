@@ -18,7 +18,7 @@ var HANDLE = 14;
 var COLOURS = ['#20223a', '#d93025', '#1a73e8', '#12805c', '#7c3aed', '#ea7a17', '#f2c200'];
 var COLOUR_NAMES = ['Ink black', 'Red', 'Blue', 'Green', 'Purple', 'Orange', 'Yellow'];
 var TOOLS = [
-  ['select', 'Select', 'Select, move, resize and crop pictures'],
+  ['select', 'Select', 'Select, move, edit, resize and delete pictures, labels and shapes'],
   ['pen', 'Pen', 'Pen'],
   ['highlighter', 'Highlight', 'Highlighter'],
   ['eraser-pixel', 'Erase', 'Pixel eraser'],
@@ -52,9 +52,15 @@ var touches = {};
 var gesture = null;
 var imgCache = {};
 var dom = null, cv = null, g = null, stage = null, qPane = null, qBody = null, textRow = null, textInput = null;
+var editRow = null, editInput = null;
 var saveTimer = 0, drawQueued = false;
 var questionAvailable = false;
 var questionShown = false;
+var sheetView = { zoom: 1, x: 0, y: 0, move: false };
+var sheetFit = 1;
+var sheetDrag = null;
+var spaceDown = false;
+var imageDbPromise = null;
 
 function uid() { return 'w' + Math.random().toString(36).slice(2, 10); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -107,7 +113,8 @@ function cleanItems(list) {
     }
     if (it.type === 'text') return typeof it.text === 'string' && isFinite(+it.x) && isFinite(+it.y);
     if (it.type === 'image') {
-      return typeof it.src === 'string' && it.src.indexOf('data:image') === 0 &&
+      if (!it.id) it.id = uid();
+      return typeof it.src === 'string' && (it.src.indexOf('data:image') === 0 || it.src.indexOf('idb:') === 0) &&
         isFinite(+it.x) && isFinite(+it.y) && isFinite(+it.w) && isFinite(+it.h) && +it.w > 0 && +it.h > 0;
     }
     return false;
@@ -175,16 +182,112 @@ function currentBoard() {
   b.grid = clamp(Number(b.grid) || 38, 12, 120);
   return b;
 }
+function openImageDB() {
+  if (imageDbPromise) return imageDbPromise;
+  imageDbPromise = new Promise(function (resolve, reject) {
+    try {
+      if (!root.indexedDB) { reject(new Error('no indexeddb')); return; }
+      var req = root.indexedDB.open('sigmamath_whiteboard_db', 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains('images')) db.createObjectStore('images');
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('Could not open image storage')); };
+    } catch (e) { reject(e); }
+  });
+  return imageDbPromise;
+}
+function idbPutImages(list) {
+  if (!list.length) return Promise.resolve();
+  return openImageDB().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('images', 'readwrite');
+      var os = tx.objectStore('images');
+      list.forEach(function (it) { os.put(it.src, it.id); });
+      tx.oncomplete = function () { resolve(); };
+      tx.onerror = function () { reject(tx.error || new Error('Could not save picture')); };
+      tx.onabort = function () { reject(tx.error || new Error('Could not save picture')); };
+    });
+  });
+}
+function idbGetImages(ids) {
+  if (!ids.length) return Promise.resolve({});
+  return openImageDB().then(function (db) {
+    return new Promise(function (resolve) {
+      var out = {};
+      try {
+        var tx = db.transaction('images', 'readonly');
+        var os = tx.objectStore('images');
+        ids.forEach(function (id) {
+          var req = os.get(id);
+          req.onsuccess = function () { if (req.result) out[id] = req.result; };
+        });
+        tx.oncomplete = function () { resolve(out); };
+        tx.onerror = function () { resolve(out); };
+      } catch (e) { resolve(out); }
+    });
+  }).catch(function () { return {}; });
+}
+function hydrateImages(list, done) {
+  var ids = [];
+  (list || []).forEach(function (it) {
+    if (it && it.type === 'image' && typeof it.src === 'string' && it.src.indexOf('idb:') === 0) ids.push(it.src.slice(4));
+  });
+  if (!ids.length) { if (done) done(); return; }
+  idbGetImages(ids).then(function (map) {
+    (list || []).forEach(function (it) {
+      if (it && it.type === 'image' && typeof it.src === 'string' && it.src.indexOf('idb:') === 0) {
+        var key = it.src.slice(4);
+        if (map[key]) it.src = map[key];
+      }
+    });
+    if (done) done();
+    queueDraw();
+  });
+}
+function compactStore() {
+  var copy = { version: 3, boards: {} };
+  Object.keys(store.boards).forEach(function (k) {
+    var b = store.boards[k];
+    copy.boards[k] = {
+      paper: b.paper, grid: b.grid,
+      items: (b.items || []).map(function (it) {
+        if (it && it.type === 'image' && typeof it.src === 'string' && it.src.indexOf('data:image') === 0) {
+          var ref = {};
+          Object.keys(it).forEach(function (key) { ref[key] = it[key]; });
+          ref.src = 'idb:' + it.id;
+          return ref;
+        }
+        return it;
+      })
+    };
+  });
+  return copy;
+}
 function saveNow() {
   var b = currentBoard();
   b.items = items;
   b.paper = paper;
   b.grid = gridSize;
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(store));
-    setStatus('Saved');
-  } catch (e) {
-    setStatus('Not saved: browser storage is full. Delete a picture to save again.');
+  var pending = [];
+  Object.keys(store.boards).forEach(function (k) {
+    (store.boards[k].items || []).forEach(function (it) {
+      if (it && it.type === 'image' && typeof it.src === 'string' && it.src.indexOf('data:image') === 0) pending.push(it);
+    });
+  });
+  function write(useRefs) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(useRefs ? compactStore() : store));
+      setStatus('Saved');
+    } catch (e) {
+      setStatus('Not saved: browser storage is full. Delete a picture or save the image, then try again.');
+    }
+  }
+  if (pending.length) {
+    idbPutImages(pending).then(function () { write(true); }).catch(function () { write(false); });
+  } else {
+    write(false);
   }
 }
 function queueSave() {
@@ -240,6 +343,7 @@ function paint(it) {
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = it.colour || '#20223a'; g.fillStyle = it.colour || '#20223a';
   if (it.type === 'image') {
+    if (typeof it.src !== 'string' || it.src.indexOf('idb:') === 0) { g.restore(); return; }
     var img = getImage(it.src);
     if (!img.complete || !img.naturalWidth) { g.restore(); return; }
     var c = it.crop && isFinite(it.crop.x) && isFinite(it.crop.w) ? it.crop : { x: 0, y: 0, w: 1, h: 1 };
@@ -297,12 +401,34 @@ function paint(it) {
   }
   g.restore();
 }
+function canResize(it) { return !!(it && it.type === 'image'); }
 function itemRect(it) {
   var d = dims();
-  return {
-    x: it.x * d.w * view.scale + view.x, y: it.y * d.h * view.scale + view.y,
-    w: it.w * d.w * view.scale, h: it.h * d.h * view.scale
-  };
+  if (it.type === 'image') {
+    return {
+      x: it.x * d.w * view.scale + view.x, y: it.y * d.h * view.scale + view.y,
+      w: it.w * d.w * view.scale, h: it.h * d.h * view.scale
+    };
+  }
+  if (it.type === 'text') {
+    var tp = toScreen({ x: it.x, y: it.y });
+    var fs = Math.max(10, (it.size || 24) * view.scale);
+    var wdt = 0;
+    try {
+      if (g) { g.save(); g.font = '700 ' + fs + 'px "Outfit","Trebuchet MS","Segoe UI",sans-serif'; wdt = g.measureText(String(it.text || '')).width; g.restore(); }
+    } catch (e) { wdt = 0; }
+    if (!(wdt > 0)) wdt = Math.max(12, String(it.text || '').length * fs * 0.55);
+    return { x: tp.x, y: tp.y, w: wdt, h: fs * 1.25 };
+  }
+  if (it.type === 'shape') {
+    var a = toScreen({ x: it.x1, y: it.y1 }), b = toScreen({ x: it.x2, y: it.y2 });
+    var pad = Math.max(0.8, (it.width || 3) * view.scale) / 2 + 3;
+    return {
+      x: Math.min(a.x, b.x) - pad, y: Math.min(a.y, b.y) - pad,
+      w: Math.abs(b.x - a.x) + pad * 2, h: Math.abs(b.y - a.y) + pad * 2
+    };
+  }
+  return { x: 0, y: 0, w: 0, h: 0 };
 }
 function handlePoints(it) {
   var r = itemRect(it);
@@ -313,16 +439,19 @@ function handlePoints(it) {
 }
 function drawSelection() {
   if (!selected) return;
-  var hp = handlePoints(selected);
+  var r = itemRect(selected);
   g.save();
   g.strokeStyle = '#6a4bf2'; g.lineWidth = 2; g.setLineDash([6, 4]);
-  g.strokeRect(hp.rect.x, hp.rect.y, hp.rect.w, hp.rect.h);
+  g.strokeRect(r.x, r.y, r.w, r.h);
   g.setLineDash([]);
-  g.fillStyle = '#fff';
-  ['nw', 'ne', 'sw', 'se'].forEach(function (k) {
-    g.fillRect(hp[k].x - HANDLE / 2, hp[k].y - HANDLE / 2, HANDLE, HANDLE);
-    g.strokeRect(hp[k].x - HANDLE / 2, hp[k].y - HANDLE / 2, HANDLE, HANDLE);
-  });
+  if (canResize(selected)) {
+    var hp = handlePoints(selected);
+    g.fillStyle = '#fff';
+    ['nw', 'ne', 'sw', 'se'].forEach(function (k) {
+      g.fillRect(hp[k].x - HANDLE / 2, hp[k].y - HANDLE / 2, HANDLE, HANDLE);
+      g.strokeRect(hp[k].x - HANDLE / 2, hp[k].y - HANDLE / 2, HANDLE, HANDLE);
+    });
+  }
   g.restore();
 }
 function draw() {
@@ -394,9 +523,19 @@ function inside(p, it) {
   var r = itemRect(it);
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
-function topImage(p) {
+function hitSelectable(p) {
+  var tol = 10;
   for (var i = items.length - 1; i >= 0; i--) {
-    if (items[i].type === 'image' && inside(p, items[i])) return items[i];
+    var it = items[i];
+    if (!it) continue;
+    if (it.type === 'image') {
+      if (inside(p, it)) return it;
+    } else if (it.type === 'text') {
+      var tr = itemRect(it);
+      if (p.x >= tr.x - 4 && p.x <= tr.x + tr.w + 4 && p.y >= tr.y - 4 && p.y <= tr.y + tr.h + 4) return it;
+    } else if (it.type === 'shape') {
+      if (itemDistance(it, p) <= tol + lineWidthFor(it) / 2) return it;
+    }
   }
   return null;
 }
@@ -419,9 +558,26 @@ function lineWidthFor(it) {
   if (it.type === 'highlight') w = Math.max(8, w * 2.6);
   return w;
 }
+function rectEdgeDist(p, x0, y0, x1, y1) {
+  if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) {
+    return Math.min(p.x - x0, x1 - p.x, p.y - y0, y1 - p.y);
+  }
+  var dx = Math.max(x0 - p.x, 0, p.x - x1), dy = Math.max(y0 - p.y, 0, p.y - y1);
+  return Math.hypot(dx, dy);
+}
 function itemDistance(item, p) {
   if (item.type === 'shape') {
-    return segDist(p, toScreen({ x: item.x1, y: item.y1 }), toScreen({ x: item.x2, y: item.y2 }));
+    var a = toScreen({ x: item.x1, y: item.y1 }), b = toScreen({ x: item.x2, y: item.y2 });
+    if (item.shape === 'rect') {
+      return rectEdgeDist(p, Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y));
+    }
+    if (item.shape === 'ellipse') {
+      var cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      var rx = Math.max(0.5, Math.abs(b.x - a.x) / 2), ry = Math.max(0.5, Math.abs(b.y - a.y) / 2);
+      var q = Math.sqrt(Math.pow((p.x - cx) / rx, 2) + Math.pow((p.y - cy) / ry, 2));
+      return Math.abs(q - 1) * Math.min(rx, ry);
+    }
+    return segDist(p, a, b);
   }
   if (item.type === 'text') {
     var tp = toScreen({ x: item.x, y: item.y });
@@ -532,10 +688,14 @@ function readFiles(files) {
 }
 
 /* ---------- pointer input ---------- */
+function cursorFor() {
+  if (spaceDown) return 'grab';
+  return tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+}
 function cancelActive() {
   if (pointer && pointer.snapped) { pointer.snapped = false; undoStack.pop(); updateHistoryButtons(); }
   active = null; pointer = null; cropRect = null;
-  if (cv) cv.style.cursor = tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+  if (cv) cv.style.cursor = cursorFor();
   queueDraw();
 }
 function onDown(e) {
@@ -547,31 +707,33 @@ function onDown(e) {
     if (gesture) return;
   } else if (e.button !== undefined && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
   var p = pos(e);
+  if (editRow && !editRow.hidden) editRow.hidden = true;
   pointer = { id: e.pointerId, start: p, mode: '', snapped: false, button: e.button || 0 };
   try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  if (tool === 'pan' || e.button === 1 || e.button === 2) {
+  if (tool === 'pan' || spaceDown || e.button === 1 || e.button === 2) {
     pointer.mode = 'pan'; pointer.vx = view.x; pointer.vy = view.y;
     cv.style.cursor = 'grabbing';
     if (e.preventDefault) e.preventDefault();
     return;
   }
   if (tool === 'select') {
-    if (cropMode && selected && inside(p, selected)) {
+    if (cropMode && selected && canResize(selected) && inside(p, selected)) {
       pointer.mode = 'crop';
       cropRect = { x: p.x, y: p.y, w: 0, h: 0 };
       draw(); return;
     }
-    var handle = selected ? hitHandle(selected, p) : null;
+    var handle = selected && canResize(selected) ? hitHandle(selected, p) : null;
     if (handle) {
       pointer.mode = 'resize'; pointer.handle = handle; pointer.item = selected;
       pointer.box = { x: selected.x, y: selected.y, w: selected.w, h: selected.h };
       return;
     }
-    var it = topImage(p);
+    var it = hitSelectable(p);
     if (it) {
       if (selected !== it) { selected = it; updateControls(); }
       pointer.mode = 'move'; pointer.item = it;
-      pointer.box = { x: it.x, y: it.y };
+      if (it.type === 'shape') pointer.box = { x1: it.x1, y1: it.y1, x2: it.x2, y2: it.y2 };
+      else pointer.box = { x: it.x, y: it.y };
       draw(); return;
     }
     selected = null; cropMode = false; pointer = null; updateControls(); draw(); return;
@@ -647,8 +809,14 @@ function onMove(e) {
     var dx = p.x - pointer.start.x, dy = p.y - pointer.start.y;
     if (!dx && !dy) return;
     ensureSnapshot();
-    it.x = clamp(pointer.box.x + dx / Math.max(1, d.w * view.scale), -it.w + 0.05, 0.95);
-    it.y = clamp(pointer.box.y + dy / Math.max(1, d.h * view.scale), -it.h + 0.05, 0.95);
+    var sx = Math.max(1, d.w * view.scale), sy = Math.max(1, d.h * view.scale);
+    if (it.type === 'shape') {
+      it.x1 = pointer.box.x1 + dx / sx; it.y1 = pointer.box.y1 + dy / sy;
+      it.x2 = pointer.box.x2 + dx / sx; it.y2 = pointer.box.y2 + dy / sy;
+    } else {
+      it.x = clamp(pointer.box.x + dx / sx, it.type === 'text' ? -0.05 : -it.w + 0.05, 0.95);
+      it.y = clamp(pointer.box.y + dy / sy, it.type === 'text' ? -0.05 : -it.h + 0.05, 0.95);
+    }
     queueDraw(); return;
   }
   if (pointer.mode === 'resize' && pointer.item) {
@@ -692,7 +860,7 @@ function onUp(e) {
   pointer = null;
   updateHistoryButtons();
   updateControls();
-  cv.style.cursor = tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+  cv.style.cursor = cursorFor();
   draw();
 }
 function startGesture() {
@@ -744,14 +912,18 @@ function updateZoomUI() {
 /* ---------- toolbar ---------- */
 function updateControls() {
   if (!dom) return;
-  var hasImg = !!selected && tool === 'select';
+  var hasSel = !!selected && tool === 'select';
+  var hasImg = hasSel && canResize(selected);
+  var hasText = hasSel && selected.type === 'text';
   var cropBtn = dom.querySelector('#swb-crop');
   var delBtn = dom.querySelector('#swb-delete');
+  var editBtn = dom.querySelector('#swb-edit-text');
   var size = dom.querySelector('#swb-size');
   var erase = dom.querySelector('#swb-eraser');
   var gridWrap = dom.querySelector('#swb-grid-wrap');
   if (cropBtn) { cropBtn.disabled = !hasImg; cropBtn.setAttribute('aria-pressed', String(!!cropMode && hasImg)); }
-  if (delBtn) delBtn.disabled = !hasImg;
+  if (delBtn) delBtn.disabled = !hasSel;
+  if (editBtn) editBtn.disabled = !hasText;
   var sizeOff = tool === 'eraser-pixel' || tool === 'eraser-stroke' || tool === 'text' || tool === 'select' || tool === 'pan';
   if (size) { size.disabled = sizeOff; if (size.closest) { var sl = size.closest('.swb-size'); if (sl) sl.hidden = sizeOff; } }
   var eraseOff = tool !== 'eraser-pixel' && tool !== 'eraser-stroke';
@@ -762,10 +934,10 @@ function updateControls() {
 function setTool(next) {
   tool = next;
   active = null;
-  if (tool !== 'select') { selected = null; cropMode = false; }
+  if (tool !== 'select') { selected = null; cropMode = false; if (editRow) editRow.hidden = true; }
   if (dom) {
     dom.querySelectorAll('[data-tool]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-tool') === tool)); });
-    if (cv) cv.style.cursor = tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+    if (cv) cv.style.cursor = cursorFor();
     if (textRow && textInput) {
       textRow.hidden = tool !== 'text';
       if (tool === 'text') setTimeout(function () { textInput.focus({ preventScroll: true }); }, 0);
@@ -810,16 +982,43 @@ function clearBoard(force) {
 }
 
 /* ---------- question sheet (shown in the middle of the board, behind the ink) ---------- */
+function updateSheetZoomUI() {
+  var el = dom && dom.querySelector('#swb-sheet-zoom-value');
+  if (el) el.textContent = Math.round(sheetView.zoom * 100) + '%';
+  var mv = dom && dom.querySelector('#swb-sheet-move');
+  if (mv) mv.setAttribute('aria-pressed', String(!!sheetView.move));
+  if (stage) stage.classList.toggle('sheet-move', !!sheetView.move && !!questionShown && !!questionAvailable);
+  if (!sheetView.move && qPane) qPane.classList.remove('is-dragging');
+}
+function applySheetTransform() {
+  if (!qBody) return;
+  var k = sheetFit * sheetView.zoom;
+  qBody.style.transform = 'translate(' + sheetView.x.toFixed(1) + 'px,' + sheetView.y.toFixed(1) + 'px) scale(' + k.toFixed(4) + ')';
+  updateSheetZoomUI();
+}
+function resetSheetView() {
+  sheetView.zoom = 1; sheetView.x = 0; sheetView.y = 0; sheetView.move = false;
+  sheetDrag = null;
+}
+function sheetZoomBy(factor) {
+  if (!questionShown || !questionAvailable) return;
+  sheetView.zoom = clamp(sheetView.zoom * factor, 0.6, 4);
+  applySheetTransform();
+}
 function updateQuestionUI() {
   var show = !!(questionAvailable && questionShown);
   if (qPane) qPane.hidden = !show;
+  if (!show) { sheetView.move = false; sheetDrag = null; }
   if (dom) {
     var btn = dom.querySelector('#swb-question-toggle');
     if (btn) {
       btn.hidden = !questionAvailable;
       btn.setAttribute('aria-pressed', String(show));
     }
+    var tools = dom.querySelector('#swb-sheet-tools');
+    if (tools) tools.hidden = !show;
   }
+  updateSheetZoomUI();
   if (show) requestAnimationFrame(fitQuestionSheet);
   queueDraw();
 }
@@ -827,7 +1026,6 @@ function fitQuestionSheet() {
   if (!qPane || !qBody || qPane.hidden) return;
   var d = dims();
   if (!d.w || !d.h) return;
-  qBody.style.transform = 'none';
   var availW = Math.max(140, d.w - 28);
   var availH = Math.max(140, d.h - 28);
   qBody.style.width = Math.min(840, Math.max(240, d.w - 36)) + 'px';
@@ -835,13 +1033,15 @@ function fitQuestionSheet() {
   var ih = qBody.offsetHeight || 1;
   var k = Math.min(1, availW / iw, availH / ih);
   if (!isFinite(k) || k <= 0) k = 1;
-  qBody.style.transform = 'scale(' + k.toFixed(4) + ')';
+  sheetFit = k;
+  applySheetTransform();
 }
 function renderQuestionPane(card) {
   if (!qBody || !qPane) return;
   qBody.innerHTML = '';
   qBody.style.transform = '';
   qBody.style.width = '';
+  resetSheetView();
   questionAvailable = false;
   if (!card) { updateQuestionUI(); return; }
   var clone = card.cloneNode(true);
@@ -893,7 +1093,8 @@ function build() {
       '<div class="swb-group" role="group" aria-label="Pictures">' +
         '<button type="button" class="swb-btn" id="swb-image" title="Add a picture">Add image</button>' +
         '<button type="button" class="swb-btn" id="swb-crop" disabled aria-pressed="false" title="Choose Crop, then drag a box on the selected picture">Crop</button>' +
-        '<button type="button" class="swb-btn" id="swb-delete" disabled title="Delete the selected picture">Delete</button>' +
+        '<button type="button" class="swb-btn" id="swb-edit-text" disabled title="Edit the selected label">Edit text</button>' +
+        '<button type="button" class="swb-btn" id="swb-delete" disabled title="Delete the selected item">Delete</button>' +
         '<input type="file" id="swb-file" accept="image/*" multiple hidden>' +
       '</div>' +
       '<div class="swb-group" role="group" aria-label="Paper">' +
@@ -912,22 +1113,32 @@ function build() {
         '<button type="button" class="swb-btn" id="swb-redo" title="Redo" disabled>Redo</button>' +
         '<button type="button" class="swb-btn" id="swb-clear" title="Clear this board">Clear</button>' +
       '</div>' +
+      '<div class="swb-group swb-sheet-tools" id="swb-sheet-tools" role="group" aria-label="Question sheet" hidden>' +
+        '<span class="swb-group-label">Sheet</span>' +
+        '<button type="button" class="swb-btn" id="swb-sheet-zoom-out" aria-label="Make the question sheet smaller" title="Make the question sheet smaller">−</button>' +
+        '<span class="swb-zoom-val" id="swb-sheet-zoom-value" aria-live="polite">100%</span>' +
+        '<button type="button" class="swb-btn" id="swb-sheet-zoom-in" aria-label="Make the question sheet larger" title="Make the question sheet larger">+</button>' +
+        '<button type="button" class="swb-btn" id="swb-sheet-move" aria-pressed="false" title="Drag or scroll to move the question sheet">Move sheet</button>' +
+        '<button type="button" class="swb-btn" id="swb-sheet-reset" title="Fit the question sheet and centre it">Reset sheet</button>' +
+      '</div>' +
       '<div class="swb-group swb-group-end">' +
+        '<button type="button" class="swb-btn" id="swb-export" title="Save the board as a PNG image">Save image</button>' +
         '<button type="button" class="swb-btn" id="swb-question-toggle" aria-pressed="false" title="Show or hide the question" hidden>Question</button>' +
         '<button type="button" class="swb-btn swb-close" id="swb-close" title="Close (Esc)">Close</button>' +
       '</div>' +
     '</div>' +
     '<div class="swb-text-row" id="swb-text-row" hidden><input id="swb-text" type="text" maxlength="120" placeholder="Type a label, then click the board to place it" aria-label="Text to place on the board"><button type="button" class="swb-btn" id="swb-text-cancel">Cancel</button></div>' +
+    '<div class="swb-text-row" id="swb-edit-row" hidden><label class="swb-edit-label" for="swb-edit-input">Edit label</label><input id="swb-edit-input" type="text" maxlength="120" aria-label="Edit label text"><button type="button" class="swb-btn" id="swb-edit-save">Save</button><button type="button" class="swb-btn" id="swb-edit-cancel">Cancel</button></div>' +
     '<div class="swb-main" id="swb-main">' +
       '<div class="swb-stage" id="swb-stage">' +
         '<div class="swb-qsheet" id="swb-question" aria-label="Current question" hidden>' +
           '<div class="swb-qsheet-inner" id="swb-question-body"></div>' +
         '</div>' +
         '<canvas id="swb-canvas" aria-label="Drawing surface"></canvas>' +
-        '<div class="swb-hint">Paste a picture with Ctrl+V, or drag an image here.</div>' +
+        '<div class="swb-hint">Space + drag, right-click drag or wheel: pan the board. Ctrl + wheel: zoom.</div>' +
       '</div>' +
     '</div>' +
-    '<p class="swb-foot">Right-click drag (or middle-click drag) moves the board. Use Select to move, resize and crop pictures. Two fingers pan and pinch-zoom on a touch screen. Your work is saved on this device.</p>';
+    '<p class="swb-foot">Pan: choose Pan and drag, hold Space and drag, right-click drag, middle-click drag, or use the mouse wheel. Ctrl + wheel zooms the board. Select moves, edits and deletes labels and shapes, and moves, resizes, crops and deletes pictures. Question sheet: use −, +, Move sheet and Reset sheet to read long questions without moving your ink. Paste or drop a picture with Ctrl+V. Two fingers pan and pinch-zoom on touch screens. Save image downloads a PNG of the board; the question sheet is not included. Your work is saved on this device.</p>';
   document.body.appendChild(wrap);
   dom = wrap;
   cv = wrap.querySelector('#swb-canvas');
@@ -937,8 +1148,72 @@ function build() {
   qBody = wrap.querySelector('#swb-question-body');
   textRow = wrap.querySelector('#swb-text-row');
   textInput = wrap.querySelector('#swb-text');
+  editRow = wrap.querySelector('#swb-edit-row');
+  editInput = wrap.querySelector('#swb-edit-input');
   bind();
 }
+function startTextEdit() {
+  if (!selected || selected.type !== 'text' || !editRow || !editInput) return;
+  editRow.hidden = false;
+  editInput.value = selected.text || '';
+  setTimeout(function () { try { editInput.focus(); editInput.select(); } catch (e) {} }, 0);
+}
+function finishTextEdit(save) {
+  if (!editRow || editRow.hidden) return;
+  if (save && selected && selected.type === 'text') {
+    var v = editInput.value.trim();
+    if (v && v !== selected.text) {
+      snapshot();
+      selected.text = v;
+      queueSave();
+      draw();
+    }
+  }
+  editRow.hidden = true;
+  if (cv) { try { cv.focus({ preventScroll: true }); } catch (e) {} }
+}
+function buildExportCanvas() {
+  var d = dims();
+  if (!d.w || !d.h) return null;
+  var ratio = Math.max(2, Math.min(3, root.devicePixelRatio || 1));
+  var out = document.createElement('canvas');
+  out.width = Math.round(d.w * ratio); out.height = Math.round(d.h * ratio);
+  var ctx = out.getContext('2d');
+  var oldG = g;
+  g = ctx;
+  try {
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.fillStyle = '#fffdf6'; g.fillRect(0, 0, d.w, d.h);
+    if (paper === 'graph') drawGrid(d.w, d.h);
+    for (var i = 0; i < items.length; i++) paint(items[i]);
+  } finally { g = oldG; }
+  return out;
+}
+function exportImage() {
+  var out = buildExportCanvas();
+  if (!out) { setStatus('Nothing to save yet.'); return; }
+  function finish(blob) {
+    if (!blob) { setStatus('Could not save the image.'); return; }
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    var stamp = new Date().toISOString().slice(0, 10);
+    a.href = url; a.download = 'sigmamath-whiteboard-' + stamp + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    setStatus('Image saved');
+  }
+  if (out.toBlob) {
+    out.toBlob(finish, 'image/png');
+  } else {
+    try {
+      var link = document.createElement('a');
+      link.href = out.toDataURL('image/png'); link.download = 'sigmamath-whiteboard.png';
+      document.body.appendChild(link); link.click(); link.remove();
+      setStatus('Image saved');
+    } catch (e) { setStatus('Could not save the image.'); }
+  }
+}
+
 function bind() {
   dom.addEventListener('click', function (e) {
     var t = e.target;
@@ -955,7 +1230,11 @@ function bind() {
     else if (id === 'swb-clear') clearBoard(false);
     else if (id === 'swb-close') close();
     else if (id === 'swb-image') dom.querySelector('#swb-file').click();
+    else if (id === 'swb-export') exportImage();
     else if (id === 'swb-crop') { cropMode = !cropMode; cropRect = null; updateControls(); draw(); setStatus(cropMode ? 'Drag a box over the selected picture to crop it.' : 'Saved'); }
+    else if (id === 'swb-edit-text') { startTextEdit(); }
+    else if (id === 'swb-edit-save') { finishTextEdit(true); }
+    else if (id === 'swb-edit-cancel') { finishTextEdit(false); }
     else if (id === 'swb-delete') {
       if (selected) {
         snapshot();
@@ -966,6 +1245,15 @@ function bind() {
     } else if (id === 'swb-zoom-in') setZoom(view.scale * 1.2);
     else if (id === 'swb-zoom-out') setZoom(view.scale / 1.2);
     else if (id === 'swb-zoom-reset') resetView();
+    else if (id === 'swb-sheet-zoom-in') sheetZoomBy(1.15);
+    else if (id === 'swb-sheet-zoom-out') sheetZoomBy(1 / 1.15);
+    else if (id === 'swb-sheet-reset') { sheetView.zoom = 1; sheetView.x = 0; sheetView.y = 0; sheetView.move = false; sheetDrag = null; applySheetTransform(); setStatus('Question sheet reset'); }
+    else if (id === 'swb-sheet-move') {
+      if (!questionShown || !questionAvailable) return;
+      sheetView.move = !sheetView.move;
+      updateSheetZoomUI();
+      setStatus(sheetView.move ? 'Drag the question sheet or use the wheel to move it. Your ink stays still.' : 'Saved');
+    }
     else if (id === 'swb-text-cancel') { if (textInput) textInput.value = ''; setTool('pen'); }
     else if (id === 'swb-question-toggle') { questionShown = !questionShown; updateQuestionUI(); }
   });
@@ -981,6 +1269,47 @@ function bind() {
     if (t.id === 'swb-size') width = Number(t.value) || 4;
     if (t.id === 'swb-eraser') eraserSize = Number(t.value) || 24;
     if (t.id === 'swb-grid') setGridSize(t.value);
+  });
+  if (qPane) {
+    qPane.addEventListener('pointerdown', function (e) {
+      if (!sheetView.move || !questionShown) return;
+      e.preventDefault();
+      sheetDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, x: sheetView.x, y: sheetView.y };
+      try { qPane.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      qPane.classList.add('is-dragging');
+    });
+    qPane.addEventListener('pointermove', function (e) {
+      if (!sheetDrag || sheetDrag.id !== e.pointerId) return;
+      e.preventDefault();
+      sheetView.x = sheetDrag.x + (e.clientX - sheetDrag.startX);
+      sheetView.y = sheetDrag.y + (e.clientY - sheetDrag.startY);
+      applySheetTransform();
+    });
+    var endSheetDrag = function (e) {
+      if (!sheetDrag || sheetDrag.id !== e.pointerId) return;
+      sheetDrag = null;
+      qPane.classList.remove('is-dragging');
+    };
+    qPane.addEventListener('pointerup', endSheetDrag);
+    qPane.addEventListener('pointercancel', endSheetDrag);
+    qPane.addEventListener('wheel', function (e) {
+      if (!sheetView.move || !questionShown) return;
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        sheetZoomBy(e.deltaY < 0 ? 1.12 : 0.9);
+      } else {
+        sheetView.x -= e.deltaX;
+        sheetView.y -= e.deltaY;
+        applySheetTransform();
+      }
+    }, { passive: false });
+  }
+  cv.addEventListener('dblclick', function (e) {
+    if (tool !== 'select') return;
+    var it = hitSelectable(pos(e));
+    if (it && it.type === 'text') {
+      selected = it; updateControls(); draw(); startTextEdit();
+    }
   });
   cv.addEventListener('pointerdown', onDown);
   cv.addEventListener('pointermove', onMove);
@@ -1020,16 +1349,39 @@ function bind() {
   });
   document.addEventListener('keydown', function (e) {
     if (!dom || dom.hidden) return;
+    var active = e.target;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
     var meta = e.metaKey || e.ctrlKey;
     if (meta && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (meta && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault();
+      if (!spaceDown) { spaceDown = true; if (cv) cv.style.cursor = cursorFor(); }
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (editRow && !editRow.hidden) { finishTextEdit(false); return; }
+      if (sheetView.move) { sheetView.move = false; updateSheetZoomUI(); return; }
       if (cropMode) { cropMode = false; cropRect = null; updateControls(); draw(); return; }
       if (selected) { selected = null; updateControls(); draw(); return; }
       close();
     }
   });
+  document.addEventListener('keyup', function (e) {
+    if (!dom || dom.hidden) return;
+    if (e.code === 'Space' || e.key === ' ') {
+      spaceDown = false;
+      if (cv) cv.style.cursor = cursorFor();
+    }
+  });
+  if (editInput) {
+    editInput.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); finishTextEdit(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finishTextEdit(false); }
+    });
+  }
   if (textInput) {
     textInput.addEventListener('keydown', function (e) {
       e.stopPropagation();
@@ -1061,6 +1413,7 @@ function syncControls() {
   updateZoomUI();
   updateHistoryButtons();
   updateControls();
+  updateSheetZoomUI();
 }
 function open() {
   if (!dom) build();
@@ -1078,9 +1431,12 @@ function open() {
   active = null; pointer = null; selected = null; cropMode = false; cropRect = null;
   touches = {}; gesture = null;
   view.x = 0; view.y = 0; view.scale = 1;
+  spaceDown = false; sheetDrag = null;
   cancelSaveTimer();
   questionShown = true;
+  resetSheetView();
   renderQuestionPane(card);
+  hydrateImages(items, function () { if (dom && !dom.hidden) queueDraw(); });
   updateQuestionUI();
   dom.hidden = false;
   document.body.classList.add('swb-open');
@@ -1108,6 +1464,8 @@ function close() {
   dom.hidden = true;
   document.body.classList.remove('swb-open');
   selected = null; cropMode = false; active = null; pointer = null;
+  spaceDown = false; sheetView.move = false; sheetDrag = null;
+  if (editRow) editRow.hidden = true;
   if (root.SigmaWhiteboard && typeof root.SigmaWhiteboard.onClose === 'function') {
     try { root.SigmaWhiteboard.onClose(); } catch (e) { /* ignore */ }
   }

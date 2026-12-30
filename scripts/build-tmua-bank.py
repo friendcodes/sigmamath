@@ -360,7 +360,7 @@ def main():
             'qnum': qn, 'topicId': topic, 'subtopicId': sub,
             'topics': topics, 'subtopics': subs,
             'answer': ans, 'options': count,
-            'difficulty': 4 if len(st) < 420 else 5,
+            'difficulty': 5 if count >= 7 or ans >= 4 else 4,
             'img': 'assets/tmua-bank/' + fname,
         })
 
