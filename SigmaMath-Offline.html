@@ -1495,7 +1495,11 @@ body.report-open { overflow: hidden; }
 .tmua-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 15px; border-radius: 16px; background: var(--surface-2); border: 2px solid var(--line); }
 .tmua-bar-set { font-size: 0.85rem; font-weight: 600; color: var(--muted); line-height: 1.4; }
 .tmua-bar-set b { color: var(--ink); font-weight: 800; }
-.tmua-bar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tmua-bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tmua-goto { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.tmua-goto input { width: 74px; padding: 5px 8px; border-radius: 9px; border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); font: 700 0.8rem var(--sans); }
+.tmua-goto input:focus { outline: 2px solid var(--pure); outline-offset: 1px; border-color: var(--pure); }
+.tmua-count-note, .tmua-diff-note { font-size: 0.78rem; line-height: 1.45; color: var(--muted); }
 .tmua-card { animation: fadeIn 0.25s ease-out both; }
 .tmua-card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 16px; }
 .tmua-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -1774,11 +1778,17 @@ body.swb-open { overflow: hidden; }
 .swb-text-row { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
 .swb-text-row[hidden] { display: none !important; }
 .swb-text-row input { flex: 1; max-width: 520px; padding: 9px 12px; border-radius: 11px; border: 2px solid var(--ink-border); background: var(--surface); color: var(--ink); font: 600 14px var(--sans); }
+.swb-edit-label { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.swb-sheet-tools[hidden] { display: none !important; }
+.swb-group-label { font-size: 11px; font-weight: 800; color: var(--muted); }
 .swb-main { flex: 1 1 auto; min-height: 0; display: flex; position: relative; }
 .swb-qsheet {
   position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
-  padding: 14px; pointer-events: none;
+  padding: 14px; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none;
 }
+.swb-stage.sheet-move .swb-qsheet { pointer-events: auto; cursor: grab; }
+.swb-stage.sheet-move .swb-qsheet.is-dragging { cursor: grabbing; }
+.swb-stage.sheet-move canvas { pointer-events: none; }
 .swb-qsheet[hidden] { display: none !important; }
 .swb-qsheet-inner {
   pointer-events: none; background: #fff; border: 1.5px solid var(--line-strong); border-radius: 16px;
@@ -1899,7 +1909,7 @@ body.tmua-presenting .mc-option { padding: 14px 16px; font-size: 1.05rem; }
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SigmaMath">
-<meta name="sigmamath-offline-version" content="240171d76d8636a4e8d0c5dd782ec598c445b88b">
+<meta name="sigmamath-offline-version" content="3688c497ec1324bc9ddc73be81d5833329f0395c">
 </head>
 <body>
 <a class="skip-link" href="#view">Skip to questions</a>
@@ -17962,6 +17972,10 @@ function wrongList(correct, list) {
   (list || []).forEach(v => { if (v === null || v === undefined) return; const s = String(v); if (!seen.has(s)) { seen.add(s); out.push(s); } });
   return out.slice(0, 4);
 }
+function megaDifficulty(entry) {
+  /* Clear rule using the answer key and option count: level 5 for 7+ options or an answer at E or later. */
+  return ((Number(entry.optionCount || entry.options) || 4) >= 7 || (Number(entry.answer) || 0) >= 4) ? 5 : 4;
+}
 function buildReal(entry, idx) {
   if (entry.image) {
     const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].slice(0, entry.optionCount || 4);
@@ -20291,6 +20305,7 @@ function buildBank() {
       const src = entry.source || 'real';
       q.id = t.id + (src === 'mega' ? '-bank-' : '-real-') + (i + 1);
       q.source = src;
+      if (src === 'mega') q.difficulty = megaDifficulty(entry);
       q.topics = Array.isArray(entry.topics) && entry.topics.length ? entry.topics.slice() : [entry.topicId];
       q.subtopics = Array.isArray(entry.subtopics) && entry.subtopics.length ? entry.subtopics.slice() : [entry.subtopicId];
       seen.add(q.prompt + '|' + q.options[q.answer]);
@@ -20436,13 +20451,35 @@ function fixCount(topicId, subtopicId) {
 }
 
 /* ---------- view state and rendering ---------- */
+const VIEW_KEY = 'sigmamath_tmua_view_v1';
+function loadViewState() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch (e) { p = {}; }
+  const topic = (p.topic === 'all' || TOPIC_BY_ID[p.topic]) ? p.topic : 'all';
+  let subtopic = 'all';
+  if (topic !== 'all' && typeof p.subtopic === 'string' && (p.subtopic === 'all' || TOPIC_BY_ID[topic].subtopics.some(s => s.id === p.subtopic))) subtopic = p.subtopic;
+  const mode = ['real', 'mega', 'fake', 'fresh'].indexOf(p.mode) !== -1 ? p.mode : 'real';
+  const diff = ['all', 'warm', '4', '5'].indexOf(p.diff) !== -1 ? p.diff : 'all';
+  const bankPos = Math.max(0, Math.floor(Number(p.bankPos) || 0));
+  const bankCurrentId = typeof p.bankCurrentId === 'string' ? p.bankCurrentId : null;
+  return { topic, subtopic, mode, diff, bankPos, bankCurrentId };
+}
+const savedView = loadViewState();
 const state = {
-  topic: 'all', subtopic: 'all', mode: 'real', diff: 'all',
-  current: null, bankPos: 0,
+  topic: savedView.topic, subtopic: savedView.subtopic, mode: savedView.mode, diff: savedView.diff,
+  current: null, bankPos: savedView.bankPos, restoreId: savedView.bankCurrentId,
   wrongPicks: [], solved: false, correctNow: false,
   hintsShown: 0, solutionOpen: false, revealed: 1,
   review: false, reviewPos: 0,
 };
+function saveViewState() {
+  try {
+    localStorage.setItem(VIEW_KEY, JSON.stringify({
+      topic: state.topic, subtopic: state.subtopic, mode: state.mode, diff: state.diff,
+      bankPos: state.bankPos, bankCurrentId: state.current && state.mode !== 'fresh' && !state.review ? (state.current.id || null) : null
+    }));
+  } catch (e) {}
+}
 /* Per-question timer: 3 minutes 45 seconds, like one TMUA question. */
 const TIMER_TOTAL = 225;
 const timer = { qid: null, left: TIMER_TOTAL, endsAt: 0, running: false, paused: false, expired: false };
@@ -20497,8 +20534,14 @@ function ensureCurrent() {
   if (state.mode !== 'fresh') {
     const list = bankList();
     if (!list.length) { state.current = null; return; }
-    if (state.bankPos >= list.length) state.bankPos = 0;
+    if (state.restoreId) {
+      const at = list.findIndex(q => q.id === state.restoreId);
+      if (at >= 0) state.bankPos = at;
+      state.restoreId = null;
+    }
+    if (state.bankPos < 0 || state.bankPos >= list.length) state.bankPos = 0;
     state.current = list[state.bankPos];
+    saveViewState();
   } else {
     state.current = makeFresh();
   }
@@ -20518,14 +20561,27 @@ function loadMentalBest() {
   } catch (e) { return { easy: 0, medium: 0, hard: 0 }; }
 }
 const mentalBest = loadMentalBest();
-const mental = { level: 'easy', duration: 60, running: false, ended: false, q: null, score: 0, asked: 0, correct: 0, streak: 0, timeLeft: 60, feedback: '', feedbackKind: '', endsAt: 0 };
+const mental = { level: 'easy', duration: 60, running: false, ended: false, q: null, score: 0, asked: 0, correct: 0, streak: 0, timeLeft: 60, feedback: '', feedbackHtml: '', feedbackKind: '', endsAt: 0 };
 let mentalTimer = null;
 function maRound(x) { return Math.round(x * 100) / 100; }
 function maFmt(x) { return String(maRound(x)); }
+function maTex(text) {
+  let t = String(text);
+  t = t.replace(/^Half of (\d+)$/, '\\text{Half of } $1');
+  t = t.replace(/^(\d+)\/(\d+) of (\d+)$/, '\\frac{$1}{$2} \\text{ of } $3');
+  t = t.replace(/^(\d+(?:\.\d+)?)% of (\d+)$/, '$1\\% \\text{ of } $2');
+  t = t.replace(/√(\d+)/g, '\\sqrt{$1}');
+  t = t.replace(/²/g, '^{2}');
+  t = t.replace(/×/g, '\\times ');
+  t = t.replace(/÷/g, '\\div ');
+  t = t.replace(/−/g, '-');
+  t = t.replace(/(\d+)\^(\d+)/g, '$1^{$2}');
+  return t;
+}
 function makeMentalQuestion(level) {
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const pk = (a) => a[Math.floor(Math.random() * a.length)];
-  const mk = (text, answer) => ({ text: text, answer: answer, answerText: maFmt(answer) });
+  const mk = (text, answer) => ({ text: text, tex: maTex(text), answer: answer, answerText: maFmt(answer) });
   if (level === 'easy') {
     const kind = pk(['add', 'sub', 'mul', 'div', 'half', 'pct']);
     if (kind === 'add') { const a = ri(12, 89), b = ri(11, 89); return mk(a + ' + ' + b, a + b); }
@@ -20591,11 +20647,11 @@ function mentalHtml() {
     h += '<div class="tmua-ma-game">' +
       '<div class="tmua-ma-stats"><span><b>' + mental.score + '</b> score</span><span><b>' + mental.streak + '</b> streak</span><span><b>' + mental.asked + '</b> tried</span><span class="tmua-ma-clock"><b id="maTime">' + left.toFixed(1) + 's</b> left</span></div>' +
       '<div class="tmua-ma-track" aria-hidden="true"><span id="maBar" style="width:' + (100 * left / mental.duration).toFixed(2) + '%"></span></div>' +
-      '<div class="tmua-ma-question" aria-live="polite">' + esc(mental.q ? mental.q.text : '') + ' <span class="tmua-ma-eq">=</span> <span class="tmua-ma-qmark">?</span></div>' +
+      '<div class="tmua-ma-question" aria-live="polite">' + (mental.q ? K(mental.q.tex || mental.q.text, false) : '') + ' <span class="tmua-ma-eq">=</span> <span class="tmua-ma-qmark">?</span></div>' +
       '<div class="tmua-ma-answer"><input id="maInput" class="tmua-ma-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer" placeholder="Type your answer">' +
       '<button type="button" class="btn practice" data-ma-check>Check <kbd>Enter</kbd></button>' +
       '<button type="button" class="btn ghost" data-ma-stop>Stop</button></div>' +
-      (mental.feedback ? '<div class="tmua-ma-feedback ' + mental.feedbackKind + '" role="status">' + esc(mental.feedback) + '</div>' : '<div class="tmua-ma-feedback" aria-live="polite">&nbsp;</div>') +
+      (mental.feedback ? '<div class="tmua-ma-feedback ' + mental.feedbackKind + '" role="status">' + (mental.feedbackHtml || esc(mental.feedback)) + '</div>' : '<div class="tmua-ma-feedback" aria-live="polite">&nbsp;</div>') +
       '</div>';
   } else if (mental.ended) {
     const acc = mental.asked ? Math.round(100 * mental.correct / mental.asked) : 0;
@@ -20636,7 +20692,7 @@ function maTick() {
 }
 function maStart() {
   mental.running = true; mental.ended = false; mental.score = 0; mental.asked = 0; mental.correct = 0; mental.streak = 0;
-  mental.feedback = ''; mental.feedbackKind = ''; mental.timeLeft = mental.duration; mental.endsAt = Date.now() + mental.duration * 1000;
+  mental.feedback = ''; mental.feedbackHtml = ''; mental.feedbackKind = ''; mental.timeLeft = mental.duration; mental.endsAt = Date.now() + mental.duration * 1000;
   mental.q = makeMentalQuestion(mental.level);
   clearInterval(mentalTimer); mentalTimer = setInterval(maTick, 100);
   renderMental(); maFocus();
@@ -20657,14 +20713,18 @@ function maSubmit() {
   const raw = inp ? String(inp.value).trim().replace(/,/g, '') : '';
   if (raw === '') { if (inp) inp.focus(); return; }
   const val = Number(raw);
-  if (!isFinite(val)) { mental.feedback = 'Type a number, for example 42.'; mental.feedbackKind = 'warn'; renderMental(); maFocus(); return; }
+  if (!isFinite(val)) { mental.feedback = 'Type a number, for example 42.'; mental.feedbackHtml = ''; mental.feedbackKind = 'warn'; renderMental(); maFocus(); return; }
   mental.asked++;
+  const shownQ = K(mental.q.tex || mental.q.text, false);
+  const shownA = esc(mental.q.answerText);
   if (Math.abs(val - mental.q.answer) < 1e-9) {
     mental.correct++; mental.score++; mental.streak++;
     mental.feedback = 'Correct! ' + mental.q.text + ' = ' + mental.q.answerText; mental.feedbackKind = 'ok';
+    mental.feedbackHtml = 'Correct! ' + shownQ + ' = ' + shownA;
   } else {
     mental.streak = 0;
     mental.feedback = 'Not quite. ' + mental.q.text + ' = ' + mental.q.answerText; mental.feedbackKind = 'bad';
+    mental.feedbackHtml = 'Not quite. ' + shownQ + ' = ' + shownA;
   }
   mental.q = makeMentalQuestion(mental.level);
   renderMental(); maFocus();
@@ -20726,18 +20786,18 @@ function setupHtml() {
       '</div></div>';
   }
   h += '<div class="tmua-field"><span class="tmua-field-label">Difficulty</span><div class="tmua-diff-picks" role="group" aria-label="Difficulty">';
-  const diffs = [['all', 'All levels', 'Mixed'], ['warm', 'Warmup', 'Level 1–3'], ['4', 'Level 4', 'Exam style'], ['5', 'Level 5', 'Exam style']];
+  const diffs = [['all', 'All levels', 'Mixed'], ['warm', 'Warmup', 'Level 1–3'], ['4', 'Level 4', 'Standard'], ['5', 'Level 5', 'Harder']];
   diffs.forEach(d => {
     const on = state.diff === d[0];
     const n = d[0] === 'all' ? family.length : d[0] === 'warm' ? family.filter(q => (q.difficulty || 2) <= 3).length : family.filter(q => (q.difficulty || 2) === Number(d[0])).length;
     h += '<button type="button" class="tmua-seg-btn tmua-diff-btn' + (on ? ' on' : '') + '" data-tmua-diff="' + d[0] + '" aria-pressed="' + on + '"><b>' + d[1] + '</b><span>' + d[2] + ' · ' + n + '</span></button>';
   });
-  h += '</div></div>';
+  h += '</div><span class="tmua-diff-note">Mega bank level 5: 7 or more options, or the correct option is E or later. Real past-paper images level 5: question 11 or later.</span></div>';
   h += '<div class="tmua-field"><span class="tmua-field-label">Timer</span><div class="tmua-seg" role="radiogroup" aria-label="Timer">' +
     '<button type="button" role="radio" class="tmua-seg-btn' + (timerEnabled() ? ' on' : '') + '" data-tmua-timer="on" aria-checked="' + timerEnabled() + '"><b>Timer on</b><span>3:45 per question · pauses when this tab loses focus</span></button>' +
     '<button type="button" role="radio" class="tmua-seg-btn' + (!timerEnabled() ? ' on' : '') + '" data-tmua-timer="off" aria-checked="' + (!timerEnabled()) + '"><b>Timer off</b><span>No timer · work at your own pace</span></button>' +
     '</div></div>';
-  h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><div class="tmua-topic-grid">';
+  h += '<div class="tmua-field"><span class="tmua-field-label">Topic</span><span class="tmua-count-note">A question can be in more than one topic, so topic counts add up to more than the total.</span><div class="tmua-topic-grid">';
   h += topicCardHtml('all', isReal ? 'All real TMUA questions' : isMega ? 'All Mega bank questions' : 'All practice questions', all.length, TOTAL_SUBTOPICS + ' subtopics', progress.mistakes.length);
   TOPICS.forEach(t => {
     h += topicCardHtml(t.id, t.name, all.filter(q => hasTopic(q, t.id)).length, t.subtopics.length + ' subtopics', fixCount(t.id, null));
@@ -20758,6 +20818,16 @@ function setupHtml() {
   h += '</section>';
   return h;
 }
+function bankNavHtml() {
+  if (state.review || state.mode === 'fresh') return '';
+  const list = bankList();
+  const total = list.length;
+  const pos = total ? Math.min(state.bankPos, total - 1) + 1 : 0;
+  return '<button type="button" class="btn ghost small" data-tmua-prev' + (total ? '' : ' disabled') + '>&#8592; Previous question</button>' +
+    '<span class="tmua-goto"><label for="tmuaGoto">Go to question</label>' +
+    '<input id="tmuaGoto" type="number" min="1" max="' + Math.max(1, total) + '" value="' + pos + '" inputmode="numeric"' + (total ? '' : ' disabled') + '>' +
+    '<button type="button" class="btn ghost small" data-tmua-goto' + (total ? '' : ' disabled') + '>Go</button></span>';
+}
 function barHtml() {
   const reviewBtn = progress.mistakes.length && !state.review
     ? '<button type="button" class="btn practice small" data-tmua-review>Review ' + progress.mistakes.length + (progress.mistakes.length === 1 ? ' mistake' : ' mistakes') + '</button>'
@@ -20773,8 +20843,9 @@ function barHtml() {
     const list = bankList();
     where = (state.mode === 'real' ? 'real question ' : state.mode === 'mega' ? 'bank question ' : 'practice question ') + (list.length ? state.bankPos + 1 : 0) + ' of ' + list.length;
   } else where = 'newly generated practice';
+  const nav = bankNavHtml();
   return '<div class="tmua-bar"><span class="tmua-bar-set"><b>' + esc(t) + esc(sub) + '</b> · ' + where + '</span>' +
-    (reviewBtn ? '<div class="tmua-bar-actions">' + reviewBtn + '</div>' : '') + '</div>';
+    ((nav || reviewBtn) ? '<div class="tmua-bar-actions">' + nav + reviewBtn + '</div>' : '') + '</div>';
 }
 function hintsHtml(q) {
   const hints = q.hints || [];
@@ -20982,7 +21053,7 @@ function cardHtml() {
       ? '<span class="pill tmua-source-pill tmua-real-pill" title="Question from the Mega TMUA Question Bank (Paper 1).">Bank · Paper 1 Q' + q.qnum + '</span>'
       : '<span class="pill tmua-source-pill tmua-fake-pill" title="Practice question generated on this device. It is not a real past-paper question. Every generated question has a full worked solution.">Practice · generated</span>') +
     '<span class="qstat-chip nocalc-chip">No calculator</span>' +
-    '<span class="qstat-chip tmua-diff-chip ' + ((q.difficulty || 2) >= 4 ? 'is-exam' : 'is-warmup') + '" title="Difficulty (decision load): 1 = routine, 5 = needs a new idea or a long chain of steps.">' + ((q.difficulty || 2) >= 4 ? 'Exam style' : 'Warmup') + ' · Level ' + (q.difficulty || 2) + '/5</span>' +
+    '<span class="qstat-chip tmua-diff-chip ' + ((q.difficulty || 2) >= 4 ? 'is-exam' : 'is-warmup') + '" title="Difficulty: 1–3 warmup, 4 standard exam level, 5 harder exam level. Mega bank level 5 means 7 or more options or the answer is E or later.">' + ((q.difficulty || 2) >= 4 ? 'Exam style' : 'Warmup') + ' · Level ' + (q.difficulty || 2) + '/5</span>' +
     (state.review ? '<span class="qstat-chip time-chip">Review</span>' : '') +
     '</div>' +
     '<div class="tmua-card-tools">' +
@@ -21051,27 +21122,27 @@ function render() {
 function setTopic(topicId) {
   if (topicId !== 'all' && !TOPIC_BY_ID[topicId]) return;
   state.topic = topicId; state.subtopic = 'all';
-  state.review = false; state.current = null; state.bankPos = 0;
-  resetQuestionState(); ensureCurrent(); render();
+  state.review = false; state.current = null; state.bankPos = 0; state.restoreId = null;
+  resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function setSubtopic(subId) {
   if (state.topic === 'all') return;
   const t = TOPIC_BY_ID[state.topic];
   if (subId !== 'all' && !t.subtopics.some(s => s.id === subId)) return;
-  state.subtopic = subId; state.review = false; state.current = null; state.bankPos = 0;
-  resetQuestionState(); ensureCurrent(); render();
+  state.subtopic = subId; state.review = false; state.current = null; state.bankPos = 0; state.restoreId = null;
+  resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function setDiff(diff) {
   if (['all', 'warm', '4', '5'].indexOf(diff) === -1) return;
   if (state.diff === diff) return;
-  state.diff = diff; state.review = false; state.current = null; state.bankPos = 0;
-  resetQuestionState(); ensureCurrent(); render();
+  state.diff = diff; state.review = false; state.current = null; state.bankPos = 0; state.restoreId = null;
+  resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function setMode(mode) {
   if (mode !== 'real' && mode !== 'mega' && mode !== 'fake' && mode !== 'fresh') return;
   if (state.mode === mode) return;
-  state.mode = mode; state.review = false; state.current = null; state.bankPos = 0;
-  resetQuestionState(); ensureCurrent(); render();
+  state.mode = mode; state.review = false; state.current = null; state.bankPos = 0; state.restoreId = null;
+  resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function startReview() {
   if (!progress.mistakes.length) return;
@@ -21079,7 +21150,7 @@ function startReview() {
   resetQuestionState(); render();
 }
 function exitReview() {
-  state.review = false; state.current = null; resetQuestionState(); ensureCurrent(); render();
+  state.review = false; state.current = null; resetQuestionState(); ensureCurrent(); render(); saveViewState();
 }
 function pickOption(idx) {
   const q = state.current;
@@ -21158,6 +21229,14 @@ function closeZoom() {
   return true;
 }
 
+function scrollToQuestionCard() {
+  if (document.body.classList.contains('tmua-presenting')) {
+    try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+  } else {
+    const card = document.getElementById('tmuaCard');
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
 function nextQuestion() {
   const currentId = state.current ? state.current.id : null;
   resetQuestionState();
@@ -21173,18 +21252,53 @@ function nextQuestion() {
     }
   } else if (state.mode !== 'fresh') {
     const list = bankList();
-    if (list.length) { state.bankPos = (state.bankPos + 1) % list.length; state.current = list[state.bankPos]; }
+    if (list.length) { state.bankPos = (state.bankPos + 1) % list.length; state.current = list[state.bankPos]; saveViewState(); }
     else state.current = null;
   } else {
     state.current = makeFresh();
   }
   render();
-  if (document.body.classList.contains('tmua-presenting')) {
-    try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+  scrollToQuestionCard();
+}
+function prevQuestion() {
+  resetQuestionState();
+  if (state.review) {
+    const list = progress.mistakes;
+    if (list.length) {
+      state.reviewPos = (state.reviewPos - 1 + list.length) % list.length;
+      state.current = list[state.reviewPos].snapshot;
+    }
+  } else if (state.mode !== 'fresh') {
+    const list = bankList();
+    if (list.length) {
+      state.bankPos = (state.bankPos - 1 + list.length) % list.length;
+      state.current = list[state.bankPos];
+      saveViewState();
+    } else state.current = null;
   } else {
-    const card = document.getElementById('tmuaCard');
-    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    state.current = makeFresh();
   }
+  render();
+  scrollToQuestionCard();
+}
+function goToBankPos(pos) {
+  const list = bankList();
+  if (!list.length) return;
+  pos = Math.max(0, Math.min(list.length - 1, Math.floor(Number(pos))));
+  if (!isFinite(pos)) return;
+  state.bankPos = pos;
+  state.current = list[pos];
+  resetQuestionState();
+  saveViewState();
+  render();
+  scrollToQuestionCard();
+}
+function goToFromInput() {
+  const inp = document.getElementById('tmuaGoto');
+  if (!inp) return;
+  const n = Number(inp.value);
+  if (!isFinite(n) || n < 1) { inp.focus(); return; }
+  goToBankPos(n - 1);
 }
 
 document.addEventListener('click', function (e) {
@@ -21241,18 +21355,20 @@ document.addEventListener('click', function (e) {
   }
   if (t.closest('[data-tmua-review]')) { startReview(); return; }
   if (t.closest('[data-tmua-exit-review]')) { exitReview(); return; }
+  if (t.closest('[data-tmua-prev]')) { prevQuestion(); return; }
+  if (t.closest('[data-tmua-goto]')) { goToFromInput(); return; }
   if (t.closest('[data-tmua-next]')) { nextQuestion(); return; }
   if (t.closest('[data-ma-start]')) { maStart(); return; }
   if (t.closest('[data-ma-check]')) { maSubmit(); return; }
   if (t.closest('[data-ma-stop]')) { maEnd(); return; }
   const maLevel = t.closest('[data-ma-level]');
   if (maLevel) {
-    if (!mental.running) { mental.level = maLevel.getAttribute('data-ma-level'); mental.ended = false; mental.feedback = ''; renderMental(); }
+    if (!mental.running) { mental.level = maLevel.getAttribute('data-ma-level'); mental.ended = false; mental.feedback = ''; mental.feedbackHtml = ''; renderMental(); }
     return;
   }
   const maDur = t.closest('[data-ma-dur]');
   if (maDur) {
-    if (!mental.running) { mental.duration = Number(maDur.getAttribute('data-ma-dur')) || 60; mental.timeLeft = mental.duration; mental.ended = false; mental.feedback = ''; renderMental(); }
+    if (!mental.running) { mental.duration = Number(maDur.getAttribute('data-ma-dur')) || 60; mental.timeLeft = mental.duration; mental.ended = false; mental.feedback = ''; mental.feedbackHtml = ''; renderMental(); }
     return;
   }
 });
@@ -21289,6 +21405,7 @@ document.addEventListener('keydown', function (e) {
   }
   if (e.key !== 'Enter') return;
   const t = e.target;
+  if (t && t.id === 'tmuaGoto' && t.closest && t.closest('#tmuaHost')) { e.preventDefault(); goToFromInput(); return; }
   if (t && t.id === 'maInput' && t.closest && (t.closest('#tmuaHost') || t.closest('#mentalHost'))) { e.preventDefault(); maSubmit(); }
 });
 /* Auto pause when the tab or window loses focus. */
@@ -21324,7 +21441,7 @@ var HANDLE = 14;
 var COLOURS = ['#20223a', '#d93025', '#1a73e8', '#12805c', '#7c3aed', '#ea7a17', '#f2c200'];
 var COLOUR_NAMES = ['Ink black', 'Red', 'Blue', 'Green', 'Purple', 'Orange', 'Yellow'];
 var TOOLS = [
-  ['select', 'Select', 'Select, move, resize and crop pictures'],
+  ['select', 'Select', 'Select, move, edit, resize and delete pictures, labels and shapes'],
   ['pen', 'Pen', 'Pen'],
   ['highlighter', 'Highlight', 'Highlighter'],
   ['eraser-pixel', 'Erase', 'Pixel eraser'],
@@ -21358,9 +21475,15 @@ var touches = {};
 var gesture = null;
 var imgCache = {};
 var dom = null, cv = null, g = null, stage = null, qPane = null, qBody = null, textRow = null, textInput = null;
+var editRow = null, editInput = null;
 var saveTimer = 0, drawQueued = false;
 var questionAvailable = false;
 var questionShown = false;
+var sheetView = { zoom: 1, x: 0, y: 0, move: false };
+var sheetFit = 1;
+var sheetDrag = null;
+var spaceDown = false;
+var imageDbPromise = null;
 
 function uid() { return 'w' + Math.random().toString(36).slice(2, 10); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -21413,7 +21536,8 @@ function cleanItems(list) {
     }
     if (it.type === 'text') return typeof it.text === 'string' && isFinite(+it.x) && isFinite(+it.y);
     if (it.type === 'image') {
-      return typeof it.src === 'string' && it.src.indexOf('data:image') === 0 &&
+      if (!it.id) it.id = uid();
+      return typeof it.src === 'string' && (it.src.indexOf('data:image') === 0 || it.src.indexOf('idb:') === 0) &&
         isFinite(+it.x) && isFinite(+it.y) && isFinite(+it.w) && isFinite(+it.h) && +it.w > 0 && +it.h > 0;
     }
     return false;
@@ -21481,16 +21605,112 @@ function currentBoard() {
   b.grid = clamp(Number(b.grid) || 38, 12, 120);
   return b;
 }
+function openImageDB() {
+  if (imageDbPromise) return imageDbPromise;
+  imageDbPromise = new Promise(function (resolve, reject) {
+    try {
+      if (!root.indexedDB) { reject(new Error('no indexeddb')); return; }
+      var req = root.indexedDB.open('sigmamath_whiteboard_db', 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains('images')) db.createObjectStore('images');
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('Could not open image storage')); };
+    } catch (e) { reject(e); }
+  });
+  return imageDbPromise;
+}
+function idbPutImages(list) {
+  if (!list.length) return Promise.resolve();
+  return openImageDB().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('images', 'readwrite');
+      var os = tx.objectStore('images');
+      list.forEach(function (it) { os.put(it.src, it.id); });
+      tx.oncomplete = function () { resolve(); };
+      tx.onerror = function () { reject(tx.error || new Error('Could not save picture')); };
+      tx.onabort = function () { reject(tx.error || new Error('Could not save picture')); };
+    });
+  });
+}
+function idbGetImages(ids) {
+  if (!ids.length) return Promise.resolve({});
+  return openImageDB().then(function (db) {
+    return new Promise(function (resolve) {
+      var out = {};
+      try {
+        var tx = db.transaction('images', 'readonly');
+        var os = tx.objectStore('images');
+        ids.forEach(function (id) {
+          var req = os.get(id);
+          req.onsuccess = function () { if (req.result) out[id] = req.result; };
+        });
+        tx.oncomplete = function () { resolve(out); };
+        tx.onerror = function () { resolve(out); };
+      } catch (e) { resolve(out); }
+    });
+  }).catch(function () { return {}; });
+}
+function hydrateImages(list, done) {
+  var ids = [];
+  (list || []).forEach(function (it) {
+    if (it && it.type === 'image' && typeof it.src === 'string' && it.src.indexOf('idb:') === 0) ids.push(it.src.slice(4));
+  });
+  if (!ids.length) { if (done) done(); return; }
+  idbGetImages(ids).then(function (map) {
+    (list || []).forEach(function (it) {
+      if (it && it.type === 'image' && typeof it.src === 'string' && it.src.indexOf('idb:') === 0) {
+        var key = it.src.slice(4);
+        if (map[key]) it.src = map[key];
+      }
+    });
+    if (done) done();
+    queueDraw();
+  });
+}
+function compactStore() {
+  var copy = { version: 3, boards: {} };
+  Object.keys(store.boards).forEach(function (k) {
+    var b = store.boards[k];
+    copy.boards[k] = {
+      paper: b.paper, grid: b.grid,
+      items: (b.items || []).map(function (it) {
+        if (it && it.type === 'image' && typeof it.src === 'string' && it.src.indexOf('data:image') === 0) {
+          var ref = {};
+          Object.keys(it).forEach(function (key) { ref[key] = it[key]; });
+          ref.src = 'idb:' + it.id;
+          return ref;
+        }
+        return it;
+      })
+    };
+  });
+  return copy;
+}
 function saveNow() {
   var b = currentBoard();
   b.items = items;
   b.paper = paper;
   b.grid = gridSize;
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(store));
-    setStatus('Saved');
-  } catch (e) {
-    setStatus('Not saved: browser storage is full. Delete a picture to save again.');
+  var pending = [];
+  Object.keys(store.boards).forEach(function (k) {
+    (store.boards[k].items || []).forEach(function (it) {
+      if (it && it.type === 'image' && typeof it.src === 'string' && it.src.indexOf('data:image') === 0) pending.push(it);
+    });
+  });
+  function write(useRefs) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(useRefs ? compactStore() : store));
+      setStatus('Saved');
+    } catch (e) {
+      setStatus('Not saved: browser storage is full. Delete a picture or save the image, then try again.');
+    }
+  }
+  if (pending.length) {
+    idbPutImages(pending).then(function () { write(true); }).catch(function () { write(false); });
+  } else {
+    write(false);
   }
 }
 function queueSave() {
@@ -21546,6 +21766,7 @@ function paint(it) {
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = it.colour || '#20223a'; g.fillStyle = it.colour || '#20223a';
   if (it.type === 'image') {
+    if (typeof it.src !== 'string' || it.src.indexOf('idb:') === 0) { g.restore(); return; }
     var img = getImage(it.src);
     if (!img.complete || !img.naturalWidth) { g.restore(); return; }
     var c = it.crop && isFinite(it.crop.x) && isFinite(it.crop.w) ? it.crop : { x: 0, y: 0, w: 1, h: 1 };
@@ -21603,12 +21824,34 @@ function paint(it) {
   }
   g.restore();
 }
+function canResize(it) { return !!(it && it.type === 'image'); }
 function itemRect(it) {
   var d = dims();
-  return {
-    x: it.x * d.w * view.scale + view.x, y: it.y * d.h * view.scale + view.y,
-    w: it.w * d.w * view.scale, h: it.h * d.h * view.scale
-  };
+  if (it.type === 'image') {
+    return {
+      x: it.x * d.w * view.scale + view.x, y: it.y * d.h * view.scale + view.y,
+      w: it.w * d.w * view.scale, h: it.h * d.h * view.scale
+    };
+  }
+  if (it.type === 'text') {
+    var tp = toScreen({ x: it.x, y: it.y });
+    var fs = Math.max(10, (it.size || 24) * view.scale);
+    var wdt = 0;
+    try {
+      if (g) { g.save(); g.font = '700 ' + fs + 'px "Outfit","Trebuchet MS","Segoe UI",sans-serif'; wdt = g.measureText(String(it.text || '')).width; g.restore(); }
+    } catch (e) { wdt = 0; }
+    if (!(wdt > 0)) wdt = Math.max(12, String(it.text || '').length * fs * 0.55);
+    return { x: tp.x, y: tp.y, w: wdt, h: fs * 1.25 };
+  }
+  if (it.type === 'shape') {
+    var a = toScreen({ x: it.x1, y: it.y1 }), b = toScreen({ x: it.x2, y: it.y2 });
+    var pad = Math.max(0.8, (it.width || 3) * view.scale) / 2 + 3;
+    return {
+      x: Math.min(a.x, b.x) - pad, y: Math.min(a.y, b.y) - pad,
+      w: Math.abs(b.x - a.x) + pad * 2, h: Math.abs(b.y - a.y) + pad * 2
+    };
+  }
+  return { x: 0, y: 0, w: 0, h: 0 };
 }
 function handlePoints(it) {
   var r = itemRect(it);
@@ -21619,16 +21862,19 @@ function handlePoints(it) {
 }
 function drawSelection() {
   if (!selected) return;
-  var hp = handlePoints(selected);
+  var r = itemRect(selected);
   g.save();
   g.strokeStyle = '#6a4bf2'; g.lineWidth = 2; g.setLineDash([6, 4]);
-  g.strokeRect(hp.rect.x, hp.rect.y, hp.rect.w, hp.rect.h);
+  g.strokeRect(r.x, r.y, r.w, r.h);
   g.setLineDash([]);
-  g.fillStyle = '#fff';
-  ['nw', 'ne', 'sw', 'se'].forEach(function (k) {
-    g.fillRect(hp[k].x - HANDLE / 2, hp[k].y - HANDLE / 2, HANDLE, HANDLE);
-    g.strokeRect(hp[k].x - HANDLE / 2, hp[k].y - HANDLE / 2, HANDLE, HANDLE);
-  });
+  if (canResize(selected)) {
+    var hp = handlePoints(selected);
+    g.fillStyle = '#fff';
+    ['nw', 'ne', 'sw', 'se'].forEach(function (k) {
+      g.fillRect(hp[k].x - HANDLE / 2, hp[k].y - HANDLE / 2, HANDLE, HANDLE);
+      g.strokeRect(hp[k].x - HANDLE / 2, hp[k].y - HANDLE / 2, HANDLE, HANDLE);
+    });
+  }
   g.restore();
 }
 function draw() {
@@ -21700,9 +21946,19 @@ function inside(p, it) {
   var r = itemRect(it);
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
-function topImage(p) {
+function hitSelectable(p) {
+  var tol = 10;
   for (var i = items.length - 1; i >= 0; i--) {
-    if (items[i].type === 'image' && inside(p, items[i])) return items[i];
+    var it = items[i];
+    if (!it) continue;
+    if (it.type === 'image') {
+      if (inside(p, it)) return it;
+    } else if (it.type === 'text') {
+      var tr = itemRect(it);
+      if (p.x >= tr.x - 4 && p.x <= tr.x + tr.w + 4 && p.y >= tr.y - 4 && p.y <= tr.y + tr.h + 4) return it;
+    } else if (it.type === 'shape') {
+      if (itemDistance(it, p) <= tol + lineWidthFor(it) / 2) return it;
+    }
   }
   return null;
 }
@@ -21725,9 +21981,26 @@ function lineWidthFor(it) {
   if (it.type === 'highlight') w = Math.max(8, w * 2.6);
   return w;
 }
+function rectEdgeDist(p, x0, y0, x1, y1) {
+  if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) {
+    return Math.min(p.x - x0, x1 - p.x, p.y - y0, y1 - p.y);
+  }
+  var dx = Math.max(x0 - p.x, 0, p.x - x1), dy = Math.max(y0 - p.y, 0, p.y - y1);
+  return Math.hypot(dx, dy);
+}
 function itemDistance(item, p) {
   if (item.type === 'shape') {
-    return segDist(p, toScreen({ x: item.x1, y: item.y1 }), toScreen({ x: item.x2, y: item.y2 }));
+    var a = toScreen({ x: item.x1, y: item.y1 }), b = toScreen({ x: item.x2, y: item.y2 });
+    if (item.shape === 'rect') {
+      return rectEdgeDist(p, Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y));
+    }
+    if (item.shape === 'ellipse') {
+      var cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      var rx = Math.max(0.5, Math.abs(b.x - a.x) / 2), ry = Math.max(0.5, Math.abs(b.y - a.y) / 2);
+      var q = Math.sqrt(Math.pow((p.x - cx) / rx, 2) + Math.pow((p.y - cy) / ry, 2));
+      return Math.abs(q - 1) * Math.min(rx, ry);
+    }
+    return segDist(p, a, b);
   }
   if (item.type === 'text') {
     var tp = toScreen({ x: item.x, y: item.y });
@@ -21838,10 +22111,14 @@ function readFiles(files) {
 }
 
 /* ---------- pointer input ---------- */
+function cursorFor() {
+  if (spaceDown) return 'grab';
+  return tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+}
 function cancelActive() {
   if (pointer && pointer.snapped) { pointer.snapped = false; undoStack.pop(); updateHistoryButtons(); }
   active = null; pointer = null; cropRect = null;
-  if (cv) cv.style.cursor = tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+  if (cv) cv.style.cursor = cursorFor();
   queueDraw();
 }
 function onDown(e) {
@@ -21853,31 +22130,33 @@ function onDown(e) {
     if (gesture) return;
   } else if (e.button !== undefined && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
   var p = pos(e);
+  if (editRow && !editRow.hidden) editRow.hidden = true;
   pointer = { id: e.pointerId, start: p, mode: '', snapped: false, button: e.button || 0 };
   try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  if (tool === 'pan' || e.button === 1 || e.button === 2) {
+  if (tool === 'pan' || spaceDown || e.button === 1 || e.button === 2) {
     pointer.mode = 'pan'; pointer.vx = view.x; pointer.vy = view.y;
     cv.style.cursor = 'grabbing';
     if (e.preventDefault) e.preventDefault();
     return;
   }
   if (tool === 'select') {
-    if (cropMode && selected && inside(p, selected)) {
+    if (cropMode && selected && canResize(selected) && inside(p, selected)) {
       pointer.mode = 'crop';
       cropRect = { x: p.x, y: p.y, w: 0, h: 0 };
       draw(); return;
     }
-    var handle = selected ? hitHandle(selected, p) : null;
+    var handle = selected && canResize(selected) ? hitHandle(selected, p) : null;
     if (handle) {
       pointer.mode = 'resize'; pointer.handle = handle; pointer.item = selected;
       pointer.box = { x: selected.x, y: selected.y, w: selected.w, h: selected.h };
       return;
     }
-    var it = topImage(p);
+    var it = hitSelectable(p);
     if (it) {
       if (selected !== it) { selected = it; updateControls(); }
       pointer.mode = 'move'; pointer.item = it;
-      pointer.box = { x: it.x, y: it.y };
+      if (it.type === 'shape') pointer.box = { x1: it.x1, y1: it.y1, x2: it.x2, y2: it.y2 };
+      else pointer.box = { x: it.x, y: it.y };
       draw(); return;
     }
     selected = null; cropMode = false; pointer = null; updateControls(); draw(); return;
@@ -21953,8 +22232,14 @@ function onMove(e) {
     var dx = p.x - pointer.start.x, dy = p.y - pointer.start.y;
     if (!dx && !dy) return;
     ensureSnapshot();
-    it.x = clamp(pointer.box.x + dx / Math.max(1, d.w * view.scale), -it.w + 0.05, 0.95);
-    it.y = clamp(pointer.box.y + dy / Math.max(1, d.h * view.scale), -it.h + 0.05, 0.95);
+    var sx = Math.max(1, d.w * view.scale), sy = Math.max(1, d.h * view.scale);
+    if (it.type === 'shape') {
+      it.x1 = pointer.box.x1 + dx / sx; it.y1 = pointer.box.y1 + dy / sy;
+      it.x2 = pointer.box.x2 + dx / sx; it.y2 = pointer.box.y2 + dy / sy;
+    } else {
+      it.x = clamp(pointer.box.x + dx / sx, it.type === 'text' ? -0.05 : -it.w + 0.05, 0.95);
+      it.y = clamp(pointer.box.y + dy / sy, it.type === 'text' ? -0.05 : -it.h + 0.05, 0.95);
+    }
     queueDraw(); return;
   }
   if (pointer.mode === 'resize' && pointer.item) {
@@ -21998,7 +22283,7 @@ function onUp(e) {
   pointer = null;
   updateHistoryButtons();
   updateControls();
-  cv.style.cursor = tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+  cv.style.cursor = cursorFor();
   draw();
 }
 function startGesture() {
@@ -22050,14 +22335,18 @@ function updateZoomUI() {
 /* ---------- toolbar ---------- */
 function updateControls() {
   if (!dom) return;
-  var hasImg = !!selected && tool === 'select';
+  var hasSel = !!selected && tool === 'select';
+  var hasImg = hasSel && canResize(selected);
+  var hasText = hasSel && selected.type === 'text';
   var cropBtn = dom.querySelector('#swb-crop');
   var delBtn = dom.querySelector('#swb-delete');
+  var editBtn = dom.querySelector('#swb-edit-text');
   var size = dom.querySelector('#swb-size');
   var erase = dom.querySelector('#swb-eraser');
   var gridWrap = dom.querySelector('#swb-grid-wrap');
   if (cropBtn) { cropBtn.disabled = !hasImg; cropBtn.setAttribute('aria-pressed', String(!!cropMode && hasImg)); }
-  if (delBtn) delBtn.disabled = !hasImg;
+  if (delBtn) delBtn.disabled = !hasSel;
+  if (editBtn) editBtn.disabled = !hasText;
   var sizeOff = tool === 'eraser-pixel' || tool === 'eraser-stroke' || tool === 'text' || tool === 'select' || tool === 'pan';
   if (size) { size.disabled = sizeOff; if (size.closest) { var sl = size.closest('.swb-size'); if (sl) sl.hidden = sizeOff; } }
   var eraseOff = tool !== 'eraser-pixel' && tool !== 'eraser-stroke';
@@ -22068,10 +22357,10 @@ function updateControls() {
 function setTool(next) {
   tool = next;
   active = null;
-  if (tool !== 'select') { selected = null; cropMode = false; }
+  if (tool !== 'select') { selected = null; cropMode = false; if (editRow) editRow.hidden = true; }
   if (dom) {
     dom.querySelectorAll('[data-tool]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-tool') === tool)); });
-    if (cv) cv.style.cursor = tool === 'pan' ? 'grab' : tool === 'text' ? 'text' : tool === 'select' ? 'default' : 'crosshair';
+    if (cv) cv.style.cursor = cursorFor();
     if (textRow && textInput) {
       textRow.hidden = tool !== 'text';
       if (tool === 'text') setTimeout(function () { textInput.focus({ preventScroll: true }); }, 0);
@@ -22116,16 +22405,43 @@ function clearBoard(force) {
 }
 
 /* ---------- question sheet (shown in the middle of the board, behind the ink) ---------- */
+function updateSheetZoomUI() {
+  var el = dom && dom.querySelector('#swb-sheet-zoom-value');
+  if (el) el.textContent = Math.round(sheetView.zoom * 100) + '%';
+  var mv = dom && dom.querySelector('#swb-sheet-move');
+  if (mv) mv.setAttribute('aria-pressed', String(!!sheetView.move));
+  if (stage) stage.classList.toggle('sheet-move', !!sheetView.move && !!questionShown && !!questionAvailable);
+  if (!sheetView.move && qPane) qPane.classList.remove('is-dragging');
+}
+function applySheetTransform() {
+  if (!qBody) return;
+  var k = sheetFit * sheetView.zoom;
+  qBody.style.transform = 'translate(' + sheetView.x.toFixed(1) + 'px,' + sheetView.y.toFixed(1) + 'px) scale(' + k.toFixed(4) + ')';
+  updateSheetZoomUI();
+}
+function resetSheetView() {
+  sheetView.zoom = 1; sheetView.x = 0; sheetView.y = 0; sheetView.move = false;
+  sheetDrag = null;
+}
+function sheetZoomBy(factor) {
+  if (!questionShown || !questionAvailable) return;
+  sheetView.zoom = clamp(sheetView.zoom * factor, 0.6, 4);
+  applySheetTransform();
+}
 function updateQuestionUI() {
   var show = !!(questionAvailable && questionShown);
   if (qPane) qPane.hidden = !show;
+  if (!show) { sheetView.move = false; sheetDrag = null; }
   if (dom) {
     var btn = dom.querySelector('#swb-question-toggle');
     if (btn) {
       btn.hidden = !questionAvailable;
       btn.setAttribute('aria-pressed', String(show));
     }
+    var tools = dom.querySelector('#swb-sheet-tools');
+    if (tools) tools.hidden = !show;
   }
+  updateSheetZoomUI();
   if (show) requestAnimationFrame(fitQuestionSheet);
   queueDraw();
 }
@@ -22133,7 +22449,6 @@ function fitQuestionSheet() {
   if (!qPane || !qBody || qPane.hidden) return;
   var d = dims();
   if (!d.w || !d.h) return;
-  qBody.style.transform = 'none';
   var availW = Math.max(140, d.w - 28);
   var availH = Math.max(140, d.h - 28);
   qBody.style.width = Math.min(840, Math.max(240, d.w - 36)) + 'px';
@@ -22141,13 +22456,15 @@ function fitQuestionSheet() {
   var ih = qBody.offsetHeight || 1;
   var k = Math.min(1, availW / iw, availH / ih);
   if (!isFinite(k) || k <= 0) k = 1;
-  qBody.style.transform = 'scale(' + k.toFixed(4) + ')';
+  sheetFit = k;
+  applySheetTransform();
 }
 function renderQuestionPane(card) {
   if (!qBody || !qPane) return;
   qBody.innerHTML = '';
   qBody.style.transform = '';
   qBody.style.width = '';
+  resetSheetView();
   questionAvailable = false;
   if (!card) { updateQuestionUI(); return; }
   var clone = card.cloneNode(true);
@@ -22199,7 +22516,8 @@ function build() {
       '<div class="swb-group" role="group" aria-label="Pictures">' +
         '<button type="button" class="swb-btn" id="swb-image" title="Add a picture">Add image</button>' +
         '<button type="button" class="swb-btn" id="swb-crop" disabled aria-pressed="false" title="Choose Crop, then drag a box on the selected picture">Crop</button>' +
-        '<button type="button" class="swb-btn" id="swb-delete" disabled title="Delete the selected picture">Delete</button>' +
+        '<button type="button" class="swb-btn" id="swb-edit-text" disabled title="Edit the selected label">Edit text</button>' +
+        '<button type="button" class="swb-btn" id="swb-delete" disabled title="Delete the selected item">Delete</button>' +
         '<input type="file" id="swb-file" accept="image/*" multiple hidden>' +
       '</div>' +
       '<div class="swb-group" role="group" aria-label="Paper">' +
@@ -22218,22 +22536,32 @@ function build() {
         '<button type="button" class="swb-btn" id="swb-redo" title="Redo" disabled>Redo</button>' +
         '<button type="button" class="swb-btn" id="swb-clear" title="Clear this board">Clear</button>' +
       '</div>' +
+      '<div class="swb-group swb-sheet-tools" id="swb-sheet-tools" role="group" aria-label="Question sheet" hidden>' +
+        '<span class="swb-group-label">Sheet</span>' +
+        '<button type="button" class="swb-btn" id="swb-sheet-zoom-out" aria-label="Make the question sheet smaller" title="Make the question sheet smaller">−</button>' +
+        '<span class="swb-zoom-val" id="swb-sheet-zoom-value" aria-live="polite">100%</span>' +
+        '<button type="button" class="swb-btn" id="swb-sheet-zoom-in" aria-label="Make the question sheet larger" title="Make the question sheet larger">+</button>' +
+        '<button type="button" class="swb-btn" id="swb-sheet-move" aria-pressed="false" title="Drag or scroll to move the question sheet">Move sheet</button>' +
+        '<button type="button" class="swb-btn" id="swb-sheet-reset" title="Fit the question sheet and centre it">Reset sheet</button>' +
+      '</div>' +
       '<div class="swb-group swb-group-end">' +
+        '<button type="button" class="swb-btn" id="swb-export" title="Save the board as a PNG image">Save image</button>' +
         '<button type="button" class="swb-btn" id="swb-question-toggle" aria-pressed="false" title="Show or hide the question" hidden>Question</button>' +
         '<button type="button" class="swb-btn swb-close" id="swb-close" title="Close (Esc)">Close</button>' +
       '</div>' +
     '</div>' +
     '<div class="swb-text-row" id="swb-text-row" hidden><input id="swb-text" type="text" maxlength="120" placeholder="Type a label, then click the board to place it" aria-label="Text to place on the board"><button type="button" class="swb-btn" id="swb-text-cancel">Cancel</button></div>' +
+    '<div class="swb-text-row" id="swb-edit-row" hidden><label class="swb-edit-label" for="swb-edit-input">Edit label</label><input id="swb-edit-input" type="text" maxlength="120" aria-label="Edit label text"><button type="button" class="swb-btn" id="swb-edit-save">Save</button><button type="button" class="swb-btn" id="swb-edit-cancel">Cancel</button></div>' +
     '<div class="swb-main" id="swb-main">' +
       '<div class="swb-stage" id="swb-stage">' +
         '<div class="swb-qsheet" id="swb-question" aria-label="Current question" hidden>' +
           '<div class="swb-qsheet-inner" id="swb-question-body"></div>' +
         '</div>' +
         '<canvas id="swb-canvas" aria-label="Drawing surface"></canvas>' +
-        '<div class="swb-hint">Paste a picture with Ctrl+V, or drag an image here.</div>' +
+        '<div class="swb-hint">Space + drag, right-click drag or wheel: pan the board. Ctrl + wheel: zoom.</div>' +
       '</div>' +
     '</div>' +
-    '<p class="swb-foot">Right-click drag (or middle-click drag) moves the board. Use Select to move, resize and crop pictures. Two fingers pan and pinch-zoom on a touch screen. Your work is saved on this device.</p>';
+    '<p class="swb-foot">Pan: choose Pan and drag, hold Space and drag, right-click drag, middle-click drag, or use the mouse wheel. Ctrl + wheel zooms the board. Select moves, edits and deletes labels and shapes, and moves, resizes, crops and deletes pictures. Question sheet: use −, +, Move sheet and Reset sheet to read long questions without moving your ink. Paste or drop a picture with Ctrl+V. Two fingers pan and pinch-zoom on touch screens. Save image downloads a PNG of the board; the question sheet is not included. Your work is saved on this device.</p>';
   document.body.appendChild(wrap);
   dom = wrap;
   cv = wrap.querySelector('#swb-canvas');
@@ -22243,8 +22571,72 @@ function build() {
   qBody = wrap.querySelector('#swb-question-body');
   textRow = wrap.querySelector('#swb-text-row');
   textInput = wrap.querySelector('#swb-text');
+  editRow = wrap.querySelector('#swb-edit-row');
+  editInput = wrap.querySelector('#swb-edit-input');
   bind();
 }
+function startTextEdit() {
+  if (!selected || selected.type !== 'text' || !editRow || !editInput) return;
+  editRow.hidden = false;
+  editInput.value = selected.text || '';
+  setTimeout(function () { try { editInput.focus(); editInput.select(); } catch (e) {} }, 0);
+}
+function finishTextEdit(save) {
+  if (!editRow || editRow.hidden) return;
+  if (save && selected && selected.type === 'text') {
+    var v = editInput.value.trim();
+    if (v && v !== selected.text) {
+      snapshot();
+      selected.text = v;
+      queueSave();
+      draw();
+    }
+  }
+  editRow.hidden = true;
+  if (cv) { try { cv.focus({ preventScroll: true }); } catch (e) {} }
+}
+function buildExportCanvas() {
+  var d = dims();
+  if (!d.w || !d.h) return null;
+  var ratio = Math.max(2, Math.min(3, root.devicePixelRatio || 1));
+  var out = document.createElement('canvas');
+  out.width = Math.round(d.w * ratio); out.height = Math.round(d.h * ratio);
+  var ctx = out.getContext('2d');
+  var oldG = g;
+  g = ctx;
+  try {
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.fillStyle = '#fffdf6'; g.fillRect(0, 0, d.w, d.h);
+    if (paper === 'graph') drawGrid(d.w, d.h);
+    for (var i = 0; i < items.length; i++) paint(items[i]);
+  } finally { g = oldG; }
+  return out;
+}
+function exportImage() {
+  var out = buildExportCanvas();
+  if (!out) { setStatus('Nothing to save yet.'); return; }
+  function finish(blob) {
+    if (!blob) { setStatus('Could not save the image.'); return; }
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    var stamp = new Date().toISOString().slice(0, 10);
+    a.href = url; a.download = 'sigmamath-whiteboard-' + stamp + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    setStatus('Image saved');
+  }
+  if (out.toBlob) {
+    out.toBlob(finish, 'image/png');
+  } else {
+    try {
+      var link = document.createElement('a');
+      link.href = out.toDataURL('image/png'); link.download = 'sigmamath-whiteboard.png';
+      document.body.appendChild(link); link.click(); link.remove();
+      setStatus('Image saved');
+    } catch (e) { setStatus('Could not save the image.'); }
+  }
+}
+
 function bind() {
   dom.addEventListener('click', function (e) {
     var t = e.target;
@@ -22261,7 +22653,11 @@ function bind() {
     else if (id === 'swb-clear') clearBoard(false);
     else if (id === 'swb-close') close();
     else if (id === 'swb-image') dom.querySelector('#swb-file').click();
+    else if (id === 'swb-export') exportImage();
     else if (id === 'swb-crop') { cropMode = !cropMode; cropRect = null; updateControls(); draw(); setStatus(cropMode ? 'Drag a box over the selected picture to crop it.' : 'Saved'); }
+    else if (id === 'swb-edit-text') { startTextEdit(); }
+    else if (id === 'swb-edit-save') { finishTextEdit(true); }
+    else if (id === 'swb-edit-cancel') { finishTextEdit(false); }
     else if (id === 'swb-delete') {
       if (selected) {
         snapshot();
@@ -22272,6 +22668,15 @@ function bind() {
     } else if (id === 'swb-zoom-in') setZoom(view.scale * 1.2);
     else if (id === 'swb-zoom-out') setZoom(view.scale / 1.2);
     else if (id === 'swb-zoom-reset') resetView();
+    else if (id === 'swb-sheet-zoom-in') sheetZoomBy(1.15);
+    else if (id === 'swb-sheet-zoom-out') sheetZoomBy(1 / 1.15);
+    else if (id === 'swb-sheet-reset') { sheetView.zoom = 1; sheetView.x = 0; sheetView.y = 0; sheetView.move = false; sheetDrag = null; applySheetTransform(); setStatus('Question sheet reset'); }
+    else if (id === 'swb-sheet-move') {
+      if (!questionShown || !questionAvailable) return;
+      sheetView.move = !sheetView.move;
+      updateSheetZoomUI();
+      setStatus(sheetView.move ? 'Drag the question sheet or use the wheel to move it. Your ink stays still.' : 'Saved');
+    }
     else if (id === 'swb-text-cancel') { if (textInput) textInput.value = ''; setTool('pen'); }
     else if (id === 'swb-question-toggle') { questionShown = !questionShown; updateQuestionUI(); }
   });
@@ -22287,6 +22692,47 @@ function bind() {
     if (t.id === 'swb-size') width = Number(t.value) || 4;
     if (t.id === 'swb-eraser') eraserSize = Number(t.value) || 24;
     if (t.id === 'swb-grid') setGridSize(t.value);
+  });
+  if (qPane) {
+    qPane.addEventListener('pointerdown', function (e) {
+      if (!sheetView.move || !questionShown) return;
+      e.preventDefault();
+      sheetDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, x: sheetView.x, y: sheetView.y };
+      try { qPane.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      qPane.classList.add('is-dragging');
+    });
+    qPane.addEventListener('pointermove', function (e) {
+      if (!sheetDrag || sheetDrag.id !== e.pointerId) return;
+      e.preventDefault();
+      sheetView.x = sheetDrag.x + (e.clientX - sheetDrag.startX);
+      sheetView.y = sheetDrag.y + (e.clientY - sheetDrag.startY);
+      applySheetTransform();
+    });
+    var endSheetDrag = function (e) {
+      if (!sheetDrag || sheetDrag.id !== e.pointerId) return;
+      sheetDrag = null;
+      qPane.classList.remove('is-dragging');
+    };
+    qPane.addEventListener('pointerup', endSheetDrag);
+    qPane.addEventListener('pointercancel', endSheetDrag);
+    qPane.addEventListener('wheel', function (e) {
+      if (!sheetView.move || !questionShown) return;
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        sheetZoomBy(e.deltaY < 0 ? 1.12 : 0.9);
+      } else {
+        sheetView.x -= e.deltaX;
+        sheetView.y -= e.deltaY;
+        applySheetTransform();
+      }
+    }, { passive: false });
+  }
+  cv.addEventListener('dblclick', function (e) {
+    if (tool !== 'select') return;
+    var it = hitSelectable(pos(e));
+    if (it && it.type === 'text') {
+      selected = it; updateControls(); draw(); startTextEdit();
+    }
   });
   cv.addEventListener('pointerdown', onDown);
   cv.addEventListener('pointermove', onMove);
@@ -22326,16 +22772,39 @@ function bind() {
   });
   document.addEventListener('keydown', function (e) {
     if (!dom || dom.hidden) return;
+    var active = e.target;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
     var meta = e.metaKey || e.ctrlKey;
     if (meta && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (meta && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault();
+      if (!spaceDown) { spaceDown = true; if (cv) cv.style.cursor = cursorFor(); }
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (editRow && !editRow.hidden) { finishTextEdit(false); return; }
+      if (sheetView.move) { sheetView.move = false; updateSheetZoomUI(); return; }
       if (cropMode) { cropMode = false; cropRect = null; updateControls(); draw(); return; }
       if (selected) { selected = null; updateControls(); draw(); return; }
       close();
     }
   });
+  document.addEventListener('keyup', function (e) {
+    if (!dom || dom.hidden) return;
+    if (e.code === 'Space' || e.key === ' ') {
+      spaceDown = false;
+      if (cv) cv.style.cursor = cursorFor();
+    }
+  });
+  if (editInput) {
+    editInput.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); finishTextEdit(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finishTextEdit(false); }
+    });
+  }
   if (textInput) {
     textInput.addEventListener('keydown', function (e) {
       e.stopPropagation();
@@ -22367,6 +22836,7 @@ function syncControls() {
   updateZoomUI();
   updateHistoryButtons();
   updateControls();
+  updateSheetZoomUI();
 }
 function open() {
   if (!dom) build();
@@ -22384,9 +22854,12 @@ function open() {
   active = null; pointer = null; selected = null; cropMode = false; cropRect = null;
   touches = {}; gesture = null;
   view.x = 0; view.y = 0; view.scale = 1;
+  spaceDown = false; sheetDrag = null;
   cancelSaveTimer();
   questionShown = true;
+  resetSheetView();
   renderQuestionPane(card);
+  hydrateImages(items, function () { if (dom && !dom.hidden) queueDraw(); });
   updateQuestionUI();
   dom.hidden = false;
   document.body.classList.add('swb-open');
@@ -22414,6 +22887,8 @@ function close() {
   dom.hidden = true;
   document.body.classList.remove('swb-open');
   selected = null; cropMode = false; active = null; pointer = null;
+  spaceDown = false; sheetView.move = false; sheetDrag = null;
+  if (editRow) editRow.hidden = true;
   if (root.SigmaWhiteboard && typeof root.SigmaWhiteboard.onClose === 'function') {
     try { root.SigmaWhiteboard.onClose(); } catch (e) { /* ignore */ }
   }
@@ -25576,7 +26051,7 @@ renderView();
           <a id="sm-download-update" class="btn primary" hidden href="https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html">Download update</a>
         </div>
         <span class="sm-settings-status" id="sm-offline-status" role="status" aria-live="polite">Update check has not run yet.</span>
-        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">240171d76d8636a4e8d0c5dd782ec598c445b88b</code></span><span>Single-file offline build</span></div>
+        <div class="sm-settings-meta"><span>Version <code id="sm-version-label">3688c497ec1324bc9ddc73be81d5833329f0395c</code></span><span>Single-file offline build</span></div>
       </section>
     </div>
   </section>
@@ -25585,7 +26060,7 @@ renderView();
 (function () {
   'use strict';
   var STORE_KEY = 'alevel_maths_v1';
-  var VERSION = '240171d76d8636a4e8d0c5dd782ec598c445b88b';
+  var VERSION = '3688c497ec1324bc9ddc73be81d5833329f0395c';
   var VERSION_URL = 'https://raw.githubusercontent.com/friendcodes/sigmamath/ipad-offline/SigmaMath-Offline.html';
   var DOWNLOAD_URL = 'https://github.com/friendcodes/sigmamath/raw/refs/heads/ipad-offline/SigmaMath-Offline.html';
   var modal = document.getElementById('sm-settings-modal');
