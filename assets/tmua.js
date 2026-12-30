@@ -4168,8 +4168,8 @@ function mentalLevelName() {
 }
 function mentalHtml() {
   const best = mentalBest[mental.level] || 0;
-  let h = '<div class="tmua-ma-head"><div><span class="tmua-eyebrow">Quickfire warm-up</span><h3>Mental arithmetic</h3>' +
-    '<p>Answer as many as you can before the timer runs out. No calculator. Type the answer and press Enter.</p></div>' +
+  let h = '<div class="tmua-ma-head"><div><h3>Mental arithmetic</h3>' +
+    '<p>Choose a level and a time. Type each answer and press Enter. A new question appears after each answer. No calculator.</p></div>' +
     '<div class="tmua-ma-best"><b>' + best + '</b><span>Best · ' + esc(mentalLevelName()) + '</span></div></div>';
   h += '<div class="tmua-ma-setup"><div class="tmua-field"><span class="tmua-field-label">Level</span><div class="tmua-seg" role="group" aria-label="Mental arithmetic level">';
   MENTAL_LEVELS.forEach(l => {
@@ -4209,6 +4209,15 @@ function mentalHtml() {
 function renderMental() {
   const el = document.getElementById('tmuaMental');
   if (el) el.innerHTML = mentalHtml();
+}
+function renderMentalPage() {
+  const host = document.getElementById('mentalHost');
+  if (!host) return;
+  host.innerHTML = '<div class="tmua-page mental-page"><section class="tmua-panel tmua-ma-panel" id="tmuaMental">' + mentalHtml() + '</section></div>';
+  maFocus();
+}
+function mentalLeave() {
+  if (mental.running) { mental.running = false; clearInterval(mentalTimer); mentalTimer = null; }
 }
 function maFocus() {
   const inp = document.getElementById('maInput');
@@ -4260,7 +4269,7 @@ function maSubmit() {
 function heroHtml() {
   const acc = progress.answered ? Math.round(100 * progress.firstTry / progress.answered) : 0;
   return '<header class="tmua-hero">' +
-    '<div class="tmua-hero-copy"><span class="tmua-eyebrow">Admissions test</span>' +
+    '<div class="tmua-hero-copy"><span class="tmua-eyebrow">University admissions test</span>' +
     '<h2>TMUA preparation</h2></div>' +
     '<div class="tmua-hero-stats">' +
       '<div class="tmua-stat"><b>' + progress.answered + '</b><span>Answered</span></div>' +
@@ -4271,13 +4280,16 @@ function heroHtml() {
 function noteHtml() {
   const paperCount = REAL_QUESTIONS.filter(q => (q.source || 'real') === 'real').length;
   const megaCount = REAL_QUESTIONS.filter(q => q.source === 'mega').length;
-  return '<div class="tmua-note-card"><span class="tmua-note-tag">Real vs practice</span><p>' +
-    '<b>Real TMUA questions (' + paperCount + '):</b> all 360 questions from the 2016–2023 and Specimen past papers: 28 written out in full with hints and worked solutions, and 332 shown as the original question images and marked against the official answer key. ' +
-    '<b>Mega bank (' + megaCount + '):</b> Paper 1 questions from the Mega TMUA Question Bank across all Paper 1 topics, shown as original question images and marked against the answer key. ' +
-    '<b>Practice questions (' + (TOTAL - REAL_QUESTIONS.length) + '):</b> generated on this device, easier than the real papers, and every one has a full worked solution. The 28 written-out real questions also have templates, so <b>New practice question</b> can make endless variants. ' +
-    'Each question has an optional 3:45 timer. It starts when the question loads and pauses when this tab loses focus. Use the Timer buttons above to turn it on or off. ' +
-    'The bank has <b>' + TOTAL + ' questions</b> in <b>' + TOPICS.length + ' topics</b> and <b>' + TOTAL_SUBTOPICS + ' subtopics</b>.' +
-    '</p></div>';
+  const practiceCount = TOTAL - REAL_QUESTIONS.length;
+  return '<div class="tmua-note-card"><span class="tmua-note-tag">About this section</span><div class="tmua-note-body">' +
+    '<p>The TMUA (Test of Mathematics for University Admission) is a maths test used by some UK universities for entry to maths and related courses. This section has multiple-choice questions to practise.</p>' +
+    '<ul class="tmua-about-list">' +
+      '<li><b>Real TMUA questions (' + paperCount + '):</b> past-paper questions from 2016–2023 and the Specimen paper. Some include hints and worked solutions.</li>' +
+      '<li><b>Mega bank (' + megaCount + '):</b> Paper 1 questions shown as images and marked against the answer key.</li>' +
+      '<li><b>Practice questions (' + practiceCount + '):</b> easier questions with full worked solutions. The 28 written-out real questions also have templates, so New practice question can make fresh versions.</li>' +
+    '</ul>' +
+    '<p>Each question has an optional 3:45 timer. Turn it on or off in the Timer setting below. The timer pauses when you leave this tab.</p>' +
+    '</div></div>';
 }
 function topicCardHtml(id, name, count, meta, fixes) {
   const on = state.topic === id;
@@ -4627,7 +4639,6 @@ function render() {
   timerStartForCurrent();
   host.innerHTML = '<div class="tmua-page">' +
     '<section class="tmua-panel">' + heroHtml() + noteHtml() + setupHtml() + '</section>' +
-    '<section class="tmua-panel tmua-ma-panel" id="tmuaMental">' + mentalHtml() + '</section>' +
     barHtml() + cardHtml() + '</div>';
   updateTimerUI();
   if (document.body.classList.contains('tmua-presenting')) updateTmuaPresentBar();
@@ -4774,7 +4785,7 @@ function nextQuestion() {
 
 document.addEventListener('click', function (e) {
   const t = e.target instanceof Element ? e.target : null;
-  if (!t || (!t.closest('#tmuaHost') && !t.closest('#tmuaPresentBar'))) return;
+  if (!t || (!t.closest('#tmuaHost') && !t.closest('#tmuaPresentBar') && !t.closest('#mentalHost'))) return;
   const famBtn = t.closest('[data-tmua-family]');
   if (famBtn) {
     const fam = famBtn.getAttribute('data-tmua-family');
@@ -4874,7 +4885,7 @@ document.addEventListener('keydown', function (e) {
   }
   if (e.key !== 'Enter') return;
   const t = e.target;
-  if (t && t.id === 'maInput' && t.closest && t.closest('#tmuaHost')) { e.preventDefault(); maSubmit(); }
+  if (t && t.id === 'maInput' && t.closest && (t.closest('#tmuaHost') || t.closest('#mentalHost'))) { e.preventDefault(); maSubmit(); }
 });
 /* Auto pause when the tab or window loses focus. */
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -4882,5 +4893,6 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 document.addEventListener('visibilitychange', function () { if (document.hidden) pauseTimer(); });
 
+MC.mental = { render: renderMentalPage, leave: mentalLeave };
 MC.tmua = { render, topics: TOPICS, total: TOTAL, subtopics: TOTAL_SUBTOPICS, bank: buildBank, exitPresent: exitTmuaPresent };
 })(typeof window !== 'undefined' ? window : globalThis);

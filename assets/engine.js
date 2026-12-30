@@ -33,7 +33,7 @@ if (D && I && V) {
   const comboPool = Object.keys(D.MODES.combined.types);
   topic({
     id: 'diff-essentials', area: 'pure', group: 'Differentiation', order: 60, legacy: true,
-    name: 'Essential derivatives', blurb: 'Quickfire practice on standard derivatives: powers, exponentials, logs and trig.',
+    name: 'Essential derivatives', blurb: 'Practice on standard derivatives: powers, exponentials, logs and trig.',
     gen: legacyGen(essPool, (t, s) => D.generateItem(t, s, D.FULL_MASK), 'essential', 'Differentiate with respect to $x$.', {
       1: ['ess_power', 'ess_exp_e', 'ess_trig'],
       2: essPool,

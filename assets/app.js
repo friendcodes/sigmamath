@@ -10,7 +10,7 @@ const AREA_BY_ID = Object.fromEntries(AREAS.map(a => [a.id, a]));
 const TOPIC_BY_ID = Object.fromEntries(TOPICS.map(t => [t.id, t]));
 const ROUTE_NAME = { quotient: 'Quotient rule', product: 'Product rule', default: 'Method' };
 const MIXED = { 'mixed-all': 1, 'mixed-pure': 1, 'mixed-stats': 1, 'mixed-mechanics': 1 };
-const EXTRA_VIEWS = { home: 1, revisit: 1, test: 1, progress: 1, custom: 1, problem: 1, tmua: 1 };
+const EXTRA_VIEWS = { home: 1, revisit: 1, test: 1, progress: 1, custom: 1, problem: 1, mental: 1, tmua: 1 };
 const DIFF_NAME = { 1: 'Warm up', 2: 'Standard', 3: 'Challenge' };
 const SORT_OPTIONS = [
   ['syllabus', 'Syllabus order'],
@@ -388,8 +388,9 @@ function announce(message) {
 // page shell rendering
 function viewInfo() {
   const v = state.view;
-  if (v === 'home') return { crumb: 'Quickfire revision', title: 'Home' };
+  if (v === 'home') return { crumb: 'Revision', title: 'Home' };
   if (v === 'problem') return { crumb: 'Mixed thinking', title: 'Problem solving' };
+  if (v === 'mental') return { crumb: 'Arithmetic practice', title: 'Mental arithmetic' };
   if (v === 'tmua') return { crumb: 'Admissions test', title: 'TMUA preparation' };
   if (v === 'revisit') {
     return state.current && state.current.fromRevisit ? { crumb: 'Review list', title: 'Try again' } : { crumb: 'Saved questions', title: 'Review list' };
@@ -400,10 +401,10 @@ function viewInfo() {
   }
   if (v === 'progress') return { crumb: 'Your work', title: 'Progress' };
   if (v === 'custom') return { crumb: 'Pick your own', title: (state.customEditing || !state.customTopics.length) ? 'Topic mix' : 'Your topic mix' };
-  if (v === 'mixed-all') return { crumb: 'Quickfire practice', title: 'Mixed practice' };
-  if (MIXED[v]) { const a = AREA_BY_ID[v.slice(6)]; return { crumb: 'Quickfire practice', title: a.name + ' mixed' }; }
+  if (v === 'mixed-all') return { crumb: 'Practice', title: 'Mixed practice' };
+  if (MIXED[v]) { const a = AREA_BY_ID[v.slice(6)]; return { crumb: 'Practice', title: a.name + ' mixed' }; }
   const t = TOPIC_BY_ID[v];
-  if (!t) return { crumb: 'Quickfire practice', title: 'Mixed practice' };
+  if (!t) return { crumb: 'Practice', title: 'Mixed practice' };
   return { crumb: AREA_BY_ID[t.area].name + ' / ' + t.group, title: t.name };
 }
 function updateHeader() {
@@ -457,6 +458,7 @@ function renderSidebar() {
   h += sideMain('custom', 'grid', 'Topic mix', state.customTopics.length ? '<span class="side-tag">' + state.customTopics.length + '</span>' : '');
   h += sideMain('test', 'pen', 'Test maker', '');
   h += sideMain('problem', 'puzzle', 'Problem solving', '');
+  h += sideMain('mental', 'bolt', 'Mental arithmetic', '');
   h += sideMain('tmua', 'pen', 'TMUA prep', '<span class="side-tag">' + (MC.tmua ? MC.tmua.total : 330) + '</span>');
   h += sideMain('revisit', 'review', 'Review list', state.revisit.length ? '<span class="side-badge">' + state.revisit.length + '</span>' : '');
   h += sideMain('progress', 'chart', 'Progress', '');
@@ -511,9 +513,8 @@ function renderStrip() {
   let glyph = areaGlyph(tone), title = '', blurb = '', tags = '', badges = '', titleRag = '';
   if (v === 'mixed-all') {
     title = 'Mixed practice';
-    blurb = 'One question at a time from every Pure, Statistics and Mechanics topic. Work it out, check your answer, then reveal the full working. Warm up, standard and challenge questions across the whole course.';
-    tags = '<span class="strip-tag strip-tag-free"><b>100% free</b></span><span class="strip-tag">No paywalls</span><span class="strip-tag">No ads</span><span class="strip-tag">Open source</span>' +
-      '<span class="strip-tag"><b>' + TOPICS.length + '</b> topics</span>' + AREAS.map(a => '<span class="strip-tag"><i class="area-dot area-' + safeToken(a.id) + '"></i>' + esc(a.name) + ' <b>' + TOPICS.filter(t => t.area === a.id).length + '</b></span>').join('');
+    blurb = 'Questions from every Pure, Statistics and Mechanics topic, mixed together. Answer the question, then check the full working. Every question is generated fresh.';
+    tags = '<span class="strip-tag"><b>' + TOPICS.length + '</b> topics</span>' + AREAS.map(a => '<span class="strip-tag"><i class="area-dot area-' + safeToken(a.id) + '"></i>' + esc(a.name) + ' <b>' + TOPICS.filter(t => t.area === a.id).length + '</b></span>').join('');
   } else if (MIXED[v]) {
     const area = v.slice(6), a = AREA_BY_ID[area], ts = TOPICS.filter(t => t.area === area);
     title = a.name + ' mixed';
@@ -622,8 +623,8 @@ function afterFilterChange() {
 function lockedAreas() { return (state.view === 'revisit' || state.view === 'test' || state.view === 'progress'); }
 function renderView() {
   updateHeader(); renderSidebar(); renderStats();
-  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost'), homeHost = $('#homeHost'), problemHost = $('#problemHost'), tmuaHost = $('#tmuaHost');
-  [practice, revisit, testHost, pickHost, progressHost, homeHost, problemHost, tmuaHost].forEach(el => { if (el) el.hidden = true; });
+  const practice = $('#practice'), revisit = $('#revisit'), testHost = $('#testHost'), pickHost = $('#pickHost'), progressHost = $('#progressHost'), homeHost = $('#homeHost'), problemHost = $('#problemHost'), mentalHost = $('#mentalHost'), tmuaHost = $('#tmuaHost');
+  [practice, revisit, testHost, pickHost, progressHost, homeHost, problemHost, mentalHost, tmuaHost].forEach(el => { if (el) el.hidden = true; });
   if (state.view === 'home') {
     homeHost.hidden = false; renderHome(); return;
   }
@@ -638,6 +639,9 @@ function renderView() {
   }
   if (state.view === 'problem') {
     problemHost.hidden = false; renderProblem(); return;
+  }
+  if (state.view === 'mental') {
+    mentalHost.hidden = false; if (MC.mental) MC.mental.render(); return;
   }
   if (state.view === 'tmua') {
     tmuaHost.hidden = false; if (MC.tmua) MC.tmua.render(); return;
@@ -657,6 +661,7 @@ function selectView(view) {
     state.customEditing = true;
     if (!state.customPick) state.customPick = new Set(state.customTopics);
   }
+  if (state.view === 'mental' && view !== 'mental' && MC.mental && typeof MC.mental.leave === 'function') MC.mental.leave();
   state.view = view; state.current = null;
   loadAdaptiveForView(view);
   if (view === 'problem') state.problem = null;
@@ -1262,7 +1267,7 @@ function questionCardHtml(c, opts) {
     '<span class="qstat-chip time-chip" title="Estimated time: 1 minute per mark">' + estimateTime(marks) + '</span>' +
     (q.needsCalc ? '' : '<span class="qstat-chip nocalc-chip">No calculator<span class="info-tip" tabindex="0" role="note" aria-label="About non-calculator questions" data-tip="A Level maths allows calculators for all papers, but you should be able to solve this question without one, giving answers in exact form when appropriate.">i</span></span>') +
     diffDots(q.difficulty) + '<span class="qcode" title="Question code">' + esc(q.code) + '</span>' +
-    '</div><div class="qhead-tools"><span class="quickfire-tag">' + svgIcon('bolt') + (isTest ? 'Test' : 'Quickfire') + '</span>' +
+    '</div><div class="qhead-tools"><span class="quickfire-tag">' + svgIcon('bolt') + (isTest ? 'Test' : 'Practice') + '</span>' +
     (q.needsCalc ? '<button type="button" class="calc-open-btn" data-act="calc" aria-label="Open the NumWorks calculator" title="Open calculator">' + svgIcon('calc') + '<span>Calculator</span></button>' : '') +
     boardBtnHtml() + presentBtnHtml() + copyBtnHtml() + reportBtnHtml() +
     '</div></div>';
@@ -2182,9 +2187,9 @@ function renderHome() {
   const acc = total ? Math.round(100 * state.stats.right / total) : 0;
   host.innerHTML = '<div class="home-page">' +
     '<section class="home-hero">' +
-      '<div class="home-hero-copy"><span class="home-eyebrow">Quickfire A Level Maths revision</span>' +
-      '<h2 class="home-title">One question at a time. <span class="home-title-accent">No fuss.</span></h2>' +
-      '<p class="home-lead">SigmaMath is a free revision site for A Level Maths. Pick a topic, warm up, answer, then check the full working. Every question is generated fresh, so you can keep going for as long as you like.</p>' +
+      '<div class="home-hero-copy"><span class="home-eyebrow">A Level Maths revision</span>' +
+      '<h2 class="home-title">Practise A Level Maths <span class="home-title-accent">by topic</span></h2>' +
+      '<p class="home-lead">SigmaMath is a free revision site for A Level Maths. Choose a topic and answer a question, then check the full working. Questions are generated on your device, so you can practise for as long as you like.</p>' +
       '<div class="home-cta"><button type="button" class="btn primary lg" data-view="mixed-all">Start mixed practice ' + svgIcon('arrow') + '</button>' +
       '<button type="button" class="btn ghost lg" data-view="test">Make a test paper</button>' +
       '<button type="button" class="btn ghost lg" data-view="tmua">TMUA prep</button>' +
@@ -2196,15 +2201,16 @@ function renderHome() {
     '<section class="home-features" aria-label="Features">' +
       '<h3 class="home-h">What you can do</h3>' +
       '<div class="feature-grid">' +
-        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('bolt') + '</div><h4>Quickfire practice</h4><p>Warm up, standard and challenge questions for every topic. Questions change every time, so you never run out of practice.</p></article>' +
-        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('bulb') + '</div><h4>Step-by-step learning</h4><p>Take a small hint first, then a stronger one with the formula. Open a worked example to see a similar solved question, then reveal your solution one step at a time.</p></article>' +
-        '<article class="feature-card"><div class="feature-ico area-mechanics">' + svgIcon('check') + '</div><h4>Exact answers</h4><p>Answers are in their simplest form. Where the working simplifies a fraction or surd, the unsimplified form is listed as an alternative too.</p></article>' +
-        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('calc') + '</div><h4>Calculator or no calculator</h4><p>Each question tells you whether a calculator is allowed. Non-calculator questions have exact answers you can get by hand. A calculator button opens the NumWorks simulator when you need it.</p></article>' +
-        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('puzzle') + '</div><h4>Problem solving</h4><p>Linked problems that join two topics, spot the mistake challenges, and which answer is wrong puzzles. They test your reasoning, not just the final number.</p></article>' +
-        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('pen') + '</div><h4>TMUA preparation</h4><p>' + (MC.tmua ? MC.tmua.total : 690) + ' multiple-choice TMUA questions: all 360 real TMUA past-paper questions (28 written out with hints and solutions, 332 as original question images), 859 Mega bank Paper 1 image questions with answers, and 330 easier generated practice questions with full worked solutions. Also 28 parametric templates for endless fresh variants, a 3:45 timer on every question, a timed mental arithmetic drill, whiteboard and present mode. Sorted by topic and subtopic, with hints, step-by-step worked solutions and mistake tracking.<br><button type="button" class="btn ghost small" data-view="tmua" style="margin-top:10px">Open TMUA prep</button></p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('bolt') + '</div><h4>Practice by topic</h4><p>Questions for every topic at warm up, standard and challenge level. The numbers change each time, so you can repeat a topic as often as you like.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('bulb') + '</div><h4>Hints and worked examples</h4><p>Take a small hint first, then a stronger one. Open a worked example to see a similar solved question, then reveal your solution one step at a time.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-mechanics">' + svgIcon('check') + '</div><h4>Exact answers</h4><p>Answers are in their simplest form. If a fraction or surd can be simplified, the unsimplified form is listed as an alternative too.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('calc') + '</div><h4>Calculator use</h4><p>Each question says whether a calculator is allowed. Non-calculator questions have exact answers you can work out by hand. The calculator button opens the NumWorks simulator when you need it.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('puzzle') + '</div><h4>Problem solving</h4><p>Extra problems that combine topics or ask you to check someone else\'s working. Each one includes full working and a way to mark yourself.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('pen') + '</div><h4>TMUA preparation</h4><p>' + (MC.tmua ? MC.tmua.total : 690) + ' multiple-choice questions for the TMUA, a maths admissions test used by some UK universities. Includes real past-paper questions, a bank of Paper 1 questions and easier practice questions. Each question has an optional 3:45 timer, a whiteboard and a present mode.<br><button type="button" class="btn ghost small" data-view="tmua" style="margin-top:10px">Open TMUA prep</button></p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('bolt') + '</div><h4>Mental arithmetic</h4><p>Practise mental arithmetic with a short timed drill. Choose a level and a time, then type each answer and press Enter. Your best score for each level is saved on this device.<br><button type="button" class="btn ghost small" data-view="mental" style="margin-top:10px">Open mental arithmetic</button></p></article>' +
         '<article class="feature-card"><div class="feature-ico area-mechanics">' + svgIcon('pen') + '</div><h4>Test maker</h4><p>Build a paper from any mix of topics. Pick 5, 10, 15 or 20 questions, or choose Infinite to keep getting new questions until you stop.</p></article>' +
         '<article class="feature-card"><div class="feature-ico area-pure">' + svgIcon('grid') + '</div><h4>Topic mix</h4><p>Choose exactly the topics you want to practise and switch between them in one set.</p></article>' +
-        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('review') + '</div><h4>Learn from mistakes</h4><p>After a wrong answer, Explain my mistake points to the likely misunderstanding. Step up moves you to a harder level as you improve, and a wrong answer steps back down. Progress is saved in this browser.</p></article>' +
+        '<article class="feature-card"><div class="feature-ico area-stats">' + svgIcon('review') + '</div><h4>Mistake explanations</h4><p>After a wrong answer, Explain my mistake points to the likely misunderstanding. Step up moves you to a harder level as you improve, and a wrong answer steps back down. Progress is saved in this browser.</p></article>' +
       '</div>' +
     '</section>' +
     '<section class="home-topics" id="home-topics" aria-label="Topics">' +
@@ -2218,13 +2224,13 @@ function renderHome() {
     '<section class="home-how" aria-label="How it works">' +
       '<h3 class="home-h">How it works</h3>' +
       '<ol class="home-steps">' +
-        '<li><span>1</span><div><b>Pick a topic or mixed practice</b><p>Use the side panel to choose a single topic, an area or everything mixed together.</p></div></li>' +
-        '<li><span>2</span><div><b>See the method, then try it yourself</b><p>Open a worked example for a similar solved question. Take a small hint first, then a stronger one if you are stuck. You can open the calculator on questions that allow it.</p></div></li>' +
-        '<li><span>3</span><div><b>Reveal step by step and mark yourself</b><p>Reveal the solution one stage at a time, or show it all at once. Then tap Yes or No. If you get it wrong, Explain my mistake helps you find the slip. Your review list and progress update straight away.</p></div></li>' +
+        '<li><span>1</span><div><b>Choose a topic</b><p>Use the side panel to pick one topic, an area or mixed practice.</p></div></li>' +
+        '<li><span>2</span><div><b>Use hints and examples</b><p>Open a worked example for a similar question. Take a small hint first, then a stronger one if you are stuck. The calculator is available on questions that allow it.</p></div></li>' +
+        '<li><span>3</span><div><b>Check the working and mark your answer</b><p>Reveal the solution one step at a time, or show it all at once. Then mark your answer. If it is wrong, Explain my mistake helps you find the slip. Your review list and progress update straight away.</p></div></li>' +
       '</ol>' +
-      '<div class="home-note"><strong>Your progress lives in this browser only.</strong> There is no account and no server. Clearing browser data will reset your progress.</div>' +
+      '<div class="home-note"><strong>Your progress is saved in this browser only.</strong> You do not need an account, and there is no server. Clearing browser data will reset your progress.</div>' +
     '</section>' +
-    '<section class="home-cta-band"><div><h3>Ready for a quick question?</h3><p>Most questions take a minute or two. Start with Mixed practice or jump straight to a topic.</p></div><button type="button" class="btn primary lg" data-view="mixed-all">Start right now ' + svgIcon('arrow') + '</button></section>' +
+    '<section class="home-cta-band"><div><h3>Start practising</h3><p>Most questions take a minute or two. Start with mixed practice or choose a topic.</p></div><button type="button" class="btn primary lg" data-view="mixed-all">Start mixed practice ' + svgIcon('arrow') + '</button></section>' +
   '</div>';
 }
 
@@ -2249,7 +2255,7 @@ function renderProblem() {
   const fmtChips = '<div class="problem-formats"><div class="chip-row">' +
     MC.problem.FORMATS.map(f => '<button type="button" class="chip prob-fmt-chip' + (state.problemFormat === f.id ? ' on' : '') + '" data-probformat="' + f.id + '" aria-pressed="' + (state.problemFormat === f.id) + '">' + esc(f.name) + '</button>').join('') +
     '</div><button type="button" class="btn primary small" data-act="probnext">New problem ' + svgIcon('shuffle') + '</button></div>';
-  const intro = '<div class="problem-intro"><h2>Problem solving</h2><p>Mixed problems that pull different topics together, plus formats that make you check the reasoning. Reveal the full working, then mark yourself. You can mark yourself right or wrong and your progress updates.</p>' +
+  const intro = '<div class="problem-intro"><h2>Problem solving</h2><p>Extra problems that combine different topics or ask you to check someone else\'s reasoning. Reveal the full working, then mark your answer. Your progress updates.</p>' +
     (curFmt && curFmt.id !== 'all' ? '<p class="problem-format-note">' + esc(curFmt.blurb) + '</p>' : '') + fmtChips + '</div>';
   let s = state.problem;
   if (!s) {
